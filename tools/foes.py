@@ -405,6 +405,116 @@ def fieryserpent(c, f):
     for (x, y) in ((30, 46), (38, 40), (48, 38), (20, 34), (18, 44), (40, 56), (50, 56)): c.px('c', x, y)
     for (x, y) in ((10, 11), (11, 10), (17, 26)): c.hi(x, y, 3)
 
+# ======================= WORLD 3 · JERICHO =======================
+def splinter(c, f):
+    # Splinter of Unfinished Builds: a half-built plank golem, nails sticking out, hammer raised
+    up = 0 if f == 0 else -3
+    # stick legs and plank feet
+    c.rect('b', 24, 50, 27, 60); c.rect('b', 36, 50, 39, 60)
+    c.rect('a', 19, 60, 30, 63); c.rect('a', 33, 60, 44, 63)
+    # main plank body with a jagged, unsanded top
+    c.poly('a', [(20, 50), (20, 20), (24, 14), (27, 18), (31, 11), (35, 17), (39, 12), (42, 19), (44, 20), (44, 50)])
+    # grain lines and a cross brace nailed on
+    for x in (25, 31, 38): c.line('b', [(x, 22), (x, 48)])
+    c.poly('c', [(20, 40), (44, 30), (44, 34), (20, 44)])
+    for (x, y) in ((22, 41), (42, 32)): c.px('m', x, y); c.hi(x, y, 3)
+    # bent nails sticking out of the sides
+    for (x0, y0, x1, y1) in ((20, 24, 15, 22), (44, 26, 50, 23), (20, 33, 14, 34), (44, 44, 49, 47)):
+        c.line('m', [(x0, y0), (x1, y1)]); c.px('m', x1, y1 - 1)
+    # knot-hole face with glowing eyes
+    c.ell('k', 24, 24, 31, 31); c.ell('k', 33, 24, 40, 31)
+    c.circ('e', 27, 27, 1); c.circ('e', 36, 27, 1)
+    c.poly('k', [(26, 35), (38, 35), (36, 38), (28, 38)])
+    for x in (28, 32, 35): c.px('w', x, 35)
+    # front arm: a stick holding a claw hammer
+    c.line('b', [(20, 32), (13, 36 + up), (9, 30 + up)], 3)
+    c.line('h', [(9, 31 + up), (7, 18 + up)], 2)
+    c.rect('m', 1, 14 + up, 11, 18 + up); c.poly('m', [(1, 14 + up), (-1, 10 + up), (3, 13 + up)])
+    c.hi(3, 15 + up); c.hi(4, 15 + up); c.hi(5, 15 + up)
+    # back arm: a measuring tape dangling, never used
+    c.line('b', [(44, 32), (50, 38)], 3); c.rect('g', 49, 37, 55, 43); c.line('g', [(52, 43), (52, 50 - up)])
+    for (x, y) in ((22, 16), (29, 13), (37, 14)): c.hi(x, y, 3)
+
+def hydra(c, f):
+    # Hydra of Too Many Tabs: three heads, each staring at a different glowing screen
+    sw = 0 if f == 0 else 2
+    # coiled body
+    c.ell('a', 26, 44, 62, 63); c.poly('a', [(40, 48), (58, 40), (62, 50), (52, 56)])
+    c.ell('l', 32, 52, 54, 62)
+    for x in range(34, 54, 4): c.arc('k', (x, 52, x + 6, 60), 200, 340)
+    # three necks
+    necks = [((34, 50), (24, 38), (14, 26 + sw), (8, 18 + sw)), ((42, 46), (38, 30), (32, 16 - sw), (26, 8 - sw)), ((50, 44), (54, 30), (50, 20 + sw), (44, 14 + sw))]
+    for n in necks: c.line('a', list(n), 6)
+    for n in necks: c.line('l', [(n[0][0] - 2, n[0][1]), (n[1][0] - 2, n[1][1]), (n[2][0] - 2, n[2][1])], 2)
+    # heads with horns
+    heads = [(8, 18 + sw), (26, 8 - sw), (44, 14 + sw)]
+    for i, (hx, hy) in enumerate(heads):
+        c.ell('a', hx - 7, hy - 5, hx + 6, hy + 5); c.poly('a', [(hx - 7, hy), (hx - 13, hy + 2), (hx - 7, hy + 4)])
+        c.poly('b', [(hx + 1, hy - 4), (hx + 4, hy - 10), (hx + 5, hy - 3)])
+        c.px('e', hx - 3, hy - 1); c.px('e', hx - 2, hy - 1); c.line('k', [(hx - 12, hy + 2), (hx - 4, hy + 3)])
+        c.px('w', hx - 10, hy + 3); c.px('w', hx - 7, hy + 3)
+    # floating screens, one per head, lighting their faces
+    for (sx, sy) in ((0, 4 + sw), (12, -4 - sw), (54, 2 + sw)):
+        c.rect('k', sx, max(0, sy), sx + 8, max(0, sy) + 6); c.rect('s', sx + 1, max(0, sy) + 1, sx + 7, max(0, sy) + 5)
+        c.line('w', [(sx + 2, max(0, sy) + 2), (sx + 5, max(0, sy) + 2)])
+    for (x, y) in ((4, 15 + sw), (22, 5 - sw), (40, 11 + sw)): c.hi(x, y, 3)
+
+def archer(c, f):
+    # Archer of Comparison: shoots arrows of "look how far ahead they are"
+    dr = 0 if f == 0 else 3
+    # legs and boots
+    c.rect('b', 26, 46, 30, 59); c.rect('b', 34, 46, 38, 59)
+    c.rect('h', 23, 58, 31, 63); c.rect('h', 33, 58, 41, 63)
+    # long hooded cloak
+    c.poly('a', [(22, 50), (24, 24), (32, 18), (40, 22), (44, 50), (38, 54), (28, 54)])
+    c.poly('c', [(30, 24), (36, 24), (38, 48), (28, 48)])
+    c.rect('g', 26, 38, 40, 40); c.px('m', 33, 39)
+    # hood and shadowed face with glowing eyes
+    c.poly('a', [(22, 22), (26, 8), (34, 4), (42, 10), (42, 22), (34, 26)])
+    c.poly('k', [(25, 14), (33, 10), (37, 16), (34, 22), (26, 21)])
+    c.px('e', 28, 16); c.px('e', 29, 16); c.px('e', 32, 15); c.px('e', 33, 15)
+    # quiver over the back with fletching
+    c.poly('h', [(40, 20), (46, 16), (50, 38), (44, 40)])
+    for x in (44, 46, 48): c.line('w', [(x, 16), (x - 1, 11)]); c.px('c2', x - 1, 10)
+    # bow held out front, string drawn back
+    c.arc('b', (2, 10, 22, 52), 100, 260, 2)
+    c.line('w', [(9, 12), (16 + dr, 31), (9, 50)])
+    c.line('a', [(24, 28), (16 + dr, 31)], 3); c.line('a', [(24, 32), (8, 31)], 3)
+    # the arrow, tipped with a tiny trophy
+    c.line('m', [(16 + dr, 31), (0, 31)]); c.poly('g', [(0, 28), (3, 31), (0, 34)]); c.px('c2', 16 + dr, 30); c.px('c2', 16 + dr, 32)
+    for (x, y) in ((30, 6), (31, 6), (27, 10)): c.hi(x, y, 3)
+
+def anakim(c, f):
+    # Anakim Chieftain: the giant who made the spies feel like grasshoppers (Numbers 13:33)
+    bob = 0 if f == 0 else 1
+    # tree-trunk legs and sandals
+    c.rect('a', 20, 48, 29, 60); c.rect('a', 35, 48, 44, 60)
+    c.rect('h', 17, 60, 30, 63); c.rect('h', 34, 60, 47, 63)
+    # bronze kilt with straps
+    c.poly('g', [(16, 40), (48, 40), (50, 52), (14, 52)])
+    for x in (20, 26, 32, 38, 44): c.line('h', [(x, 41), (x - 1, 51)])
+    # huge chest with bronze scale armor
+    c.poly('a', [(14, 18 + bob), (50, 18 + bob), (52, 40), (12, 40)])
+    c.poly('g', [(18, 22 + bob), (46, 22 + bob), (46, 38), (18, 38)])
+    for y in range(24 + bob, 38, 4):
+        for x in range(20, 46, 5): c.arc('h', (x, y, x + 5, y + 4), 0, 180)
+    # massive head, braided beard, bronze helmet
+    c.ell('a', 22, 2 + bob, 42, 22 + bob)
+    c.poly('g', [(20, 10 + bob), (32, 0 + bob), (44, 10 + bob), (44, 12 + bob), (20, 12 + bob)])
+    c.poly('m', [(30, 0 + bob), (32, -4 + bob), (34, 0 + bob)])
+    c.rect('k', 25, 13 + bob, 29, 15 + bob); c.rect('k', 34, 13 + bob, 38, 15 + bob)
+    c.px('e', 26, 14 + bob); c.px('e', 27, 14 + bob); c.px('e', 35, 14 + bob); c.px('e', 36, 14 + bob)
+    c.poly('b', [(24, 18 + bob), (40, 18 + bob), (36, 30 + bob), (32, 34 + bob), (28, 30 + bob)])
+    for y in (22, 26, 30): c.line('h', [(28, y + bob), (36, y + bob)])
+    # front arm swinging a cedar club with bronze bands
+    c.poly('a', [(14, 20 + bob), (6, 30), (8, 36), (16, 28)])
+    c.line('c', [(7, 34), (2, 4 + bob * 2)], 5)
+    for y in (10, 18, 26): c.line('g', [(1, y + bob), (8, y + bob)])
+    # back arm with a shield as big as a door
+    c.poly('a', [(50, 20 + bob), (56, 30), (52, 34)])
+    c.ell('g', 50, 22, 63, 50); c.ell('h', 53, 26, 60, 46); c.circ('m', 56, 36, 2)
+    for (x, y) in ((28, 2 + bob), (29, 3 + bob), (21, 21 + bob), (51, 24)): c.hi(x, y, 3)
+
 ROSTER = {
   'fumeimp': (fumeimp, 'Solder-Fume Imp', {'a': '#7a6a96', 'b': '#6b4a2a', 'c': '#9ad64a', 'c2': '#3a3048', 'm': '#a8b2c4', 'g': '#ff8a2b', 'h': '#2a2026', 'w': '#ffffff', 'k': '#140c18', 'e': '#ffe23d'}, (), ('c',)),
   'scarab': (scarab, 'Scarab of Hoarding', {'a': '#1f6a6c', 'b': '#4a3a58', 'c': '#5a4a3a', 'g': '#d9a441', 'm': '#a8b2c4', 'r1': '#d8382f', 'r2': '#3a78e0', 'r3': '#f2c14e', 'w': '#ffffff', 'k': '#0a1214', 'e': '#ff3b3b'}, ('a', 'g'), ()),
@@ -416,7 +526,11 @@ ROSTER = {
   'dustwraith': (dustwraith, 'Dust Wraith of Doomscrolling', {'a': '#a8865a', 'b': '#6a5034', 'c': '#d8b880', 'm': '#2a2a34', 'p': '#4aa8ff', 'pw': '#d8f0ff', 's': '#e0c890', 'w': '#f0e6d0', 'k': '#140e08', 'e': '#ff3b6b'}, ('m',), ('a',)),
   'raider': (raider, 'Amalekite Raider', {'a': '#8a5a34', 'b': '#3a2a4a', 'c': '#a8282a', 'l': '#c8b088', 'h': '#5a3a1a', 'm': '#c9d1dc', 'g': '#e0b040', 'w': '#ffffff', 'k': '#100a08', 'e': '#ffd23d'}, ('m',), ()),
   'scorpion': (scorpion, 'Wilderness Scorpion', {'a': '#3a3048', 'b': '#7a4a3a', 'c': '#9dff5a', 'w': '#ffffff', 'k': '#06060a', 'e': '#ff3b3b'}, ('a',), ()),
-  'fieryserpent': (fieryserpent, 'Fiery Serpent', {'a': '#b8461a', 'b': '#5a1a0a', 'c': '#ffd23d', 'f': '#ff6a1a', 'l': '#f0b060', 'w': '#ffffff', 'k': '#1a0604', 'e': '#fff3b0'}, ('a',), ())
+  'fieryserpent': (fieryserpent, 'Fiery Serpent', {'a': '#b8461a', 'b': '#5a1a0a', 'c': '#ffd23d', 'f': '#ff6a1a', 'l': '#f0b060', 'w': '#ffffff', 'k': '#1a0604', 'e': '#fff3b0'}, ('a',), ()),
+  'splinter': (splinter, 'Splinter of Unfinished Builds', {'a': '#c89060', 'b': '#7a4a24', 'c': '#a86a3a', 'g': '#e8c840', 'h': '#4a2a14', 'm': '#b8c0cc', 'w': '#ffffff', 'k': '#1a0c04', 'e': '#ffb03a'}, ('m',), ('a',)),
+  'hydra': (hydra, 'Hydra of Too Many Tabs', {'a': '#3a7a5a', 'b': '#c8b070', 'l': '#a8d890', 's': '#6ad0ff', 'w': '#ffffff', 'k': '#06140c', 'e': '#ff3b3b'}, ('a',), ()),
+  'archer': (archer, 'Archer of Comparison', {'a': '#5a3a7a', 'b': '#6a4a2a', 'c': '#3a2a5a', 'c2': '#e84a5a', 'g': '#d9a441', 'h': '#3a2414', 'm': '#c9d1dc', 'w': '#f0e6d0', 'k': '#0a0610', 'e': '#ffd23d'}, ('g', 'm'), ('a',)),
+  'anakim': (anakim, 'Anakim Chieftain', {'a': '#b07a54', 'b': '#3a2418', 'c': '#7a5a3a', 'g': '#c8963a', 'h': '#5a3a1a', 'm': '#e0e4ea', 'w': '#ffffff', 'k': '#140a06', 'e': '#ff5a2b'}, ('g', 'm'), ())
 }
 out = {}
 for k, (fn, name, pal, metal, soft) in ROSTER.items():

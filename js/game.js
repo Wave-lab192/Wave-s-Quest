@@ -2271,7 +2271,7 @@ var WBOSS = [
 ];
 function wbMax() { return stageHp(wLen()) * 80; }
 function wbDef() { var w = WBOSS[worldN() - 1], src = ENEMY_ART[w.type]; return { id: 'wb:' + worldN(), full: true, art: src.art, map: src.map, pal: Object.assign({}, src.pal, w.pal) }; }
-var ENEMY_TYPES = {fumeimp: 'Solder-Fume Imp', scarab: 'Scarab of Hoarding', taskmaster: 'Taskmaster of Overwork', chariot: 'Chariot Wraith', courtserpent: 'Serpent of Pharaoh’s Court', quail: 'Grumbling Quail', slime: 'Snooze-Alarm Slime', dustwraith: 'Dust Wraith of Doomscrolling', raider: 'Amalekite Raider', scorpion: 'Wilderness Scorpion', fieryserpent: 'Fiery Serpent',
+var ENEMY_TYPES = {splinter: 'Splinter of Unfinished Builds', hydra: 'Hydra of Too Many Tabs', archer: 'Archer of Comparison', anakim: 'Anakim Chieftain', fumeimp: 'Solder-Fume Imp', scarab: 'Scarab of Hoarding', taskmaster: 'Taskmaster of Overwork', chariot: 'Chariot Wraith', courtserpent: 'Serpent of Pharaoh’s Court', quail: 'Grumbling Quail', slime: 'Snooze-Alarm Slime', dustwraith: 'Dust Wraith of Doomscrolling', raider: 'Amalekite Raider', scorpion: 'Wilderness Scorpion', fieryserpent: 'Fiery Serpent',
    locust: 'Locust of Distraction', frog: 'Frog of Excuses', gnat: 'Gnat of Procrastination', rat: 'Rat of Hoarding', moth: 'Moth of the Midnight Screen',
   idol: 'Bronze Idol', wisp: 'Wisp of Overthinking', phantom: 'Phantom of “What If I Lose Money”', golem: 'Clay Golem of Comparison', serpent: 'Serpent of Envy',
   shield: 'Philistine Shield-Bearer', spear: 'Spearman of Doubt', champion: 'Champion of Perfection', giant: 'Anakim Brute', pharisee: 'Pharisee of Pride' };
@@ -2288,7 +2288,7 @@ var ELITES = {
 };
 var ELITE_W = [['poison', 2], ['fire', 2], ['electric', 2], ['pride', 2], ['thief', 2], ['buffed', 1.5], ['golden', 0.5]];
 var EWEAK = { locust: 'M', frog: 'B', gnat: 'C', rat: 'T', moth: 'K', idol: 'F', wisp: 'M', phantom: 'T', golem: 'K', serpent: 'K', shield: 'B', spear: 'F', champion: 'C', giant: 'F', pharisee: 'K',
-  fumeimp: 'C', scarab: 'T', taskmaster: 'K', chariot: 'F', courtserpent: 'F', quail: 'K', slime: 'B', dustwraith: 'M', raider: 'B', scorpion: 'K', fieryserpent: 'K' };
+  fumeimp: 'C', scarab: 'T', taskmaster: 'K', chariot: 'F', courtserpent: 'F', quail: 'K', slime: 'B', dustwraith: 'M', raider: 'B', scorpion: 'K', fieryserpent: 'K', splinter: 'C', hydra: 'M', archer: 'F', anakim: 'B' };
 var STANCE = { F: 'Holy Zeal: +50% damage vs elites', B: 'Iron Skin: take 25% less damage', M: 'Overclock: 15% chance to crit for double damage', C: 'Power Tools: +20% attack speed', K: 'Second Wind: regenerate 2% HP every minute', T: 'Golden Touch: +30% Gold from battle' };
 var STANCE_FULL = { F: '+100% vs elites', B: 'take 40% less damage', M: '30% crit chance', C: '+40% attack speed', K: 'regenerate 4% HP a minute', T: '+60% Gold' };
 function raidBlueprint(boss) {
@@ -2347,9 +2347,9 @@ function enemyDef(type, elite) {
 var WROSTER = [
   ['frog', 'locust', 'fumeimp', 'scarab', 'scarab', 'taskmaster', 'taskmaster', 'chariot', 'chariot'],
   ['quail', 'slime', 'rat', 'dustwraith', 'dustwraith', 'raider', 'raider', 'scorpion', 'scorpion'],
-  ['shield', 'spear', 'champion', 'pharisee'], ['golem', 'wisp', 'idol', 'phantom'], ['moth', 'gnat', 'wisp', 'serpent'], ['pharisee', 'champion', 'shield', 'spear']
+  ['shield', 'spear', 'splinter', 'splinter', 'hydra', 'hydra', 'archer', 'archer', 'champion'], ['golem', 'wisp', 'idol', 'phantom'], ['moth', 'gnat', 'wisp', 'serpent'], ['pharisee', 'champion', 'shield', 'spear']
 ];
-var WGUARD = ['courtserpent', 'fieryserpent', 'giant', 'serpent', 'champion', 'giant'];
+var WGUARD = ['courtserpent', 'fieryserpent', 'anakim', 'serpent', 'champion', 'giant'];
 var GUARD_EVERY = 50;
 function bandOf(stage) { return WROSTER[Math.min(WROSTER.length, worldN()) - 1]; }
 function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen(); }
@@ -2929,7 +2929,11 @@ function claimAdvent() {
 }
 
 /* update 15: bestiary */
-var FOE_LORE = { fumeimp: 'Lives in your workshop. Breathes rosin smoke straight into your face. Open a window and it gets weaker.', scarab: 'Rolls every cable, screw and “maybe useful” part into one giant ball. Never throws anything away.', taskmaster: 'More bricks, less straw, no rest (Exodus 5:7). He wants you busy, not fruitful.', chariot: 'A charioteer of Pharaoh’s host, still riding after the sea closed over him (Exodus 14:28).', courtserpent: 'The staff of Pharaoh’s sorcerers, turned to a serpent. Aaron’s staff swallowed it (Exodus 7:12).', quail: 'You asked for meat and got quail. It still complains (Numbers 11:31).', slime: 'Formed from every snooze button you ever pressed. Very comfortable. Very sticky.', dustwraith: 'A sandstorm with a feed for a face. It never runs out of things to show you.', raider: 'Attacked the stragglers at the back (Deuteronomy 25:18). Keep your arms raised like Moses.', scorpion: 'From that great and terrible wilderness, wherein were fiery serpents, and scorpions (Deuteronomy 8:15).', fieryserpent: 'Its bite burned. Those who looked at the bronze serpent lived (Numbers 21:8).', locust: 'Swarms in whenever a notification pings. Weak to phones left in other rooms.', frog: 'Croaks “tomorrow” on repeat and hops away from every deadline.', gnat: 'Tiny, constant, and always there the moment you sit down to work.', rat: 'Hoards half-finished projects and cables you “might need someday”.', moth: 'Drawn to a glowing screen at 1 AM. Grayscale mode singes its wings.',
+var FOE_LORE = { splinter: 'A plank you never sanded, nails you never hammered flat. Every half-built project feeds it. Finish one small thing and it cracks.',
+  hydra: 'Close one tab and two open. Each head stares at a different screen. Single-tasking for 25 minutes cuts them all off.',
+  archer: 'Shoots arrows tipped with other people’s trophies from the walls. Run your own race (Hebrews 12:1) and the arrows miss.',
+  anakim: 'The giant who made the spies feel like grasshoppers (Numbers 13:33). Caleb saw him and still said: we can do it.',
+  fumeimp: 'Lives in your workshop. Breathes rosin smoke straight into your face. Open a window and it gets weaker.', scarab: 'Rolls every cable, screw and “maybe useful” part into one giant ball. Never throws anything away.', taskmaster: 'More bricks, less straw, no rest (Exodus 5:7). He wants you busy, not fruitful.', chariot: 'A charioteer of Pharaoh’s host, still riding after the sea closed over him (Exodus 14:28).', courtserpent: 'The staff of Pharaoh’s sorcerers, turned to a serpent. Aaron’s staff swallowed it (Exodus 7:12).', quail: 'You asked for meat and got quail. It still complains (Numbers 11:31).', slime: 'Formed from every snooze button you ever pressed. Very comfortable. Very sticky.', dustwraith: 'A sandstorm with a feed for a face. It never runs out of things to show you.', raider: 'Attacked the stragglers at the back (Deuteronomy 25:18). Keep your arms raised like Moses.', scorpion: 'From that great and terrible wilderness, wherein were fiery serpents, and scorpions (Deuteronomy 8:15).', fieryserpent: 'Its bite burned. Those who looked at the bronze serpent lived (Numbers 21:8).', locust: 'Swarms in whenever a notification pings. Weak to phones left in other rooms.', frog: 'Croaks “tomorrow” on repeat and hops away from every deadline.', gnat: 'Tiny, constant, and always there the moment you sit down to work.', rat: 'Hoards half-finished projects and cables you “might need someday”.', moth: 'Drawn to a glowing screen at 1 AM. Grayscale mode singes its wings.',
   idol: 'Shiny, polished and hollow. Takes your time and gives nothing back.', wisp: 'Runs the same thought in circles. Banished by writing it down.', phantom: 'Whispers worst-case prices. Fades when you check the real numbers.', golem: 'Built from other people’s highlight reels. Crumbles when you look at your own progress.', serpent: 'Hisses whenever a friend wins. Silenced by a sincere congrats.',
   shield: 'Blocks every first step. Push through the first 2 minutes and it drops its guard.', spear: 'Throws “are you sure?” from far away. Answered by action, not argument.', champion: 'Refuses to ship anything below 100%. Falls to “done beats perfect”.', giant: 'Huge and loud, like the giants the spies feared. Joshua and Caleb were not impressed. (Numbers 14:9)', pharisee: 'Keeps score of everyone’s sins except his own. Undone by humility.' };
 function foeCanvas(key) { return '<canvas class="foe-cv" width="64" height="64" data-foe="' + key + '" aria-hidden="true"></canvas>'; }
