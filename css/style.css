@@ -588,3 +588,15 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .btn, .tb, .chipb { transition: transform .06s; }
 .tb:active, .chipb:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { .bump, .cb-line .bar.bump { animation: none; } }
+/* next-unlock goal bar */
+.goalbar { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 6px 8px; border: 2px solid var(--line); background: var(--panel2); color: inherit; text-decoration: none; box-shadow: 2px 2px 0 var(--shadow); }
+.goalbar svg { width: 20px; height: 20px; flex: none; }
+.gb-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.gb-txt { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-txt b { font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--accent); margin-right: 4px; }
+.gb-bar { height: 6px; border: 1px solid var(--line); background: var(--panel); display: block; }
+.gb-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f2b52e, #ffd54a); transition: width .4s; }
+.gb-rw { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.goalbar.ready { border-color: #f2b52e; animation: gbglow 1.2s ease-in-out infinite alternate; }
+@keyframes gbglow { to { box-shadow: 0 0 10px #ffd54a; } }
+@media (prefers-reduced-motion: reduce) { .goalbar.ready { animation: none; } }

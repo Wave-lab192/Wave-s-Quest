@@ -3533,7 +3533,7 @@ function renderHud() {
         '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
     })() +
     (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
-    safePanel(trayHtml) + safePanel(gearStrip) +
+    safePanel(trayHtml) + safePanel(goalBar) + safePanel(gearStrip) +
     '<div class="slots" aria-label="Equipped relics">' + [0, 1, 2].map(slotHtml).join('') + '</div>' +
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
@@ -3904,6 +3904,21 @@ function showRelicSlotChoice(id) {
 
 /* ---------- events ---------- */
 /* update 26: juice. Click sounds, and Gold / XP that bursts out of the button and flies to your counters. */
+/* update 26: next-unlock goal bar. Always shows the nearest reward, so the next small step is obvious. */
+function nextGoals() {
+  var out = [], day = ensureDay(todayStr()), need = day.need || 5, li = levelInfo(S.xp);
+  if (!day.cleared && !day.missed) out.push({ k: 'day', ic: 'chest', f: day.done.length / need, txt: pl(need - day.done.length, 'more quest') + ' to clear the day', rw: 'chest + streak', href: '#today' });
+  out.push({ k: 'lv', ic: 'star', f: li.into / li.need, txt: (li.need - li.into) + ' XP to level ' + (li.level + 1), rw: titleFor(li.level + 1) !== titleFor(li.level) ? 'new title' : 'level up', href: '#today' });
+  var w = S.weapons && WBY[S.weapons.eq], l = w ? weaponLv(w.id) : 0;
+  if (w && l && l < 10) { var c = wupCost(l), sil = (S.idle && S.idle.silver) || 0, f = Math.min(S.gold / c.g, c.s ? sil / c.s : 1);
+    out.push({ k: 'wp', ic: 'sword', f: f, txt: f >= 1 ? 'Upgrade ready: ' + w.name + ' +' + l : (S.gold < c.g ? (c.g - S.gold) + ' G' : (c.s - sil) + ' silver') + ' to upgrade ' + w.name, rw: '+' + l + ' power', href: '#relics' }); }
+  return out;
+}
+function goalBar() {
+  var gs = nextGoals(), g = gs[0].k === 'day' ? gs[0] : gs.slice().sort(function (a, b) { return Math.min(1, b.f) - Math.min(1, a.f); })[0];
+  var pct = Math.max(3, Math.min(100, Math.round(g.f * 100))), ready = g.f >= 1;
+  return '<a class="goalbar' + (ready ? ' ready' : '') + '" href="' + g.href + '" aria-label="Next goal: ' + esc(g.txt) + '">' + icon(g.ic) + '<span class="gb-body"><span class="gb-txt"><b>NEXT</b> ' + esc(g.txt) + '</span><span class="gb-bar"><i style="width:' + pct + '%"></i></span></span><span class="gb-rw">' + esc(g.rw) + '</span></a>';
+}
 var FX = { cv: null, g: null, parts: [], tokens: [], raf: 0, combo: 0, comboT: 0 };
 function fxLayer() {
   if (FX.cv) return FX.cv;
