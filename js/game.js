@@ -3885,13 +3885,6 @@ function viewRelics() {
   var seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   return seg + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
 }
-/* chained-lock overlay for a tier you can't unlock yet: two crossing chains and a padlock, in pixels */
-function chainSvg() {
-  var links = function (x1, y1, x2, y2) { var out = '', n = 14; for (var i = 0; i <= n; i++) { var t = i / n, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-    out += '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (a + (i % 2 ? 90 : 0)).toFixed(1) + ')"><rect x="-5" y="-3" width="10" height="6" rx="3" fill="none" stroke="#1a1d24" stroke-width="3.4"/><rect x="-5" y="-3" width="10" height="6" rx="3" fill="none" stroke="#8a8f99" stroke-width="2"/><rect x="-3" y="-3" width="4" height="1" fill="#c9ced8"/></g>'; } return out; };
-  return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" shape-rendering="crispEdges"><g opacity=".92">' + links(2, 2, 98, 98) + links(98, 2, 2, 98) + '</g></svg>' +
-    '<svg class="padlock" viewBox="0 0 16 18" shape-rendering="crispEdges"><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#1a1d24" stroke-width="3"/><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#9aa0aa" stroke-width="1.6"/><rect x="1" y="7" width="14" height="10" fill="#1a1d24"/><rect x="2" y="8" width="12" height="8" fill="#7a6a52"/><rect x="2" y="8" width="12" height="2" fill="#a8916c"/><rect x="7" y="10" width="2" height="2" fill="#1a1d24"/><rect x="7.5" y="12" width="1" height="2" fill="#1a1d24"/></svg>';
-}
 function viewRelicsCore() {
   var got = RELICS.filter(function (r) { return isComplete(r.id); }).length, startedN = RELICS.filter(function (r) { return (S.parts[r.id] || 0) > 0; }).length;
   var scraps = SCRAP_KINDS.map(function (k) { return '<span class="stat" style="--rr:var(' + RAR[k].v + ')">' + icon('gear') + RAR[k].label + ' Scrap: ' + (S.scrap[k] || 0) + '</span>'; }).join('');
@@ -3900,7 +3893,7 @@ function viewRelicsCore() {
     var note = k === 'armor' ? 'The full armor of God (Ephesians 6). Dropped by elite enemies in idle battle, about 1 in 20 spawns from stage 2. 20 parts each.' : k === 'trophy' ? 'Dropped only by beating a weekly boss. One per boss, complete on the first win.' : k === 'unob' ? 'Not found in chests. Craft with Mystical Scrap only (' + RAR[k].need + ' parts each).' : RAR[k].need + ' parts to complete each relic.';
     var g = RGATE[k], why = gateWhy(k), locked = why.length > 0;
     if (g) note = RAR[k].need.toLocaleString() + ' parts, then ' + g.g.toLocaleString() + ' G to break the chains' + (k === 'unob' ? '. Crafted with Mystical Scrap only' : '') + '.';
-    var lock = locked ? '<div class="chainlock" aria-hidden="true">' + chainSvg() + '</div><div class="lockreq"><b>' + icon('key') + ' Locked tier</b>' + why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '<span class="sub">You can still collect parts. Break the chains once these are done.</span></div>' : '';
+    var lock = locked ? '<div class="lockreq"><b>' + icon('key') + ' Locked tier</b>' + why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '<span class="sub">You can still collect parts. Break the chains once these are done.</span></div>' : '';
     return '<section class="panel rgroup' + (locked ? ' chained' : '') + '"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div>' + lock + '<div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Armory</h2><span class="sub">' + got + ' complete · ' + startedN + ' started · ' + RELICS.length + ' total</span></div>' +
