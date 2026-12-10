@@ -154,7 +154,7 @@ def png_url(rgb_img):
 def main():
     HD = {'knight': {}, 'foe': {}, 'boss': {}, 'wboss': [], 'weap': {}, 'relic': {}, 'scene': {}, 'icon': {}}
     # Foes face LEFT (toward the Knight). These ones were painted facing right, so they get mirrored.
-    FLIP = {'archer', 'shield', 'idol', 'chariot', 'wyrm'}
+    FLIP = {'archer', 'shield', 'idol', 'chariot', 'wyrm', 'fumeimp'}
 
     # Knight (faces right). Row 1: starter, Paladin, Engineer, Tech. Row 2: Medic, Brawler, Merchant, Armor of God.
     # Row 3: the no-set looks by level: tattered cloak (5), blue cape (10), red cape (15), royal cape (20), king (25).
@@ -218,7 +218,9 @@ def main():
     wnames += ['sling', 'club', 'dagger', 'whip', 'great', 'mace', 'axe', 'rod', 'trident']
 
     # UI icons (round badges), 20 x 20
-    ic = load('icons'); g = grid([(60, 365), (420, 722), (770, 1074), (1120, 1428)], 6)
+    ic = load('icons')
+    # the badges sit on a 400 px pitch starting near x=340, not on an even 6-way split, so cut around each badge centre
+    g = [[(140 + 400 * c, y0, 540 + 400 * c, y1) for c in range(6)] for (y0, y1) in [(60, 365), (420, 722), (770, 1074), (1120, 1428)]]
     inames = [['book', 'heart', 'cross', 'camera', 'gem', 'gear'], ['bulb', 'shield', 'sword', 'cat', 'star', 'chip'],
               ['crown', 'key', 'moon', 'tool', 'coin', 'chest'], [None, 'bolt', 'drop', 'flame', 'paw', None]]
     for r, rr in enumerate(inames):
