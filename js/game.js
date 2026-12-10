@@ -1073,14 +1073,14 @@ function completeQuest(day, q, t, skipped) {
     if (S.streak > S.bestStreak) S.bestStreak = S.streak;
     var wc = weekClears(t);
     if (wc > (S.bestWeek || 0)) { if (S.bestWeek) { out.ghost = wc; S.gold += 20; log('New record week: ' + wc + ' clears. Ghost beaten! +20 G'); } S.bestWeek = wc; }
-    out.up = addXp(Math.round(20 * mult()), q.realm) || out.up;
-    S.gold += 25;
-    S.chests.push({ id: 'c' + (S.seq++), kind: 'daily', tier: chestTier(day.done.length, n), date: t });
+    out.up = addXp(Math.round((day.mvd ? 10 : 20) * mult()), q.realm) || out.up;
+    S.gold += day.mvd ? 0 : 25;
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'daily', tier: day.mvd ? 'wooden' : chestTier(day.done.length, n), date: t });
     log('Day cleared. Streak: ' + S.streak);
     if (S.streak % 7 === 0 && S.shields < 2) { S.shields++; log('Earned a streak shield'); }
   } else if (day.cleared) {
     var c = S.chests.filter(function (x) { return x.kind === 'daily' && x.date === t; })[0];
-    if (c) c.tier = chestTier(day.done.length, n);
+    if (c && !day.mvd) c.tier = chestTier(day.done.length, n);
   }
   return out;
 }
@@ -2964,6 +2964,19 @@ function gearStrip() {
 function armoryReady() {
   try { var w = S.weapons && WBY[S.weapons.eq]; if (!w) return false; var own = weaponLv(w.id); if (own >= 10) return false; var c = wupCost(own); return S.gold >= c.g && S.idle.silver >= c.s; } catch (e) { return false; }
 }
+
+/* update 22: Elijah's Rest (Minimum Viable Day). 1 Kings 19: Elijah was spent, and the angel said "get up and eat,
+   for the journey is too much for you." On a low-battery day, 3 clears keep the streak alive.
+   It pays less (wooden chest, no +25 G, half clear XP), up to 2 times a week. */
+var MVD_WEEK = 2;
+function mvdLeft(t) { var wk = mondayOf(t); return MVD_WEEK - ((S.mvd || {})[wk] || 0); }
+var mvdArm = false;
+function mvdHtml(day, t) {
+  if (day.cleared) return day.mvd ? '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Elijah’s Rest day: streak kept. Rest well, hero.</p>' : '';
+  if (day.mvd) return '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Elijah’s Rest is on: 3 clears keep your streak today.</p>';
+  var left = mvdLeft(t); if (left <= 0 || day.done.length >= 3) return '';
+  return '<div class="acts" style="margin-top:8px"><button class="btn ghost small' + (mvdArm ? ' arm' : '') + '" data-act="mvd">' + (mvdArm ? 'Tap again: 3 clears, smaller reward' : 'Low battery? Take Elijah’s Rest (' + left + ' left this week)') + '</button></div>';
+}
 var addqOpen = false;
 function viewBounties() {
   var bs = ensureBounty(), set = bountySet(bs.p), night = isNight();
@@ -3164,7 +3177,7 @@ function viewToday() {
     forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">Rung ' + (fg.rung + 1) + ' of 6 unlocks tomorrow</span></div><p class="fp">' + esc(fg.proj) + '</p><div class="meter" aria-hidden="true">' + rungs + '</div></section>';
   }
   return debrief +
-    '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + '</section>' +
+    '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + mvdHtml(day, t) + '</section>' +
     '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + safePanel(storePanel) +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
@@ -3453,6 +3466,13 @@ document.addEventListener('click', function (e) {
   } else if (act === 'reroll') rerollQuest(+b.getAttribute('data-i'));
   else if (act === 'skip') skipQuest(b.getAttribute('data-id'));
   else if (act === 'open') openChest(b.getAttribute('data-cid'));
+  else if (act === 'mvd') {
+    var mt = todayStr(), md = ensureDay(mt);
+    if (md.cleared || md.mvd || mvdLeft(mt) <= 0 || md.done.length >= 3) return;
+    if (!mvdArm) { mvdArm = true; render(); return; }
+    mvdArm = false; md.mvd = true; md.need = Math.min(md.need || 5, 3); S.mvd = S.mvd || {}; var mwk = mondayOf(mt); S.mvd[mwk] = (S.mvd[mwk] || 0) + 1;
+    log('Took Elijah’s Rest: 3 clears keep the streak today'); persist(); render(); toast('Elijah’s Rest: 3 clears keep your streak today. Rest is part of the journey.');
+  }
   else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
   else if (act === 'trayopen') {
     var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
