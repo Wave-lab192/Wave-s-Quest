@@ -3903,9 +3903,75 @@ function showRelicSlotChoice(id) {
 }
 
 /* ---------- events ---------- */
+/* update 26: juice. Click sounds, and Gold / XP that bursts out of the button and flies to your counters. */
+var FX = { cv: null, g: null, parts: [], tokens: [], raf: 0, combo: 0, comboT: 0 };
+function fxLayer() {
+  if (FX.cv) return FX.cv;
+  var c = document.createElement('canvas'); c.id = 'fxLayer'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
+  FX.cv = c; FX.g = c.getContext('2d'); fxResize(); window.addEventListener('resize', fxResize); return c;
+}
+function fxResize() { if (!FX.cv) return; var d = window.devicePixelRatio || 1; FX.cv.width = innerWidth * d; FX.cv.height = innerHeight * d; FX.g.setTransform(d, 0, 0, d, 0, 0); FX.g.imageSmoothingEnabled = false; }
+function sfxClick() { if (!S || !S.sound) return; tone(720, 980, 0.035, 'square', 0.022); noise(0.02, 0.025, 0, 5000); }
+function sfxPickup(kind) {
+  if (!S || !S.sound) return;
+  var now = performance.now(); FX.combo = now - FX.comboT < 350 ? Math.min(FX.combo + 1, 14) : 0; FX.comboT = now;
+  var f = 880 * Math.pow(2, FX.combo / 12);
+  if (kind === 'xp') tone(f * 0.75, f * 1.5, 0.07, 'sine', 0.05); else { tone(f, f, 0.04, 'square', 0.03); tone(f * 1.5, f * 1.5, 0.08, 'square', 0.03, 0.04); }
+}
+function fxBump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function fxTarget(kind) {
+  var el = kind === 'gold' ? document.getElementById('hudGold') : document.querySelector('.cb-line .bar');
+  if (!el) return { x: innerWidth - 40, y: 20, el: null };
+  var r = el.getBoundingClientRect(); return { x: r.left + (kind === 'gold' ? 10 : r.width * 0.5), y: r.top + r.height / 2, el: el };
+}
+function juice(rect, gold, xp, big) {
+  if (!rect) return; fxLayer();
+  var rm = reduced(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  var cols = gold > 0 ? ['#ffd54a', '#ffe9a0', '#f2b52e', '#ffffff'] : ['#7fd0ff', '#c0ecff', '#ffffff'];
+  var n = rm ? 6 : big ? 70 : 26;
+  for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, v = (big ? 260 : 160) * (0.35 + Math.random()); FX.parts.push({ x: cx + (Math.random() - 0.5) * rect.width * 0.6, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, life: 0.5 + Math.random() * 0.5, max: 1, col: cols[i % cols.length], sz: Math.random() < 0.3 ? 4 : 3, g: 420 }); }
+  if (big) for (var j = 0; j < 40 && !rm; j++) FX.parts.push({ x: innerWidth / 2, y: innerHeight * 0.35, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 420, life: 1.2, max: 1.2, col: ['#ff6a5f', '#ffd54a', '#5df2ff', '#9dff5a', '#c77dff'][j % 5], sz: 4, g: 520 });
+  var add = function (kind, amt, max) {
+    if (amt <= 0) return; var k = Math.min(max, Math.max(1, Math.ceil(amt / (kind === 'gold' ? 4 : 6)))), tg = fxTarget(kind);
+    for (var i = 0; i < k; i++) {
+      var a = Math.random() * 6.283, v = 120 + Math.random() * 140;
+      FX.tokens.push({ kind: kind, x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: -i * 0.035, tg: tg, trail: [], done: false });
+    }
+  };
+  if (!rm) { add('gold', gold, 14); add('xp', xp, 10); }
+  else { if (gold > 0) { sfxPickup('gold'); fxBump(fxTarget('gold').el); } if (xp > 0) fxBump(fxTarget('xp').el); }
+  if (!FX.raf) { FX.last = performance.now(); FX.raf = requestAnimationFrame(fxFrame); }
+}
+function fxFrame(now) {
+  var dt = Math.min(0.05, (now - FX.last) / 1000); FX.last = now; var g = FX.g; g.clearRect(0, 0, innerWidth, innerHeight);
+  FX.parts = FX.parts.filter(function (p) { p.life -= dt; if (p.life <= 0) return false; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = Math.min(1, p.life / p.max * 1.6); g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz); return true; });
+  FX.tokens = FX.tokens.filter(function (k) {
+    k.t += dt; if (k.t < 0) return true;
+    // first pop outward, then home in on the counter
+    if (k.t < 0.28) { k.vy += 500 * dt; k.vx *= 0.96; } else { var dx = k.tg.x - k.x, dy = k.tg.y - k.y, d = Math.sqrt(dx * dx + dy * dy) || 1, sp = 260 + (k.t - 0.28) * 2200; k.vx += (dx / d * sp - k.vx) * Math.min(1, dt * 9); k.vy += (dy / d * sp - k.vy) * Math.min(1, dt * 9); if (d < 14) { sfxPickup(k.kind); fxBump(k.tg.el); for (var i = 0; i < 5; i++) FX.parts.push({ x: k.tg.x, y: k.tg.y, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.7) * 160, life: 0.3, max: 0.3, col: k.kind === 'gold' ? '#fff3b0' : '#c0ecff', sz: 2, g: 300 }); return false; } }
+    k.x += k.vx * dt; k.y += k.vy * dt; k.trail.push(k.x, k.y); if (k.trail.length > 16) k.trail.splice(0, 2);
+    var c1 = k.kind === 'gold' ? '#ffd54a' : '#7fd0ff', c2 = k.kind === 'gold' ? '#fff3b0' : '#ffffff';
+    for (var i = 0; i < k.trail.length; i += 2) { g.globalAlpha = (i + 2) / k.trail.length * 0.6; g.fillStyle = c1; g.fillRect(Math.round(k.trail[i]) - 1, Math.round(k.trail[i + 1]) - 1, 3, 3); }
+    g.globalAlpha = 1; g.fillStyle = '#0b0d14'; g.fillRect(Math.round(k.x) - 4, Math.round(k.y) - 4, 9, 9); g.fillStyle = c1; g.fillRect(Math.round(k.x) - 3, Math.round(k.y) - 3, 7, 7); g.fillStyle = c2; g.fillRect(Math.round(k.x) - 2, Math.round(k.y) - 2, 2, 2);
+    return k.t < 3;
+  });
+  g.globalAlpha = 1;
+  if (FX.parts.length || FX.tokens.length) FX.raf = requestAnimationFrame(fxFrame); else { FX.raf = 0; g.clearRect(0, 0, innerWidth, innerHeight); }
+}
+function goldCountUp(from, to) {
+  var el = document.getElementById('hudGold'); if (!el || to <= from || reduced()) return; var t0 = performance.now(), dur = 700;
+  (function step(now) { var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3), cur = document.getElementById('hudGold'); if (!cur) return; cur.textContent = Math.round(from + (to - from) * e) + ' G'; if (p < 1) requestAnimationFrame(step); })(t0);
+}
+document.addEventListener('pointerdown', function (e) {
+  var b = e.target.closest('button, a, [data-act], .tb, summary'); if (!b || b.disabled) return;
+  sfxClick(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+}, true);
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]'); if (!b) return;
   var act = b.getAttribute('data-act');
+  // remember where the tap was, and what you had, so any reward can burst out of this button
+  var jRect = b.getBoundingClientRect(), jG = S.gold, jX = S.xp, jL = levelInfo(S.xp).level;
+  setTimeout(function () { var dg = S.gold - jG, dx = S.xp - jX, up = levelInfo(S.xp).level > jL; if (dg > 0 || dx > 0) { juice(jRect, dg, dx, up); goldCountUp(jG, S.gold); } }, 0);
   if (act === 'claim' || act === 'mstep') {
     var id = b.getAttribute('data-id'), si = act === 'mstep' ? +b.getAttribute('data-s') : null;
     var r = claimQuest(id, si);
