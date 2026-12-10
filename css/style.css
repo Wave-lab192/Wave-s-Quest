@@ -634,3 +634,4 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .lockreq svg { width: 16px; height: 16px; }
 .lockreq .sub { color: var(--muted); font-size: 12px; }
 .chainbtn svg { width: 14px; height: 14px; vertical-align: -2px; }
+.bpnote { font-weight: 700; color: var(--gold); } .bpline { color: var(--muted); } .bpline.got { color: var(--good, #3dd17f); font-weight: 700; }
