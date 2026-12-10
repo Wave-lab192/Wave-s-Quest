@@ -533,3 +533,9 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .tray-card { justify-items: stretch; text-align: left; }
 .tray-card > * { min-width: 0; max-width: 100%; }
 .tray-card > .btn { justify-self: center; }
+
+/* update 22: Joseph's Storehouse */
+.barn { position: relative; height: 26px; margin-top: 10px; border: 2px solid var(--line); background: var(--panel2); overflow: hidden; }
+.barn i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, #e8b83a 0 6px, #d49a22 6px 8px); }
+.barn b { position: relative; display: block; text-align: center; line-height: 22px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 1px 0 var(--panel); }
+.sheaves span.on { background: #e8b83a; }
