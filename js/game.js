@@ -67,6 +67,8 @@ function iconCells(shape) {
   return (_icoCache[shape] = out);
 }
 function icon(shape, cls) {
+  var hi = window.WQ_HD && window.WQ_HD.icon && window.WQ_HD.icon[shape];
+  if (hi && !(S && S.classicArt)) return pixSvg('hdi:' + shape, hi.rows, hi.pal, (cls || '') + ' hdico');
   var c = iconCells(shape);
   return '<svg class="' + (cls || '') + '" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><g fill="#0b0d14" opacity=".8">' + c.ol + '</g><g fill="currentColor">' + c.fill + '</g><g fill="#fff" opacity=".42">' + c.hi + '</g><g fill="#000" opacity=".28">' + c.sh + '</g></svg>';
 }
@@ -1476,10 +1478,12 @@ function silhouette(key, src, col) {
 var HD = window.WQ_HD || null, HDIMG = {}, _blank = null;
 function hdOn() { return !!HD && !(S && S.classicArt); }
 function blankSprite() { if (!_blank) { _blank = document.createElement('canvas'); _blank.width = 64; _blank.height = 64; } return _blank; }
-function hdKnightKey() {
-  if (!S || !S.armor || !S.armor.eq) return 'base'; var n = {};
+function hdKnightKey(L) {
+  var lv = L >= 25 ? 'c25' : L >= 20 ? 'c20' : L >= 15 ? 'c15' : L >= 10 ? 'c10' : L >= 5 ? 'c5' : 'base';
+  if (!HD.knight[lv]) lv = 'base';
+  if (!S || !S.armor || !S.armor.eq) return lv; var n = {};
   ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) { var k = aSet(id); n[k] = (n[k] || 0) + 1; } });
-  var best = 'base', bn = 2; Object.keys(n).forEach(function (k) { if (n[k] > bn && HD.knight[k]) { best = k; bn = n[k]; } }); return best;
+  var best = lv, bn = 2; Object.keys(n).forEach(function (k) { if (n[k] > bn && HD.knight[k]) { best = k; bn = n[k]; } }); return best;
 }
 function hdOf(b) {
   if (!hdOn() || !b) return null; var id = b.id || '', m;
@@ -1488,7 +1492,53 @@ function hdOf(b) {
   if ((m = /^e:([a-z]+)(?::([a-z]+))?/.exec(id)) && HD.foe[m[1]]) return { s: HD.foe[m[1]], elite: m[2] };
   return null;
 }
+/* update 25: every foe has its own attack move in the arena */
+var EATK = {
+  rat: 'dash', raider: 'dash', taskmaster: 'dash', legionnaire: 'dash', anakim: 'dash', 'wb:6': 'dash',
+  chariot: 'charge', 'wb:2': 'charge', giant: 'charge',
+  frog: 'leap', slime: 'leap', locust: 'leap',
+  gnat: 'swoop', moth: 'swoop', quail: 'swoop', fumeimp: 'swoop', phantom: 'swoop',
+  archer: 'shoot',
+  spear: 'thrust', champion: 'thrust', shield: 'thrust', idol: 'thrust',
+  pharisee: 'cast', wisp: 'cast', void: 'cast', 'wb:4': 'cast',
+  fieryserpent: 'breath', wyrm: 'breath',
+  golem: 'slam', gatekeeper: 'slam', leviathan: 'slam', 'wb:3': 'slam',
+  dustwraith: 'spin', splinter: 'spin', scorpion: 'spin', 'wb:1': 'spin',
+  serpent: 'bite', courtserpent: 'bite', hydra: 'bite', mimic: 'bite', scarab: 'bite', 'wb:5': 'bite'
+};
+// when the hit lands (seconds) and how long the move lasts
+var EATK_T = { dash: [0.15, 0.45], charge: [0.24, 0.6], leap: [0.3, 0.6], swoop: [0.28, 0.6], shoot: [0.3, 0.4], thrust: [0.16, 0.42], cast: [0.36, 0.5], breath: [0.3, 0.5], slam: [0.32, 0.6], spin: [0.26, 0.5], bite: [0.18, 0.42] };
+function atkStyle(id) { id = id || ''; var m = /^e:([a-z]+)/.exec(id), k = m ? m[1] : /^wb:\d+/.test(id) ? id.slice(0, 4) : id; return EATK[k] || 'dash'; }
+function atkPose(st, e) {
+  var T = EATK_T[st], h = T[0], L = T[1], p = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+  if (e < 0 || e > L) return p;
+  var up = Math.min(1, e / h), back = e > h ? Math.min(1, (e - h) / (L - h)) : 0, out = e <= h ? up : 1 - back;
+  if (st === 'dash') p.dx = -40 * out;
+  else if (st === 'charge') { p.dx = e < 0.08 ? 8 * e / 0.08 : -95 * out; p.sx = e > 0.08 && e < h ? 1.08 : 1; }
+  else if (st === 'leap') { p.dx = -70 * out; p.dy = -32 * Math.sin(Math.PI * Math.min(1, e / h)) - (e > h ? 8 * Math.sin(Math.PI * back) : 0); }
+  else if (st === 'swoop') { p.dx = -85 * out; p.dy = 22 * Math.sin(Math.PI * Math.min(1, e / h)) - 10 * Math.sin(Math.PI * back); p.rot = -0.35 * out; }
+  else if (st === 'shoot') { p.dx = e < 0.12 ? 5 * Math.sin(Math.PI * e / 0.12) : 0; }
+  else if (st === 'thrust') { p.dx = e < 0.07 ? 7 * e / 0.07 : -30 * out; }
+  else if (st === 'cast') { p.dy = -10 * Math.sin(Math.PI * Math.min(1, e / L)); p.sy = 1 + 0.06 * Math.sin(Math.PI * Math.min(1, e / L)); }
+  else if (st === 'breath') { p.dx = -8 * out; p.rot = -0.12 * out; }
+  else if (st === 'slam') { p.dy = e < 0.22 ? -20 * (e / 0.22) : e < h ? -20 * (1 - (e - 0.22) / (h - 0.22)) : 0; p.sy = e < 0.22 ? 1.1 : e < h + 0.08 && e >= h ? 0.86 : 1; p.sx = 2 - p.sy; p.dx = -16 * out; }
+  else if (st === 'spin') { p.rot = -6.283 * Math.min(1, e / L); p.dx = -34 * Math.sin(Math.PI * Math.min(1, e / L)); }
+  else if (st === 'bite') { p.dx = -26 * out; p.sx = p.sy = 1 + 0.16 * out; }
+  return p;
+}
 function tintPal(pal, col, f) { var p = {}; Object.keys(pal).forEach(function (k) { p[k] = k === 'o' ? pal[k] : mixHex(pal[k], col, f); }); return p; }
+/* a foreground strip of ground for the fighters to stand on, colored from the bottom of the backdrop */
+function hdGround(g, wi) {
+  var d = g.getImageData(0, 104, 320, 12).data, r = 0, gg = 0, b = 0, n = d.length / 4;
+  for (var i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+  var base = '#' + [r, gg, b].map(function (v) { return ('0' + Math.round(v / n).toString(16)).slice(-2); }).join('');
+  var mid = mixHex(base, '#000000', 0.25), dark = mixHex(base, '#000000', 0.5), lite = mixHex(base, '#ffffff', 0.22), rng = seeded('ground' + wi);
+  g.fillStyle = mid; g.fillRect(0, 113, 320, 15);
+  g.fillStyle = dark; g.fillRect(0, 121, 320, 7);
+  g.fillStyle = lite; g.fillRect(0, 113, 320, 1);
+  g.fillStyle = dark; g.fillRect(0, 114, 320, 1);
+  for (var k = 0; k < 140; k++) { var x = Math.floor(rng() * 320), y = 115 + Math.floor(rng() * 12); g.fillStyle = rng() < 0.5 ? lite : dark; g.fillRect(x, y, rng() < 0.3 ? 2 : 1, 1); }
+}
 function hdScene(wi, mode) {
   var k = wi + ':' + (mode === 'day' || mode === 'guard' ? 'day' : 'night'), src = HD.scene[k]; if (!src) return null;
   var im = HDIMG[k]; if (!im) { im = HDIMG[k] = new Image(); im.src = src; }
@@ -1496,6 +1546,7 @@ function hdScene(wi, mode) {
   var key = 'hd:' + wi + ':' + mode; if (SCENE_CACHE[key]) return SCENE_CACHE[key];
   var cv = document.createElement('canvas'); cv.width = 320; cv.height = 128; var g = cv.getContext('2d'); g.drawImage(im, 0, 0, 320, 128);
   g.fillStyle = 'rgba(10,14,28,0.16)'; g.fillRect(0, 0, 320, 128); // a touch darker so the fighters pop
+  hdGround(g, wi);
   if (mode === 'guard' || mode === 'boss') { g.globalCompositeOperation = 'multiply'; g.fillStyle = mode === 'guard' ? '#f0a070' : '#c04050'; g.fillRect(0, 0, 320, 128); g.globalCompositeOperation = 'source-over'; }
   return (SCENE_CACHE[key] = cv);
 }
@@ -1527,8 +1578,8 @@ function knightColor(L, mt) {
     cape: L >= 20 ? ['#2a0610', '#5a0f1c', '#7a1426', '#b02a37'] : ['#4a0c16', '#8a1a28', '#b8283a', '#e0505e'], plume: L >= 15 ? ['#0a5a7a', '#1a9ac0', '#38e0ff', '#c0f8ff'] : ['#7a1020', '#c0283a', '#ff4d5e', '#ffb0b8'], cross: KR.gold };
   return (R4[m] || KR[m] || steel)[i];
 }
-function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? aSet(id) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : ''); }
-function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(), hs = HD.knight[hk]; return sprite('hdk:' + hk, hs.rows, hs.pal, true); } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
+function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? aSet(id) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : '') + (hdOn() ? 'hd' + hdKnightKey(L) : ''); }
+function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(L), hs = HD.knight[hk]; return sprite('hdk:' + hk, hs.rows, hs.pal, true); } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
 function bossSprite(b) { var h = hdOf(b); if (h) return sprite('hd:' + b.id, h.s.rows, h.elite && ELITES[h.elite] ? tintPal(h.s.pal, ELITES[h.elite].pal.b, 0.35) : h.s.pal, true); return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
 function eyesOnly(rows) { return rows.map(function (r) { return r.replace(/[^e]/g, '.'); }); }
 function bossEyes(b, fr) { if (hdOf(b)) return blankSprite(); if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
@@ -1588,7 +1639,7 @@ function createArena(cv, o) {
   var wSling = !!(S.weapons && WBY[S.weapons.eq].type === 'sling'), SWING_LEN = wSling ? 0.6 : 0.35, swingT = 1.2, swingA = -1, skillT = {}, appear = 0, busyUntil = 0, wSpr = weaponSprite(S.weapons ? S.weapons.eq : 'w1'), wFlame = S.weapons && WBY[S.weapons.eq].id === 'w12';
   var t = 0, last = 0, raf = 0, dead = false;
   var kHp = o.kHp, bHp = o.bHp, kT = kHp, bT = bHp;
-  var shake = 0, flashB = 0, flashK = 0, kx = 0, recoil = 0, pulse = 0, healAura = 0, critFlash = 0;
+  var shake = 0, flashB = 0, flashK = 0, kx = 0, recoil = 0, pulse = 0, healAura = 0, critFlash = 0, eAtk = null;
   var fx = [], parts = [], floats = [], sched = [], banner = null, trail = [], stars = [], loot = [], pendGold = 0, pendXp = 0;
   for (var i = 0; i < 28; i++) stars.push({ x: Math.random() * W, y: Math.random() * 66, s: Math.random() });
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -1596,6 +1647,20 @@ function createArena(cv, o) {
   function burst(x, y, col, n, spd, g) { for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, v = rnd(0.3, 1) * spd; parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.2, life: rnd(0.35, 0.7), max: 0.7, col: col, sz: Math.random() < 0.3 ? 3 : 2, g: g == null ? 160 : g }); } }
   function bossC() { return { x: BX + 32, y: FOOT - 34 }; }
   function knightC() { return { x: KX + kx + 32, y: FOOT - 34 }; }
+  function shot(col, n, travel, sz, wob) { var b = bossC(), k = knightC(); for (var i = 0; i < n; i++) parts.push({ x: b.x - 14 + rnd(-2, 2), y: b.y - 6 + rnd(-wob, wob), vx: (k.x - b.x + 14) / travel * rnd(0.92, 1.05), vy: rnd(-wob, wob) * 2, life: travel, max: travel, col: col, sz: sz, g: 0 }); }
+  function startAtk(st) {
+    eAtk = { s: st, t0: t }; var c = (boss.pal && (boss.pal.c || boss.pal.b)) || '#ffffff', e = (boss.pal && boss.pal.e) || '#ff4d63', h = EATK_T[st][0];
+    if (st === 'shoot') { at(0.06, function () { shot('#f0e6d0', 1, 0.24, 3, 0); shot('#8a5a2a', 3, 0.24, 2, 0); sfxSwing('spear'); }); }
+    else if (st === 'cast') { at(0.1, function () { for (var i = 0; i < 4; i++) at(i * 0.03, function () { shot(e, 2, 0.26, 3, 3); shot('#ffffff', 1, 0.26, 2, 2); }); }); }
+    else if (st === 'breath') { for (var i = 0; i < 8; i++) at(0.04 + i * 0.03, function () { shot(Math.random() < 0.5 ? '#ff7a2b' : '#ffd54a', 3, 0.22, 3, 6); }); }
+    else if (st === 'slam') { at(h, function () { shake = Math.max(shake, 5); var b = bossC(); for (var i = 0; i < 14; i++) parts.push({ x: b.x - 10 + rnd(-20, 20), y: FOOT - 2, vx: rnd(-160, -40), vy: rnd(-60, -10), life: 0.5, max: 0.5, col: i % 2 ? c : '#d8c8a0', sz: 2, g: 200 }); }); }
+    else if (st === 'charge' || st === 'dash') { at(0.05, function () { var b = bossC(); for (var i = 0; i < 6; i++) parts.push({ x: b.x + 20, y: FOOT - 3, vx: rnd(20, 60), vy: rnd(-30, -5), life: 0.4, max: 0.4, col: '#d8c8a0', sz: 2, g: 120 }); }); }
+    else if (st === 'spin') { at(0.05, function () { var b = bossC(); burst(b.x, b.y, c, 10, 70, 0); }); }
+    else if (st === 'bite') { at(h, function () { var k = knightC(); burst(k.x + 8, k.y - 4, '#ffffff', 5, 40, 0); }); }
+    else if (st === 'swoop' || st === 'leap') { at(h, function () { var k = knightC(); burst(k.x + 6, k.y, c, 6, 50); }); }
+    else if (st === 'thrust') { at(h, function () { var k = knightC(); burst(k.x + 10, k.y - 6, '#ffffff', 4, 40, 0); }); }
+    return h;
+  }
   function float(txt, x, y, col, big) { floats.push({ txt: txt, x: x, y: y, vy: -22, life: 1.15, col: col, big: big }); }
   function hit(a) {
     var c = bossC();
@@ -1698,7 +1763,7 @@ function createArena(cv, o) {
     if (kg) ctx.restore();
     ctx.save(); ctx.shadowColor = '#5df2ff'; ctx.shadowBlur = rm ? 4 : 5 + Math.sin(t * 4) * 3; ctx.drawImage(knightEyes(L), 0, 0, 64, 45, x, y + bob, 64, 45); ctx.restore();
     if (flashK > 0) { ctx.globalAlpha = Math.min(1, flashK * 5); ctx.drawImage(kW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
-    if (L >= 25) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
+    if (L >= 25 && !hdOn()) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
     // equipped weapon in hand, 4-frame swing
     var isSling = wSling, hx = x + 45, hy = y + 40 + bob, ang = 0.35 + (rm ? 0 : Math.sin(t * (isSling ? 3.2 : 2)) * (isSling ? 0.28 : 0.06));
     if (swingA >= 0 && swingA < SWING_LEN) ang = isSling ? (swingA < 0.45 ? -0.6 + swingA / 0.45 * Math.PI * 4 : 1.25) : [-0.9, -1.3, 1.5, 0.8][Math.min(3, Math.floor(swingA / 0.0875))];
@@ -1709,7 +1774,8 @@ function createArena(cv, o) {
     var rel = o.relics || []; rel.forEach(function (c, i) { var a = (rm ? 0 : t * 1.6) + i * 2.09, ox = x + 32 + Math.cos(a) * 30, oy = y + 20 + Math.sin(a) * 12; ctx.fillStyle = c; ctx.fillRect(Math.round(ox) - 2, Math.round(oy) - 2, 5, 5); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(ox) - 1, Math.round(oy) - 1, 2, 2); });
   }
   function drawBoss() {
-    var fr = Math.floor(t * 4 + 2) % 4, fl = boss.float && !rm ? Math.sin(t * 1.8) * 5 - 6 : 0, br = rm ? 0 : [0, 1, 2, 1][fr], x = BX + recoil, y = FOOT - SZ + fl;
+    var ps = eAtk && !rm ? atkPose(eAtk.s, t - eAtk.t0) : null;
+    var fr = Math.floor(t * 4 + 2) % 4, fl = boss.float && !rm ? Math.sin(t * 1.8) * 5 - 6 : 0, br = rm ? 0 : [0, 1, 2, 1][fr], x = BX + recoil + (ps ? Math.round(ps.dx) : 0), y = FOOT - SZ + fl + (ps ? Math.round(ps.dy) : 0);
     var al = appear > 0 ? 1 - appear : 1;
     ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.fillRect(BX + 10, FOOT - 3, 44, 4); ctx.globalAlpha = 1;
     if (disp.won || disp.escaped) { ctx.globalAlpha = 0.35; ctx.drawImage(bS, BX, FOOT - 54, SZ, 54); ctx.globalAlpha = 1; ctx.fillStyle = disp.won ? '#ffd54a' : '#ff6a5f'; ctx.font = '8px "Press Start 2P", monospace'; ctx.fillText(disp.won ? 'DEFEATED' : 'ESCAPED', BX, 46); return; }
@@ -1717,8 +1783,10 @@ function createArena(cv, o) {
     if (disp.elite && !rm) { var ec = ELITES[disp.elite].pal.c; ctx.globalAlpha = 0.18 + 0.08 * Math.sin(t * 5); ctx.fillStyle = ec; ctx.beginPath(); ctx.arc(x + 32, y + 36, 34, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; if (Math.random() < 0.5) parts.push({ x: x + 6 + Math.random() * 52, y: y + 20 + Math.random() * 40, vx: (Math.random() - 0.5) * 10, vy: -12 - Math.random() * 14, life: 0.7, max: 0.7, col: ec, sz: 2, g: 0 }); }
     ctx.globalAlpha = al;
     var fr2 = !!(boss.art2 && !rm && Math.floor(t * 2.2) % 2), bImg = fr2 ? bossSprite2(boss) : bS;
+    var tf = ps && (ps.rot || ps.sx !== 1 || ps.sy !== 1); if (tf) { var py = ps.rot ? y + 34 : y + 64; ctx.save(); ctx.translate(x + 32, py); ctx.rotate(ps.rot); ctx.scale(ps.sx, ps.sy); ctx.translate(-x - 32, -py); }
     ctx.drawImage(bImg, 0, 0, 64, 40, x, y + br + 4 * (1 - al), 64, 40); ctx.drawImage(bImg, 0, 40, 64, 24, x, y + 40 + 4 * (1 - al), 64, 24);
     ctx.save(); ctx.shadowColor = boss.pal.e; ctx.shadowBlur = rm ? 4 : 6 + Math.sin(t * 4) * 4; ctx.drawImage(bossEyes(boss, fr2), 0, 0, 64, 40, x, y + br, 64, 40); ctx.restore();
+    if (tf) ctx.restore();
     ctx.globalAlpha = 1;
     if (flashB > 0) { ctx.globalAlpha = Math.min(1, flashB * 5); ctx.drawImage(bW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
   }
@@ -1805,7 +1873,8 @@ function createArena(cv, o) {
     enemyHit: function (ev) {
       if (dead) return;
       if (rm) { kT = ev.kAfter; return; }
-      recoil = -10; at(0.15, function () { flashK = 0.2; kT = ev.kAfter; var k = knightC(); burst(k.x, k.y, '#ff4d63', 6, 60); float('-' + ev.dmg + ' HP' + (ev.tag || ''), k.x, FOOT - 58, ev.el === 'poison' ? '#9dff5a' : ev.el === 'fire' ? '#ff8a2b' : ev.el === 'electric' ? '#6ad0ff' : '#ff6a5f', false); if (ev.stolen) float('-' + ev.stolen + ' G STOLEN', k.x + 10, FOOT - 70, '#c77dff', false); sfx('hit');
+      var st = atkStyle(boss.id), hitAt = startAtk(st);
+      at(hitAt, function () { flashK = 0.2; kT = ev.kAfter; var k = knightC(); burst(k.x, k.y, '#ff4d63', 6, 60); float('-' + ev.dmg + ' HP' + (ev.tag || ''), k.x, FOOT - 58, ev.el === 'poison' ? '#9dff5a' : ev.el === 'fire' ? '#ff8a2b' : ev.el === 'electric' ? '#6ad0ff' : '#ff6a5f', false); if (ev.stolen) float('-' + ev.stolen + ' G STOLEN', k.x + 10, FOOT - 70, '#c77dff', false); sfx('hit');
         if (ev.fell) banner = { txt: 'KNIGHT DOWN!', life: 2, col: '#ff4d63' }; });
     },
     idleHit: function (ev) {

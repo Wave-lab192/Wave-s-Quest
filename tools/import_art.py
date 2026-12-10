@@ -48,8 +48,10 @@ def cut(img, box, tol=48):
     flab, fn = ndimage.label(fg)
     if fn:
         sizes = ndimage.sum(fg, flab, range(1, fn + 1))
-        keep = np.isin(flab, [i + 1 for i, s in enumerate(sizes) if s >= max(120, sizes.max() * 0.004)])
-        fg = keep
+        big = int(np.argmax(sizes)) + 1
+        edge_l = set(np.unique(np.concatenate([flab[0], flab[-1], flab[:, 0], flab[:, -1]]))) - {0}
+        # keep the main figure plus real pieces of it; drop specks and background smudges at the cell edge
+        fg = np.isin(flab, [i + 1 for i, v in enumerate(sizes) if (i + 1 == big) or (v >= max(150, sizes.max() * 0.015) and (i + 1) not in edge_l)])
     ys, xs = np.where(fg)
     if not len(ys):
         raise SystemExit('empty cell %r' % (box,))
@@ -150,12 +152,18 @@ def png_url(rgb_img):
 
 
 def main():
-    HD = {'knight': {}, 'foe': {}, 'boss': {}, 'wboss': [], 'weap': {}, 'relic': {}, 'scene': {}}
+    HD = {'knight': {}, 'foe': {}, 'boss': {}, 'wboss': [], 'weap': {}, 'relic': {}, 'scene': {}, 'icon': {}}
+    # Foes face LEFT (toward the Knight). These ones were painted facing right, so they get mirrored.
+    FLIP = {'archer', 'shield', 'idol', 'chariot', 'wyrm'}
 
-    # Knight: front-facing sets. Row 1: starter, Paladin, Engineer, Tech. Row 2: Medic, Brawler, Merchant, Armor of God.
-    kn = load('knight'); g = grid([(20, 524), (526, 1018)], 4)
+    # Knight (faces right). Row 1: starter, Paladin, Engineer, Tech. Row 2: Medic, Brawler, Merchant, Armor of God.
+    # Row 3: the no-set looks by level: tattered cloak (5), blue cape (10), red cape (15), royal cape (20), king (25).
+    kn = load('knight'); g = grid([(20, 532), (534, 1027)], 4)
     for (r, c), key in zip([(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (1, 3)], ['base', 'F', 'C', 'M', 'K', 'B', 'T', 'aog']):
         rows, pal = sprite(kn, g[r][c], colors=30)
+        HD['knight'][key] = {'rows': rows, 'pal': pal}
+    for c, key in enumerate(['c5', 'c10', 'c15', 'c20', 'c25']):
+        rows, pal = sprite(kn, grid([(1030, 1500)], 5)[0][c], colors=30)
         HD['knight'][key] = {'rows': rows, 'pal': pal}
 
     # Foes sheet: 4 rows x 6, labels cut off.
@@ -164,7 +172,7 @@ def main():
              ['raider', 'spear', 'archer', 'shield', 'taskmaster', 'champion'], ['fumeimp', 'pharisee', 'courtserpent', 'chariot', 'golem', 'quail']]
     for r, rr in enumerate(names):
         for c, n in enumerate(rr):
-            rows, pal = sprite(fo, g[r][c])
+            rows, pal = sprite(fo, g[r][c], flip=n in FLIP)
             HD['foe'][n] = {'rows': rows, 'pal': pal}
 
     # World bosses + elites sheet.
@@ -176,13 +184,13 @@ def main():
     # Extra foes drawn from the elite art (my picks for foes that had no new art)
     extra = {(1, 3): 'anakim', (2, 3): 'phantom', (2, 2): 'giant', (2, 0): 'idol', (1, 2): 'legionnaire'}
     for (r, c), n in extra.items():
-        rows, pal = sprite(wb, g[r][c])
+        rows, pal = sprite(wb, g[r][c], flip=n in FLIP)
         HD['foe'][n] = {'rows': rows, 'pal': pal}
 
     # Raid bosses: first six cells of the raid sheet.
     ra = load('raid'); g = grid([(0, 500), (515, 1005), (1015, 1505)], 4)
     for (r, c), n in zip([(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1)], ['gatekeeper', 'wyrm', 'leviathan', 'hydra', 'mimic', 'void']):
-        rows, pal = sprite(ra, g[r][c], colors=32)
+        rows, pal = sprite(ra, g[r][c], colors=32, flip=n in FLIP)
         HD['boss'][n] = {'rows': rows, 'pal': pal}
     # the raid hydra doubles as the Hydra of Too Many Tabs foe
     HD['foe']['hydra'] = HD['boss']['hydra']
@@ -198,6 +206,65 @@ def main():
         for c, t in enumerate(tiers):
             rows, pal = sprite(we, g[r][c], w=16, h=44, colors=14, rot=upright, bottom=False, tol=40)
             HD['weap'][n][t] = {'rows': rows, 'pal': pal}
+
+    # Weapons, sheet 2: the other 9 shapes.
+    we2 = load('weapons2')
+    g = grid([(0, 209), (209, 352), (352, 488), (488, 705), (705, 858), (858, 1012), (1012, 1215), (1215, 1330), (1330, 1512)], 6)
+    for r, n in enumerate(['sling', 'club', 'dagger', 'whip', 'great', 'mace', 'axe', 'rod', 'trident']):
+        HD['weap'][n] = {}
+        for c, t in enumerate(tiers):
+            rows, pal = sprite(we2, g[r][c], w=16, h=44, colors=14, rot=upright, bottom=False, tol=40)
+            HD['weap'][n][t] = {'rows': rows, 'pal': pal}
+    wnames += ['sling', 'club', 'dagger', 'whip', 'great', 'mace', 'axe', 'rod', 'trident']
+
+    # UI icons (round badges), 20 x 20
+    ic = load('icons'); g = grid([(60, 365), (420, 722), (770, 1074), (1120, 1428)], 6)
+    inames = [['book', 'heart', 'cross', 'camera', 'gem', 'gear'], ['bulb', 'shield', 'sword', 'cat', 'star', 'chip'],
+              ['crown', 'key', 'moon', 'tool', 'coin', 'chest'], [None, 'bolt', 'drop', 'flame', 'paw', None]]
+    for r, rr in enumerate(inames):
+        for c, n in enumerate(rr):
+            if n:
+                rows, pal = sprite(ic, g[r][c], w=20, h=20, colors=16, bottom=False)
+                HD['icon'][n] = {'rows': rows, 'pal': pal}
+
+    # Relics: the three new labeled sheets first, then the first sheet for anything left.
+    src0 = open(os.path.join(HERE, '..', 'js', 'game.js'), encoding='utf8').read()
+    rel0 = {m[2]: m[0] for m in re.findall(r"\['(r\d+|tr\d+)', (['\"])(.+?)\2", src0)}
+    keys0 = list(rel0.keys())
+    def relic_sheet(name, cells_labels):
+        img = load(name)
+        for box, lab in cells_labels:
+            best = difflib.get_close_matches(lab, keys0, n=1, cutoff=0.6)
+            if not best:
+                print('no relic for', lab); continue
+            rid = rel0[best[0]]
+            if rid in HD['relic']:
+                continue
+            rows, pal = sprite(img, box, w=24, h=24, colors=16, bottom=False)
+            HD['relic'][rid] = {'rows': rows, 'pal': pal}
+    def cells(rows_y, ncols, labels, x0=0, x1=2688):
+        out = []
+        for (y0, y1), labs in zip(rows_y, labels):
+            n = ncols if len(labs) == ncols else len(labs)
+            cw = (x1 - x0) / ncols if len(labs) == ncols else 425
+            start = x0 if len(labs) == ncols else 283
+            for c, lab in enumerate(labs):
+                out.append(((int(start + c * cw) + 6, y0, int(start + (c + 1) * cw) - 6, y1), lab))
+        return out
+    relic_sheet('relics_a', cells([(40, 345), (400, 712), (770, 1080), (1135, 1440)], 5, [
+        ['Rookie Cat Food Scoop', 'Chalk Stub of Truth', 'Wobbly Breadboard', 'Hydration Flask', 'Dog-Eared Page'],
+        ['Sticky Note of Courage', 'Loose M3 Screw', 'Dawn Alarm Clock', 'Third Hand Clamp', 'Pocket Voltmeter'],
+        ["Night Biker's Lantern", 'Stray Whisker Charm', 'Mug of Lukewarm Focus', 'Ohm Bracelet', 'Bookmark of Luke'],
+        ['Steady Hands Gloves', 'Pixel Pull-Up Bar', 'Frequency Gem', 'Camera of Moments', "Ohm's Compass"]]))
+    relic_sheet('relics_b', cells([(70, 470), (560, 955), (1060, 1440)], 6, [
+        ['Verse in the Pocket', 'Pixel Dumbbell', "Tutor's Whiteboard Marker", 'Pouch of First Earnings', "Stray Whisperer's Cloak", 'Blueprint of the Bench'],
+        ['Camera of the First Upload', 'Oath of the Early Riser', 'Sword of One-Shot Kills', 'Lantern of the Night Rounds', 'Mantle of the Maker', "Gatekeeper's Halo"],
+        ['Wyrm-Scale Cloak', 'Leviathan Core', "Hydra's Third Fang", 'Gilded Mimic Crown', "Void Architect's Sigil"]]))
+    relic_sheet('relics_c', cells([(40, 390), (440, 752), (800, 1100), (1150, 1445)], 5, [
+        ['Gospel Torch', 'Workshop Key', 'Cable Rebuild Gauntlet', 'The Tiny Prototype', "Teacher's Golden Chalk"],
+        ['Crown of the Consistent', 'Heart of the Good Samaritan', 'The One-Shot Soldering Iron', 'Lantern of the Light', 'Spare Jumper Wire'],
+        ['Crumpled Sticky Pad', 'Cold Glass of Water', 'Tiny Level Vial', 'Cat Treat Pouch', 'Sunrise Pixel'],
+        ['Mismatched Sock of Luck', 'Pocket Notebook', 'Midnight Bike Bell', 'Soldering Fume Fan', 'Oscilloscope Eye']]))
 
     # Relics: match the labels on Wave's sheet to relic names in game.js.
     src = open(os.path.join(HERE, '..', 'js', 'game.js'), encoding='utf8').read()
@@ -215,8 +282,11 @@ def main():
             best = difflib.get_close_matches(lab, keys, n=1, cutoff=0.6)
             if not best:
                 print('no relic for', lab); continue
+            if rel[best[0]] in HD['relic']:
+                continue
             rows, pal = sprite(rl, g[r][c], w=24, h=24, colors=16, bottom=False)
-            HD['relic'][rel[best[0]]] = {'rows': rows, 'pal': pal}
+            if rel[best[0]] not in HD['relic']:
+                HD['relic'][rel[best[0]]] = {'rows': rows, 'pal': pal}
 
     # Backdrops: 320 x 128, snapped to a small palette for the pixel look.
     bd = load('backdrops')
@@ -261,6 +331,8 @@ def main():
     sheet('bosses', list(HD['boss'].values()) + HD['wboss'], 3, 6)
     sheet('weapons', [HD['weap'][n][t] for n in wnames for t in tiers], 4, 12)
     sheet('relics', list(HD['relic'].values()), 4, 12)
+    sheet('icons', list(HD['icon'].values()), 4, 11)
+    print('relics', len(HD['relic']), 'icons', len(HD['icon']), 'weapons', len(HD['weap']), 'knight', len(HD['knight']))
 
 
 if __name__ == '__main__':
