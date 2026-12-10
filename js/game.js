@@ -737,6 +737,7 @@ function buffs() {
     if (cl === 'F') b.eliteDmg += 0.5 * fm; if (cl === 'B') b.dmgRed += fm === 2 ? 0.4 : 0.25; if (cl === 'M') b.crit += 0.15 * fm;
     if (cl === 'C') b.idleSpd += 0.2 * fm; if (cl === 'K') b.regen += 0.02 * fm; if (cl === 'T') b.idleGold += 0.3 * fm;
   }
+  try { masteryFx().forEach(addFx); } catch (e) {}
   b.resPoison += b.resAll; b.resFire += b.resAll; b.resFrost += b.resAll; b.resSteal += b.resAll;
   S.equip.forEach(function (id) {
     if (!id || !isComplete(id)) return;
@@ -2769,7 +2770,8 @@ function viewWeapons() {
     return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[t].col + '">' + WTIER[t].label + '</h2><span class="sub">' + have + ' / ' + list.length + ' owned · three for every class</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
   }).join('');
 }
-function viewSkills() {
+function viewSkills() { return viewSkills1() + safePanel(viewMastery); }
+function viewSkills1() {
   var cards = Object.keys(SKILLS).map(function (k) {
     var sk = SKILLS[k], l = skillLv(k), rl = realmLv(k), c = l && l < 5 ? skCost(l) : 0;
     return '<div class="skcard' + (l ? '' : ' locked') + '" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
@@ -2778,6 +2780,48 @@ function viewSkills() {
         '<div class="sub" style="color:var(--muted);font-size:12px">Unlocks at ' + R[k].klass + ' level ' + sk.req + ' (you are level ' + rl + ')</div>') + '</div>';
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Skills</h2><span class="sub">Unlocked by your real-life class levels. Actives fire on their own during idle battles.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
+}
+
+/* update 22: Class Mastery. Class levels never go down (still 150 XP each); on top of them:
+   ranks with a small bonus each (no cap), a second skill per class from class level 10 that grows by itself,
+   and a subclass choice at class level 20 (S.subclass[k], switch later for 500 G). */
+var RANKS = [[1, 'Novice'], [5, 'Journeyman'], [10, 'Adept'], [20, 'Master'], [35, 'Elder'], [50, 'Patriarch'], [75, 'Legend']];
+function rankOf(k) {
+  var lv = realmLv(k), i = 0; RANKS.forEach(function (r, j) { if (lv >= r[0]) i = j; });
+  var stars = lv >= 100 ? Math.floor((lv - 75) / 25) : 0;
+  return { lv: lv, i: i, name: RANKS[i][1] + (stars ? ' ' + '★'.repeat(Math.min(stars, 5)) + (stars > 5 ? '+' + (stars - 5) : '') : ''), next: RANKS[i + 1] || null, bonus: 0.02 * (i + stars) };
+}
+var SKILL2 = { F: ['Gideon’s Trumpet', 'eliteDmg', 0.06, 'Three hundred trumpets broke the camp: more damage to elites.'], B: ['Nehemiah’s Wall', 'dmgRed', 0.03, 'Build the wall with one hand, hold a sword in the other: less damage taken.'],
+  M: ['Daniel’s Insight', 'xpAll', 0.02, 'Ten times wiser: a little more XP from every quest.'], C: ['Hiram’s Bellows', 'idleDmg', 0.05, 'Bronze for the Temple: more idle damage.'],
+  K: ['Widow’s Oil', 'maxHp', 0.04, 'The jar never ran dry: more max HP.'], T: ['Widow’s Mite', 'idleGold', 0.05, 'Small coins, given faithfully, add up: more idle Gold.'] };
+var SUBS = { F: [['Prophet', ['xpR', 'F', 0.1], 'Speaks truth: +10% Faith XP'], ['Priest', ['maxHp', null, 0.1], 'Stands in the gap: +10% max HP']],
+  B: [['Warrior', ['idleDmg', null, 0.1], 'Hits hard: +10% idle damage'], ['Runner', ['idleSpd', null, 0.1], 'Runs the race: +10% idle attack speed']],
+  M: [['Scholar', ['xpR', 'M', 0.1], 'Studies hard: +10% Mind XP'], ['Inventor', ['idleDmg', null, 0.1], 'Builds gadgets that fight: +10% idle damage']],
+  C: [['Carpenter', ['goldR', 'C', 0.1], 'Builds to sell: +10% Craft Gold'], ['Smith', ['silverDrop', null, 0.15], 'Works the furnace: +15% Refiner’s Silver drops']],
+  K: [['Healer', ['maxHp', null, 0.1], 'Binds wounds: +10% max HP'], ['Shepherd', ['partDrop', null, 0.15], 'Finds the lost: +15% relic part drops']],
+  T: [['Steward', ['idleGold', null, 0.1], 'Grows what he is given: +10% idle Gold'], ['Trader', ['goldR', 'T', 0.1], 'Buys low, sells honest: +10% Treasury Gold']] };
+var SKILL2_LV = 10, SUB_LV = 20, SUB_SWITCH = 500;
+function skill2Lv(k) { var lv = realmLv(k); return lv < SKILL2_LV ? 0 : Math.min(5, Math.floor((lv - SKILL2_LV) / 5) + 1); }
+function masteryFx() {
+  var fx = [];
+  Object.keys(R).forEach(function (k) {
+    var rk = rankOf(k); if (rk.bonus) { fx.push(['xpR', k, rk.bonus]); fx.push(['goldR', k, rk.bonus]); }
+    var l2 = skill2Lv(k); if (l2) fx.push([SKILL2[k][1], null, SKILL2[k][2] * l2]);
+    var sub = (S.subclass || {})[k]; if (sub != null && SUBS[k][sub]) fx.push(SUBS[k][sub][1]);
+  });
+  return fx;
+}
+function viewMastery() {
+  var cards = Object.keys(R).map(function (k) {
+    var rk = rankOf(k), l2 = skill2Lv(k), sub = (S.subclass || {})[k], sk = SKILL2[k];
+    var subHtml = rk.lv < SUB_LV ? '<div class="sub" style="color:var(--muted);font-size:12px">Subclass unlocks at ' + R[k].klass + ' level ' + SUB_LV + '</div>' :
+      '<div class="subpick">' + SUBS[k].map(function (o, i) { var on = sub === i; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="subclass" data-k="' + k + '" data-i="' + i + '"' + (on ? ' aria-pressed="true"' : '') + '>' + esc(o[0]) + (on ? ' ✓' : sub != null ? ' · ' + SUB_SWITCH + ' G' : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="sub" style="font-size:12px">' + (sub != null ? esc(SUBS[k][sub][2]) : 'Pick a path: ' + SUBS[k].map(function (o) { return esc(o[2]); }).join(' · ')) + '</div>';
+    return '<div class="skcard" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · level ' + rk.lv + '</div><div class="wn">' + esc(rk.name) + (rk.bonus ? ' · +' + Math.round(rk.bonus * 100) + '% ' + R[k].name + ' XP and Gold' : '') + '</div>' +
+      (rk.next ? '<div class="sub" style="font-size:12px;color:var(--muted)">Next rank: ' + rk.next[1] + ' at level ' + rk.next[0] + '</div>' : '') +
+      '<div class="sub" style="font-size:13px;margin-top:6px"><b>' + esc(sk[0]) + '</b>' + (l2 ? ' · Lv ' + l2 + ': ' + esc(effText([sk[1], null, sk[2] * l2])) : ' · unlocks at level ' + SKILL2_LV) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(sk[3]) + '</div>' + subHtml + '</div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Class Mastery</h2><span class="sub">Ranks never cap. Second skills grow by themselves as your class levels rise.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
 }
 /* daily login rewards: a 7-day calendar, missing a day restarts it */
 var LOGIN = [['30 G', 'coin'], ['2 silver', 'gem'], ['50 G', 'coin'], ['Chest', 'chest'], ['3 silver + 50 G', 'gem'], ['Shield', 'shield'], ['Gold chest + 100 G', 'crown']];
@@ -3457,7 +3501,7 @@ function viewStats() {
   var t = todayStr();
   var rows = Object.keys(R).map(function (k) {
     var xp = S.realmXp[k] || 0, lv = Math.floor(xp / 150) + 1, pct = Math.round((xp % 150) / 150 * 100);
-    return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + R[k].name + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
+    return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + esc(rankOf(k).name) + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
   }).join('');
   var cells = '';
   for (var i = 27; i >= 0; i--) {
@@ -3546,6 +3590,12 @@ document.addEventListener('click', function (e) {
   else if (act === 'open') openChest(b.getAttribute('data-cid'));
   else if (act === 'trial-start') { var tk = b.getAttribute('data-k'), TA = armorExtras(); if (trialReady() === tk && !TA.trial) { TA.trial = { k: tk, start: todayStr() }; log('Began the ' + TRIALS[tk][0]); persist(); render(); toast(TRIALS[tk][0] + ' begun: day 1 starts today.'); } }
   else if (act === 'bless-roll') { var bid = b.getAttribute('data-id'), BA = armorExtras(); if (BA.own[bid] && S.idle.silver >= 3) { S.idle.silver -= 3; BA.bless[bid] = rollBless(bid); persist(); render(); var nb = BA.bless[bid]; toast('New blessing: ' + blessName(nb) + ' (' + effText(nb) + ')'); } }
+  else if (act === 'subclass') {
+    var sk2 = b.getAttribute('data-k'), si2 = +b.getAttribute('data-i'); S.subclass = S.subclass || {};
+    if (realmLv(sk2) < SUB_LV || !SUBS[sk2] || S.subclass[sk2] === si2) return;
+    var paid = S.subclass[sk2] != null; if (paid && S.gold < SUB_SWITCH) { toast('Switching paths costs ' + SUB_SWITCH + ' G'); return; }
+    if (paid) S.gold -= SUB_SWITCH; S.subclass[sk2] = si2; log(R[sk2].klass + ' path chosen: ' + SUBS[sk2][si2][0]); persist(); render(); toast('You walk the path of the ' + SUBS[sk2][si2][0] + '.');
+  }
   else if (act === 'mvd') {
     var mt = todayStr(), md = ensureDay(mt);
     if (md.cleared || md.mvd || mvdLeft(mt) <= 0 || md.done.length >= 3) return;
