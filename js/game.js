@@ -3192,7 +3192,30 @@ var ADVENT = [
 ];
 function adventNeed(i) { return Math.ceil((i + 1) * 1.5); }
 function adventOn() { var t = todayStr(); return t >= '2026-12-01' && t <= '2026-12-31'; }
-function adventStars() { var n = 0; for (var d = '2026-12-01'; d <= '2026-12-25'; d = addDays(d, 1)) { var day = S.days[d]; if (!day) continue; if (day.cleared) n++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) n++; } return n; }
+function adventStars() { var n = 0; for (var d = '2026-12-01'; d <= '2026-12-25'; d = addDays(d, 1)) { var day = S.days[d]; if (!day) continue; if (day.cleared) n++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) n++; } return n + ((S.advent && S.advent.bonus) || 0); }
+/* update 33: one-time Christmas Pass catch-up after a fresh start. Gives the stars a full
+   Dec 1 .. yesterday would have earned (1 cleared + 1 Luke per day), minus stars already earned. */
+function adventCatchStars() {
+  var t = todayStr(); if (!adventOn() || t > '2026-12-14' || (S.advent && S.advent.catchDone)) return 0;
+  var full = 0, has = 0; for (var d = '2026-12-01'; d < t && d <= '2026-12-25'; d = addDays(d, 1)) { full += 2; var day = S.days[d]; if (!day) continue; if (day.cleared) has++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) has++; }
+  return Math.max(0, full - has);
+}
+function showAdventCatch() {
+  var n = adventCatchStars(); if (!n) return false; var t = parse(todayStr()).getDate();
+  $('#ov').hidden = false;
+  $('#ov').innerHTML = '<div class="ov-card"><div class="rar">🎄 CHRISTMAS PASS CATCH-UP</div><h2>+' + n + '★</h2>' +
+    '<p>Your journey started fresh, but the Christmas countdown didn’t wait. Here are the stars for Dec 1–' + (t - 1) + ' (a cleared day and a Luke chapter each), so you can pick up at Luke ' + t + '.</p>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px">One-time gift. It disappears once you accept.</p>' +
+    '<div class="acts"><button class="btn" data-act="advcatch">Accept</button></div></div>';
+  return true;
+}
+function acceptAdventCatch() {
+  var n = adventCatchStars(); if (!S.advent) S.advent = { got: 0 };
+  S.advent.bonus = (S.advent.bonus || 0) + n; S.advent.catchDone = 1;
+  log('Christmas Pass catch-up: +' + n + ' stars'); persist(); closeOv(); render();
+  if (n) { toast('+' + n + '★ added to your Christmas Pass! Open Xmas to claim tiers.', true); beep(3); }
+  setTimeout(function () { if (loginState().ready && $('#ov').hidden) showLogin(); }, 600);
+}
 function adventPanel() {
   if (!adventOn()) return '';
   if (!S.advent) S.advent = { got: 0 };
@@ -4285,6 +4308,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'wequip') equipWeapon(b.getAttribute('data-id'));
   else if (act === 'wbuy') buyWeapon(b.getAttribute('data-id'));
   else if (act === 'advent') claimAdvent();
+  else if (act === 'advcatch') acceptAdventCatch();
   else if (act === 'quote') { quoteShift++; render(); }
   else if (act === 'wup') upWeapon(b.getAttribute('data-id'));
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
@@ -4349,5 +4373,5 @@ setInterval(function () {
 }, 1000);
 setTimeout(catchUp, 900);
 setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); }, 1000);
-setTimeout(function () { if (loginState().ready && $('#ov').hidden) showLogin(); }, 3500);
+setTimeout(function bootPop() { if (cloudHeld()) { setTimeout(bootPop, 1000); return; } if (!$('#ov').hidden) return; if (S.advent || adventOn()) { if (!S.advent) S.advent = { got: 0 }; if (showAdventCatch()) return; } if (loginState().ready) showLogin(); }, 3500);
 })();
