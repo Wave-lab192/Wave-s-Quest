@@ -650,3 +650,8 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .mg-stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: manipulation; cursor: pointer; }
 .mg-verse { font-size: 13px; color: var(--muted); font-style: italic; margin: 8px 0; }
 .mg-stage { max-width: 760px; margin-inline: auto; }
+/* update 36: big thumb button for David's Sling */
+.mg-big { display: block; width: 100%; max-width: 760px; margin: 10px auto 0; min-height: 92px; font: 700 26px/1 'Press Start 2P', monospace; letter-spacing: 2px; color: #fff; background: #c8402e; border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--shadow); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.mg-big:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--shadow); background: #a8321f; }
+.mg-stage canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#mg-manna { touch-action: none; }

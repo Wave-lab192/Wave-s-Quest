@@ -4074,25 +4074,207 @@ function viewSettings() {
    give it a view and a loop, and route it in viewGames(). */
 var MINIGAMES = [
   { id: 'sheep', name: 'The Lost Sheep', icon: '🐑', what: 'Sheep keep wandering off. Tap one and the Shepherd brings it home. A calm game for work breaks.', verse: 'Rejoice with me; for I have found my sheep which was lost. (Luke 15:6)' },
-  { id: 'manna', name: 'Manna Morning', icon: '🍞', soon: true, what: 'Catch the manna before the sun melts it. Coming in a later update.' },
-  { id: 'sling', name: 'David’s Sling', icon: '🪨', soon: true, what: 'Swing, aim, release. Coming in a later update.' }
+  { id: 'manna', name: 'Manna Morning', icon: '🍞', what: 'Walk the camp at dawn and gather manna before the sun melts it.', verse: 'They gathered it every morning: and when the sun waxed hot, it melted. (Exodus 16:21)' },
+  { id: 'sling', name: 'David’s Sling', icon: '🪨', what: 'Five smooth stones, one giant. Release in the green for a critical hit.', verse: 'Thou comest to me with a sword... but I come to thee in the name of the LORD of hosts. (1 Samuel 17:45)' },
+  { id: 'ark', name: 'Two by Two', icon: '🚢', soon: true, what: 'Lead the animals into the Ark in pairs. Coming in a later update.' }
 ];
 var mgOpen = null;
 function ensureMini() { if (!S.mini) S.mini = { sheep: 0, day: '', today: 0 }; if (S.mini.day !== todayStr()) { S.mini.day = todayStr(); S.mini.today = 0; } return S.mini; }
 function viewGames() {
-  var m = ensureMini();
-  if (mgOpen === 'sheep') {
-    var g = MINIGAMES[0];
-    return '<section class="panel mg"><div class="sec-head"><h2>' + g.icon + ' ' + esc(g.name) + '</h2><span class="sub">Found today <b id="mg-today">' + m.today + '</b> · all time <b id="mg-all">' + m.sheep + '</b></span></div>' +
-      '<div class="mg-stage"><canvas id="mg-sheep" width="' + SG.W + '" height="' + SG.H + '" aria-label="The Lost Sheep field. Tap a lost sheep to bring it home."></canvas></div>' +
+  var m = ensureMini(), I = mgOpen && MGI[mgOpen];
+  if (I) {
+    var g = MINIGAMES.filter(function (x) { return x.id === mgOpen; })[0];
+    return '<section class="panel mg"><div class="sec-head"><h2>' + g.icon + ' ' + esc(g.name) + '</h2><span class="sub">' + I.stats(m) + '</span></div>' +
+      '<div class="mg-stage"><canvas id="mg-' + g.id + '" width="' + I.w + '" height="' + I.h + '" aria-label="' + esc(I.label) + '"></canvas></div>' + (I.controls ? I.controls() : '') +
       '<p class="sub mg-verse">“' + esc(g.verse) + '”</p><div class="acts"><button class="btn ghost small" data-act="mgclose">← All games</button></div></section>';
   }
-  return '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small, calm games for a break. More are on the way.</span></div><div class="mg-list">' +
+  return '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small games for a break. More are on the way.</span></div><div class="mg-list">' +
     MINIGAMES.map(function (g) {
+      var note = g.id === 'sheep' && m.sheep ? m.sheep + ' sheep found' : g.id === 'manna' && m.mannaBest ? 'Best ' + m.mannaBest + ' manna' : g.id === 'sling' && m.giants ? m.giants + ' giants felled' : '';
       return '<div class="mg-card' + (g.soon ? ' soon' : '') + '"><div class="mg-ic">' + g.icon + '</div><div><div class="wn">' + esc(g.name) + '</div><div class="sub" style="font-size:13px">' + esc(g.what) + '</div>' +
-        (g.soon ? '<span class="stamp">SOON</span>' : '<button class="btn small" data-act="mgopen" data-id="' + g.id + '">Play</button>' + (g.id === 'sheep' && m.sheep ? ' <span class="sub" style="font-size:12px">' + m.sheep + ' sheep found</span>' : '')) + '</div></div>';
+        (g.soon ? '<span class="stamp">SOON</span>' : '<button class="btn small" data-act="mgopen" data-id="' + g.id + '">Play</button>' + (note ? ' <span class="sub" style="font-size:12px">' + note + '</span>' : '')) + '</div></div>';
     }).join('') + '</div></section>';
 }
+
+/* update 36: each playable game registers here: stats line, canvas, extra controls and a start function. */
+var MGI = {
+  sheep: { w: 320, h: 240, label: 'The Lost Sheep field. Tap a lost sheep to bring it home.', stats: function (m) { return 'Found today <b id="mg-today">' + m.today + '</b> · all time <b id="mg-all">' + m.sheep + '</b>'; }, start: function () { sgStart(); } },
+  manna: { w: 320, h: 240, label: 'Manna Morning. Tap or drag to move the gatherer.', stats: function (m) { return 'Best <b>' + (m.mannaBest || 0) + '</b> · all time <b>' + (m.manna || 0) + '</b> manna'; }, start: function () { mnStart(); } },
+  sling: { w: 320, h: 240, label: 'David’s Sling. Press SLING when the needle is in the green.', stats: function (m) { return 'Giants felled <b>' + (m.giants || 0) + '</b> · level <b>' + ((m.slingLv || 0) + 1) + '</b>'; },
+    controls: function () { return '<button class="mg-big" data-act="slingthrow" aria-label="Release the sling">🪨 SLING!</button>'; }, start: function () { slStart(); } }
+};
+function mgCanvas(id) { return document.getElementById('mg-' + id); }
+function mgBind(id, fn) {
+  var cv = mgCanvas(id); if (!cv || cv.dataset.on) return cv; cv.dataset.on = 1;
+  var at = function (e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', function (e) { var p = at(e); fn('down', p[0], p[1]); });
+  cv.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') { var p = at(e); fn('move', p[0], p[1]); } });
+  return cv;
+}
+function mgText(g, s, x, y, col, size) { g.font = 'bold ' + (size || 10) + 'px monospace'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(s, x + 1, y + 1); g.fillStyle = col || '#fff'; g.fillText(s, x, y); }
+function mgBar(g, x, y, w, f, col, label) { g.fillStyle = '#2b2118'; g.fillRect(x - 1, y - 1, w + 2, 7); g.fillStyle = '#5a4632'; g.fillRect(x, y, w, 5); g.fillStyle = col; g.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, f))), 5); if (label) { g.font = 'bold 7px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(label, x, y - 2); } }
+
+/* Manna Morning (Exodus 16:21). Manna falls at dawn; walk the gatherer under it or over it on the sand.
+   As the sun climbs, manna on the ground melts faster. The round ends when the heat bar fills. */
+var MN = { W: 320, H: 240, raf: 0, last: 0, st: 'ready', bg: null, goal: 50 };
+var BOY = ['...cccc...', '..cccccc..', '..cffffc..', '..cfefec..', '...ffff...', '..tttttt..', '.ftttttttf', '.f.tbbt..f', '...tttt...', '...tttt...', '...tttt...', '...t..t...'];
+var BOY_PAL = { c: '#efe6d0', f: '#d9a47a', e: '#111', t: '#e7dcc0', b: '#7a4f28' };
+function mnReset() { MN.st = 'play'; MN.t = 0; MN.heat = 0; MN.got = 0; MN.lost = 0; MN.fl = []; MN.fx = []; MN.next = 0.4; MN.boy = { x: 160, y: 200, tx: 160, ty: 200, dir: 1, step: 0 }; }
+function mnBackground() {
+  var c = document.createElement('canvas'); c.width = MN.W; c.height = MN.H; var g = c.getContext('2d'), i, x, y, seed = 11, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.fillStyle = '#9c7b5b'; for (x = 0; x < MN.W; x++) { y = 62 + Math.sin(x / 40) * 6 + Math.sin(x / 13) * 2; g.fillRect(x, y, 1, 80 - y); }
+  g.fillStyle = '#d8b57c'; g.fillRect(0, 78, MN.W, MN.H - 78);
+  for (i = 0; i < 500; i++) { g.fillStyle = rnd() < 0.5 ? '#cfa96f' : '#e3c48d'; g.fillRect(rnd() * MN.W | 0, 78 + rnd() * (MN.H - 78) | 0, 2 + rnd() * 5 | 0, 1); }
+  [[18, 64], [62, 70], [236, 66], [282, 70]].forEach(function (t) { g.fillStyle = '#cdbd95'; g.beginPath(); g.moveTo(t[0], t[1] + 14); g.lineTo(t[0] + 12, t[1]); g.lineTo(t[0] + 26, t[1] + 14); g.fill(); g.fillStyle = '#a8946c'; g.fillRect(t[0] + 11, t[1] + 6, 3, 8); });
+  [[30, 200], [270, 150], [80, 120], [210, 215]].forEach(function (r) { g.fillStyle = '#9a8f85'; g.fillRect(r[0], r[1], 12, 6); g.fillStyle = '#b9aea2'; g.fillRect(r[0] + 2, r[1], 7, 2); });
+  [[6, 150], [300, 200], [250, 100], [10, 230]].forEach(function (b) { for (var k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#6f7f3e' : '#596a31'; g.fillRect(b[0] + rnd() * 12 | 0, b[1] + rnd() * 8 | 0, 4, 3); } });
+  return c;
+}
+function mnUpdate(dt) {
+  if (MN.st !== 'play') return;
+  MN.t += dt; MN.heat = Math.min(1, MN.t / 75);
+  MN.next -= dt; if (MN.next <= 0 && MN.heat < 0.97) { MN.next = sgRand(0.35, 0.8); MN.fl.push({ x: sgRand(12, MN.W - 12), y: -4, vy: sgRand(16, 26), land: sgRand(92, 228), sway: Math.random() * 6, on: false, life: 0, melt: 0 }); }
+  var b = MN.boy; if (sgGo(b, b.tx, b.ty, dt, 70)) b.step = 0;
+  MN.fl = MN.fl.filter(function (f) {
+    if (!f.on) { f.y += f.vy * dt; f.x += Math.sin(MN.t * 2 + f.sway) * 6 * dt; if (f.y >= f.land) { f.on = true; f.life = 9 * (1 - MN.heat * 0.7); } }
+    else if (f.melt) { f.melt += dt; if (f.melt > 1.2) { MN.lost++; return false; } return true; }
+    else { f.life -= dt * (1 + MN.heat); if (f.life <= 0) f.melt = 0.01; }
+    var near = f.on ? Math.hypot(f.x - b.x, f.y - b.y + 4) < 15 : Math.abs(f.x - b.x) < 13 && f.y > b.y - 24 && f.y < b.y - 6;
+    if (near && !f.melt) { MN.got++; MN.fx.push({ x: f.x, y: f.y, t: 0.8, s: f.on ? '+1' : '+1!' }); if (S.sound) tone(f.on ? 900 : 1200, 1500, 0.08, 'triangle', 0.03); return false; }
+    return true;
+  });
+  MN.fx = MN.fx.filter(function (e) { e.t -= dt; e.y -= 14 * dt; return e.t > 0; });
+  if (MN.heat >= 1) mnEnd();
+}
+function mnEnd() {
+  MN.st = 'done'; MN.endT = performance.now(); var m = ensureMini(); m.manna = (m.manna || 0) + MN.got; var best = MN.got > (m.mannaBest || 0); if (best) m.mannaBest = MN.got; MN.best = best; persist();
+  if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.04); tone(780, 1040, 0.22, 'triangle', 0.04, 0.15); }
+  var s = document.querySelector('.mg .sec-head .sub'); if (s) s.innerHTML = MGI.manna.stats(m);
+}
+function mnDraw() {
+  var cv = mgCanvas('manna'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  var h = MN.st === 'ready' ? 0 : MN.heat || 0, sky = g.createLinearGradient(0, 0, 0, 80);
+  sky.addColorStop(0, h < 0.5 ? '#5d5a8f' : '#7fa7d9'); sky.addColorStop(1, h < 0.3 ? '#e8a07a' : h < 0.7 ? '#f3c98b' : '#f7e3a6'); g.fillStyle = sky; g.fillRect(0, 0, MN.W, 80);
+  var sy = 76 - h * 52; g.fillStyle = 'rgba(255,220,120,.35)'; g.beginPath(); g.arc(250, sy, 18, 0, 6.3); g.fill(); g.fillStyle = h > 0.7 ? '#fff3b0' : '#ffcf5a'; g.beginPath(); g.arc(250, sy, 10, 0, 6.3); g.fill();
+  if (!MN.bg) MN.bg = mnBackground(); g.drawImage(MN.bg, 0, 0);
+  if (h > 0.5) { g.fillStyle = 'rgba(255,200,90,' + ((h - 0.5) * 0.25).toFixed(3) + ')'; g.fillRect(0, 78, MN.W, MN.H - 78); }
+  (MN.fl || []).forEach(function (f) {
+    var x = Math.round(f.x), y = Math.round(f.y);
+    if (f.melt) { var k = f.melt / 1.2; g.fillStyle = 'rgba(190,220,235,' + (0.7 - k * 0.5).toFixed(2) + ')'; g.fillRect(x - 4 - k * 2 | 0, y, 9 + k * 4 | 0, 2); g.fillStyle = 'rgba(255,255,255,' + (0.6 - k * 0.5).toFixed(2) + ')'; g.fillRect(x - 1 + Math.round(Math.sin(f.melt * 9)), y - 3 - k * 6 | 0, 1, 2); return; }
+    if (!f.on) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x, y - 5, 1, 3); }
+    else { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x - 3, y + 2, 7, 1); }
+    var warn = f.on && f.life < 2.5 && Math.floor(f.life * 6) % 2;
+    g.fillStyle = warn ? '#f4e4c4' : '#fffdf3'; g.fillRect(x - 3, y - 1, 7, 3); g.fillRect(x - 2, y - 2, 5, 1); g.fillStyle = '#e9dfc8'; g.fillRect(x - 3, y + 1, 7, 1);
+    if (!f.on && Math.floor(MN.t * 8 + f.sway) % 3 === 0) { g.fillStyle = '#fff8c0'; g.fillRect(x + 4, y - 3, 1, 1); }
+  });
+  var b = MN.boy || { x: 160, y: 200, dir: 1, step: 0 };
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(Math.round(b.x) - 9, Math.round(b.y) - 1, 18, 3);
+  g.save(); g.translate(Math.round(b.x), Math.round(b.y) - (b.step ? Math.floor(b.step * 2) % 2 : 0) * 2); g.scale(2, 2); // drawn 2x so it reads well on a tablet
+  var bx = -5, by = -12; sgMap(g, BOY, bx, by, b.dir < 0, BOY_PAL);
+  g.fillStyle = '#8a5a2b'; g.fillRect(bx - 1, by + 6, 12, 5); g.fillStyle = '#a8743c'; g.fillRect(bx - 1, by + 6, 12, 1); g.fillRect(bx + 1, by + 8, 8, 1);
+  var fill = Math.min(5, Math.ceil((MN.got || 0) / 10)); g.fillStyle = '#fffdf3'; for (var i = 0; i < fill; i++) g.fillRect(bx + i * 2, by + 5, 2, 1);
+  g.restore();
+  (MN.fx || []).forEach(function (e) { mgText(g, e.s, e.x, e.y, '#fff6b0', 8); });
+  mgBar(g, 8, 10, 110, (MN.got || 0) / MN.goal, '#f3d36b', 'MANNA ' + (MN.got || 0) + ' / ' + MN.goal);
+  mgBar(g, 202, 10, 110, h, h > 0.75 ? '#e8503c' : '#f0943c', 'SUN HEAT ' + Math.round(h * 100) + '%');
+  if (MN.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, MN.W, MN.H); mgText(g, 'MANNA MORNING', 160, 100, '#ffe9a8', 16); mgText(g, 'Tap or drag to walk. Gather manna before', 160, 124, '#fff', 8); mgText(g, 'the sun melts it. Tap to begin!', 160, 136, '#fff', 8); }
+  if (MN.st === 'done') { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, MN.W, MN.H); mgText(g, MN.got >= MN.goal ? 'A FULL OMER!' : 'THE SUN IS UP', 160, 96, '#ffe9a8', 16); mgText(g, 'You gathered ' + MN.got + ' manna' + (MN.best ? ' · new best!' : ''), 160, 120, '#fff', 9); mgText(g, 'Tap to gather again tomorrow (now)', 160, 140, '#fff', 8); }
+  return true;
+}
+function mnFrame(now) { MN.raf = 0; if (tab !== 'games' || mgOpen !== 'manna' || document.hidden) return; var dt = Math.min(0.05, (now - MN.last) / 1000); MN.last = now; mnUpdate(dt); if (!mnDraw()) return; MN.raf = requestAnimationFrame(mnFrame); }
+function mnStart() {
+  mgBind('manna', function (k, x, y) {
+    if (MN.st === 'ready' && k === 'down') { mnReset(); return; }
+    if (MN.st === 'done') { if (k === 'down' && performance.now() - MN.endT > 900) mnReset(); return; }
+    if (MN.st === 'play') { MN.boy.tx = Math.max(8, Math.min(MN.W - 8, x)); MN.boy.ty = Math.max(104, Math.min(MN.H - 2, y + 12)); }
+  });
+  mnDraw(); if (!MN.raf) { MN.last = performance.now(); MN.raf = requestAnimationFrame(mnFrame); }
+}
+
+/* David's Sling (1 Samuel 17). The needle swings on the power arc; release in the green for a stone to the
+   forehead (3 damage), yellow hits the armor (1), red misses. Five smooth stones; Goliath steps closer after
+   each throw. Each giant felled makes the needle a little faster next time (S.mini.slingLv). */
+var SL = { W: 320, H: 240, raf: 0, last: 0, st: 'ready' };
+var DAVID = ['...hhhh...', '..hhhhhh..', '..hffffh..', '..hfefeh..', '...ffff...', '..tttttt..', '.ftttttttf', '.f.tbbt..f', '...tttt...', '...tttt...', '...f..f...', '...b..b...'];
+var DAVID_PAL = { h: '#5a3620', f: '#d9a47a', e: '#111', t: '#c9a46a', b: '#6b4a2b' };
+var GOL = ['....yyyyyy....', '...yyyyyyyy...', '...yffffffy...', '...yfefeffy...', '....ffffff....', '....bbbbbb....', '..aaaaaaaaaa..', '.aaasasasaaaa.', 'ffaasasasasaff', 'ff.aaaaaaaa.ff', 'ff.asasasasa.ff', '...aaaaaaaa...', '...kkkkkkkk...', '...kk.kk.kk...', '...ll....ll...', '...ll....ll...', '...yy....yy...', '..ddd....ddd..'];
+var GOL_PAL = { y: '#c8963c', f: '#c98d63', e: '#111', b: '#3b2414', a: '#b9853c', s: '#8a5f26', k: '#8b2a26', l: '#c98d63', d: '#5a3a1e' };
+function slReset() { var m = ensureMini(); SL.st = 'aim'; SL.lv = m.slingLv || 0; SL.hp = 5; SL.max = 5; SL.stones = 5; SL.gy = 100; SL.t = 0; SL.needle = 0; SL.stone = null; SL.fx = []; SL.fall = 0; SL.shake = 0; }
+function slPhase() { return Math.sin(SL.t * (2.2 + Math.min(SL.lv, 12) * 0.35)); }
+function slThrow() {
+  if (SL.st === 'ready') { slReset(); return; }
+  if (SL.st === 'won' || SL.st === 'lost') { if (performance.now() - SL.endT > 900) slReset(); return; }
+  if (SL.st !== 'aim' || SL.stone || SL.stones <= 0) return;
+  var n = slPhase(), a = Math.abs(n), q = a < 0.16 ? 3 : a < 0.5 ? 1 : 0;
+  SL.stones--; SL.stone = { t: 0, q: q, side: n < 0 ? -1 : 1 };
+  if (S.sound) { noise(0.12, 0.05, 0, 3000); tone(500, 900, 0.08, 'triangle', 0.03); }
+}
+function slUpdate(dt) {
+  SL.t += dt; if (SL.shake > 0) SL.shake -= dt;
+  SL.fx = (SL.fx || []).filter(function (e) { e.t -= dt; e.y -= 10 * dt; return e.t > 0; });
+  if (SL.st === 'won') { SL.fall = Math.min(1, SL.fall + dt * 1.4); return; }
+  if (SL.st !== 'aim') return;
+  var s = SL.stone; if (!s) return;
+  s.t += dt / 0.55;
+  if (s.t >= 1) {
+    SL.stone = null;
+    if (s.q) { SL.hp = Math.max(0, SL.hp - s.q); SL.shake = s.q === 3 ? 0.45 : 0.2; SL.fx.push({ x: 160, y: SL.gy - (s.q === 3 ? 50 : 30), t: 1, s: s.q === 3 ? 'CRITICAL HIT!' : 'HIT!', c: s.q === 3 ? '#ffe066' : '#fff' }); if (S.sound) { if (s.q === 3) { tone(200, 60, 0.3, 'square', 0.06); noise(0.2, 0.08, 0, 1200); } else tone(900, 700, 0.12, 'square', 0.03); } }
+    else { SL.fx.push({ x: 160 + s.side * 40, y: SL.gy - 30, t: 1, s: 'MISSED!', c: '#ffb0a0' }); if (S.sound) tone(300, 200, 0.15, 'sawtooth', 0.02); }
+    if (SL.hp <= 0) { SL.st = 'won'; SL.endT = performance.now(); var m = ensureMini(); m.giants = (m.giants || 0) + 1; m.slingLv = (m.slingLv || 0) + 1; persist(); var el = document.querySelector('.mg .sec-head .sub'); if (el) el.innerHTML = MGI.sling.stats(m); if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.05); tone(780, 1170, 0.3, 'triangle', 0.05, 0.18); } return; }
+    SL.gy = Math.min(150, SL.gy + 12);
+    if (SL.stones <= 0) { SL.st = 'lost'; SL.endT = performance.now(); if (S.sound) tone(220, 110, 0.4, 'sawtooth', 0.03); }
+  }
+}
+function slBackground() {
+  var c = document.createElement('canvas'); c.width = SL.W; c.height = SL.H; var g = c.getContext('2d'), i, x, seed = 23, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  var sky = g.createLinearGradient(0, 0, 0, 40); sky.addColorStop(0, '#9ec3e6'); sky.addColorStop(1, '#e8e2cf'); g.fillStyle = sky; g.fillRect(0, 0, SL.W, 40);
+  g.fillStyle = '#d6b989'; g.fillRect(0, 30, SL.W, SL.H - 30);
+  for (i = 0; i < 400; i++) { g.fillStyle = rnd() < 0.5 ? '#cbad7b' : '#e0c597'; g.fillRect(rnd() * SL.W | 0, 30 + rnd() * 200 | 0, 2 + rnd() * 4 | 0, 1); }
+  for (x = 0; x < SL.W; x++) { var lh = 120 - x * 0.9 + Math.sin(x / 7) * 4, rh = 120 - (SL.W - x) * 0.9 + Math.sin(x / 9) * 4; if (lh > 0) { g.fillStyle = '#a57a4e'; g.fillRect(x, 0, 1, lh); g.fillStyle = '#8c6440'; g.fillRect(x, lh - 3, 1, 3); } if (rh > 0) { g.fillStyle = '#a57a4e'; g.fillRect(x, 0, 1, rh); g.fillStyle = '#8c6440'; g.fillRect(x, rh - 3, 1, 3); } }
+  var army = function (x0, y0, col, dir) { for (var k = 0; k < 9; k++) { var ax = x0 + (k % 5) * 7 * dir, ay = y0 + Math.floor(k / 5) * 8; g.fillStyle = col; g.fillRect(ax, ay, 3, 5); g.fillStyle = '#d9a47a'; g.fillRect(ax, ay - 2, 3, 2); g.fillStyle = '#ddd'; g.fillRect(ax + 3, ay - 5, 1, 8); } };
+  army(8, 52, '#5a6e9a', 1); army(306, 52, '#8b2a26', -1);
+  g.fillStyle = '#3f6fa8'; g.fillRect(0, 196, SL.W, 9); g.fillStyle = '#6fa0d6'; for (i = 0; i < 40; i++) g.fillRect(rnd() * SL.W | 0, 197 + rnd() * 7 | 0, 4, 1);
+  for (i = 0; i < 18; i++) { g.fillStyle = '#9a9188'; x = rnd() * SL.W | 0; g.fillRect(x, 193 + (rnd() * 14 | 0), 5, 3); }
+  [[0, 160], [296, 170], [10, 215], [292, 222]].forEach(function (b) { for (var k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#6f8a3e' : '#58702f'; g.fillRect(b[0] + rnd() * 16 | 0, b[1] + rnd() * 8 | 0, 5, 4); } });
+  return c;
+}
+function slDraw() {
+  var cv = mgCanvas('sling'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (!SL.bg) SL.bg = slBackground(); g.drawImage(SL.bg, 0, 0);
+  // Goliath, drawn 2x
+  var gy = SL.gy || 100, sx = SL.shake > 0 ? Math.round(Math.sin(SL.t * 60) * 2) : 0, sc = 3, gw = GOL[0].length * sc, gh = GOL.length * sc;
+  g.save(); g.translate(160 + sx, gy);
+  if (SL.st === 'won') { g.rotate(-SL.fall * 1.45); g.globalAlpha = 1 - SL.fall * 0.15; }
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-gw / 2, -2, gw, 4);
+  g.scale(sc, sc); sgMap(g, GOL, -GOL[0].length / 2, -GOL.length, false, GOL_PAL);
+  g.fillStyle = '#8a6a3a'; g.fillRect(6, -20, 1, 20); g.fillStyle = '#ccc'; g.fillRect(6, -23, 1, 3); // spear
+  g.fillStyle = '#b8862f'; g.beginPath(); g.arc(-8, -10, 4, 0, 6.3); g.fill(); g.fillStyle = '#e0b860'; g.fillRect(-9, -11, 2, 2); // shield
+  g.restore();
+  if (SL.st === 'aim' || SL.st === 'ready') { var hx = 160 + sx, hy = gy - gh + 10; g.strokeStyle = 'rgba(255,224,102,' + (0.5 + 0.3 * Math.sin(SL.t * 5)).toFixed(2) + ')'; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 6, 0, 6.3); g.stroke(); g.fillStyle = '#ffe066'; g.fillRect(hx - 9, hy, 4, 1); g.fillRect(hx + 6, hy, 4, 1); g.fillRect(hx, hy - 9, 1, 4); g.fillRect(hx, hy + 6, 1, 4); }
+  // David
+  var dx = 160, dy = 236, spin = SL.st === 'aim' && !SL.stone, ang = SL.t * 14;
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(dx - 8, dy - 1, 18, 3);
+  g.save(); g.translate(dx, dy); g.scale(2, 2); sgMap(g, DAVID, -5, -12, false, DAVID_PAL); g.fillStyle = '#5a3a1e';
+  if (spin) { g.fillRect(4, -9, 1, 3); g.fillRect(5 + Math.round(Math.cos(ang) * 5), -12 + Math.round(Math.sin(ang) * 2.5), 2, 2); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(5 + Math.round(Math.cos(ang - 0.6) * 5), -12 + Math.round(Math.sin(ang - 0.6) * 2.5), 1, 1); }
+  g.restore(); dx = 155; dy = 212;
+  // stone in flight
+  if (SL.stone) { var s = SL.stone, t = s.t, tx = 160 + (s.q ? 0 : s.side * 46), ty = s.q === 3 ? gy - gh + 7 : s.q ? gy - gh * 0.55 : gy - gh * 0.6; var x = dx + 10 + (tx - dx - 10) * t, y = dy + (ty - dy) * t - Math.sin(t * Math.PI) * 26; g.fillStyle = '#8f8a84'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); g.fillStyle = '#c9c4bd'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); }
+  // power arc
+  var cx = 292, cy = 160, R = 34; g.lineWidth = 6;
+  [[-1, -0.5, '#c8402e'], [-0.5, -0.16, '#e7b53c'], [-0.16, 0.16, '#4fb34a'], [0.16, 0.5, '#e7b53c'], [0.5, 1, '#c8402e']].forEach(function (z) { g.strokeStyle = z[2]; g.beginPath(); g.arc(cx, cy, R, Math.PI + z[0] * 0.9 - Math.PI / 2 + Math.PI / 2, Math.PI + z[1] * 0.9); g.stroke(); });
+  var na = Math.PI + (SL.st === 'aim' ? slPhase() : 0) * 0.9; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R + 5), cy + Math.sin(na) * (R + 5)); g.stroke(); g.fillStyle = '#3a2a1a'; g.fillRect(cx - 2, cy - 2, 4, 4);
+  mgBar(g, 8, 12, 120, (SL.hp == null ? 5 : SL.hp) / 5, '#d8432f', 'GOLIATH');
+  g.font = 'bold 8px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('STONES', 8, 230); for (var i = 0; i < 5; i++) { g.fillStyle = i < (SL.stones == null ? 5 : SL.stones) ? '#a8a29a' : '#5b5248'; g.fillRect(44 + i * 7, 224, 5, 4); }
+  (SL.fx || []).forEach(function (e) { mgText(g, e.s, e.x, e.y, e.c, 9); });
+  if (SL.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'DAVID’S SLING', 160, 92, '#ffe9a8', 16); mgText(g, 'Release in the GREEN for a stone to the forehead.', 160, 116, '#fff', 8); mgText(g, 'Five smooth stones. Press SLING to begin!', 160, 128, '#fff', 8); }
+  if (SL.st === 'won') { mgText(g, 'THE GIANT FALLS!', 160, 70, '#ffe066', 16); mgText(g, 'The battle is the LORD’s. (1 Sam 17:47)', 160, 88, '#fff', 8); mgText(g, 'Press SLING for the next, faster giant', 160, 102, '#fff', 8); }
+  if (SL.st === 'lost') { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'OUT OF STONES', 160, 96, '#ffb0a0', 16); mgText(g, 'Back to the brook for five more. Press SLING.', 160, 118, '#fff', 8); }
+  return true;
+}
+function slFrame(now) { SL.raf = 0; if (tab !== 'games' || mgOpen !== 'sling' || document.hidden) return; var dt = Math.min(0.05, (now - SL.last) / 1000); SL.last = now; slUpdate(dt); if (!slDraw()) return; SL.raf = requestAnimationFrame(slFrame); }
+function slStart() { mgBind('sling', function (k) { if (k === 'down') slThrow(); }); slDraw(); if (!SL.raf) { SL.last = performance.now(); SL.raf = requestAnimationFrame(slFrame); } }
+document.addEventListener('keydown', function (e) { if (tab === 'games' && mgOpen === 'sling' && (e.code === 'Space' || e.key === 'Enter') && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) { e.preventDefault(); slThrow(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); });
 
 /* The Lost Sheep. The field is 320 x 240 art pixels, scaled up crisp. Sheep and Shepherd are tiny pixel maps. */
 var SG = { W: 320, H: 240, pen: { l: 96, r: 224, t: 150, b: 228 }, gate: 160, raf: 0, last: 0, bg: null, sheep: null, sh: null, next: 3, t: 0 };
@@ -4247,14 +4429,13 @@ function sgStart() {
   if (!cv.dataset.on) { cv.dataset.on = 1; cv.addEventListener('pointerdown', function (e) { var r = cv.getBoundingClientRect(); sgTap((e.clientX - r.left) * SG.W / r.width, (e.clientY - r.top) * SG.H / r.height); }); }
   sgDraw(); if (!SG.raf) { SG.last = performance.now(); SG.raf = requestAnimationFrame(sgFrame); }
 }
-document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen === 'sheep') sgStart(); });
 
 function render() {
   stopArena(); route(); ensureIdle(); renderHud();
   var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
-  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen === 'sheep') sgStart(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
 }
 
 /* equip pickers */
@@ -4513,6 +4694,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
   else if (act === 'mgopen') { mgOpen = b.getAttribute('data-id'); render(); }
   else if (act === 'mgclose') { mgOpen = null; render(); }
+  else if (act === 'slingthrow') slThrow();
   else if (act === 'armtab') { armTab = b.getAttribute('data-t'); render(); }
   else if (act === 'wf') { wFilt = b.getAttribute('data-v'); render(); }
   else if (act === 'af') { aFilt = b.getAttribute('data-v'); render(); }
