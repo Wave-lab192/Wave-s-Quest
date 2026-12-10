@@ -2297,7 +2297,7 @@ function trialPanel() {
     var cells = ''; for (var i = 0; i < TRIAL_DAYS; i++) cells += '<span class="' + (i < st.n ? 'on' : '') + '"></span>';
     return '<section class="panel trial"><div class="sec-head"><h2>' + esc(TRIALS[st.k][0]) + '</h2><span class="sub">Day ' + st.n + ' of ' + TRIAL_DAYS + '</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[st.k][1]) + (st.todayDone ? ' Today is done.' : ' Today still needs one.') + (st.broken ? ' The chain broke once, so it restarted. You can do this.' : '') + '</p><div class="meter" aria-hidden="true">' + cells + '</div></section>';
   }
-  if (ready) return '<section class="panel trial"><div class="sec-head"><h2>Awaken your ' + R[ready].klass + ' armor</h2><span class="sub">Full set worn</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[ready][0]) + ': ' + esc(TRIALS[ready][1]) + ' Pass it and every ' + R[ready].klass + ' piece gets +25% stats, +50% blessings and a glow, forever.</p><div class="acts" style="margin-top:8px"><button class="btn" data-act="trial-start" data-k="' + ready + '">Begin the trial</button></div></section>';
+  if (ready) return '<section class="panel trial"' + (itemDot('a') ? ' data-dot="a"' : '') + '>' + itemDot('a') + '<div class="sec-head"><h2>Awaken your ' + R[ready].klass + ' armor</h2><span class="sub">Full set worn</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[ready][0]) + ': ' + esc(TRIALS[ready][1]) + ' Pass it and every ' + R[ready].klass + ' piece gets +25% stats, +50% blessings and a glow, forever.</p><div class="acts" style="margin-top:8px"><button class="btn" data-act="trial-start" data-k="' + ready + '">Begin the trial</button></div></section>';
   return '';
 }
 function kmax() { return Math.round(KHP * (1 + buffs().maxHp)); }
@@ -3045,7 +3045,8 @@ function viewWeapons() {
         : '<button class="btn small" data-act="wbuy" data-id="' + w.id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + WPARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
     }
     else acts += '<span class="sub" style="color:var(--muted);font-size:12px">Drops from idle battle, elites and boss chests</span>';
-    return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + weapCanvas(w.id) + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + R[w.el].klass + '</div><div class="wn">' + (own || WPRICE[w.id] || w.tier === 'common' ? esc(w.name) : '???') + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
+    var wd = S.weapons.eq === w.id ? itemDot('w') : '';
+    return '<div class="wcard' + (own ? '' : ' locked') + '"' + (wd ? ' data-dot="w"' : '') + ' style="--wt:' + t.col + '">' + wd + weapCanvas(w.id) + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + R[w.el].klass + '</div><div class="wn">' + (own || WPRICE[w.id] || w.tier === 'common' ? esc(w.name) : '???') + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
       '<div class="sub" style="color:var(--muted);font-size:12px">Power ×' + weaponPower(w.id).toFixed(2) + (own ? '' : ' at +0') + '</div><div class="wacts">' + acts + '</div></div></div>';
   };
   return head + filterBar('wf', wFilt) + ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'].map(function (t) {
@@ -3057,7 +3058,8 @@ function viewSkills() { return viewSkills1() + safePanel(viewMastery); }
 function viewSkills1() {
   var cards = Object.keys(SKILLS).map(function (k) {
     var sk = SKILLS[k], l = skillLv(k), rl = realmLv(k), c = l && l < 5 ? skCost(l) : 0;
-    return '<div class="skcard' + (l ? '' : ' locked') + '" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
+    var sd = itemDot('s', 's:' + k + ':' + l);
+    return '<div class="skcard' + (l ? '' : ' locked') + '"' + (sd ? ' data-dot="s"' : '') + ' style="--rc:var(--' + R[k].cls + ')">' + sd + '<div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
       '<div class="sub" style="font-size:13px">' + esc(sk.what) + '</div>' +
       (l ? (l < 5 ? '<button class="btn small" data-act="skup" data-k="' + k + '"' + (S.gold < c || (S.gems || 0) < skGems(l) ? ' disabled' : '') + '>Level up · ' + c + ' G + ' + skGems(l) + ' 💎</button>' : '<span class="stamp s">MAX</span>') :
         '<div class="sub" style="color:var(--muted);font-size:12px">Unlocks at ' + R[k].klass + ' level ' + sk.req + ' (you are level ' + rl + ')</div>') + '</div>';
@@ -3393,6 +3395,21 @@ function gearStrip() {
 function armoryReady() {
   try { var w = S.weapons && WBY[S.weapons.eq]; if (!w) return false; var own = weaponLv(w.id); if (own >= 10) return false; var c = wupCost(own); return S.gold >= c.g && S.idle.silver >= c.s; } catch (e) { return false; }
 }
+/* update 34: red dots that lead somewhere. A dot shows on the Armory tab, on the sub tab, and on the item
+   itself. Tapping the item marks that dot seen (S.dotSeen), so a dot you choose to ignore goes away
+   until something new is ready (the next upgrade level, another trial, another skill). */
+function dotKeys() {
+  var d = {};
+  try {
+    if (armoryReady()) d.w = 'w:' + S.weapons.eq + ':' + weaponLv(S.weapons.eq);
+    var tr = trialReady(); if (tr && !(S.armor && S.armor.trial)) d.a = 'a:' + tr;
+    Object.keys(SKILLS).some(function (k) { var l = skillLv(k); if (l && l < 5 && S.gold >= skCost(l) && (S.gems || 0) >= skGems(l)) { d.s = 's:' + k + ':' + l; return true; } return false; });
+  } catch (e) {}
+  return d;
+}
+function armDots() { var d = dotKeys(), seen = S.dotSeen || {}, o = {}; Object.keys(d).forEach(function (t) { if (seen[t] !== d[t]) o[t] = d[t]; }); return o; }
+function seeDot(t, key) { if (!key) return; if (!S.dotSeen) S.dotSeen = {}; if (S.dotSeen[t] === key) return; S.dotSeen[t] = key; persist(); render(); }
+function itemDot(t, key) { var d = armDots(); return d[t] && (!key || d[t] === key) ? '<i class="rdot idot" aria-label="new"></i>' : ''; }
 
 /* update 22: Elijah's Rest (Minimum Viable Day). 1 Kings 19: Elijah was spent, and the angel said "get up and eat,
    for the journey is too much for you." On a low-battery day, 3 clears keep the streak alive.
@@ -3695,7 +3712,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() || trialReady() && !(S.armor && S.armor.trial) ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -3964,7 +3981,7 @@ function viewCombo() {
   return '<section class="panel"><div class="sec-head"><h2>COMBO</h2><span class="sub">Wear 3 or 5 pieces of one class. Only what you have unlocked is shown.</span></div>' + (any ? '' : '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:8px">No combos discovered yet. Forge or find armor to reveal them.</p>') + '<div class="combos" style="margin-top:10px">' + cards + aog + '</div></section>';
 }
 function viewRelics() {
-  var seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  var dots = armDots(), seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + (dots[x[0]] ? '<i class="rdot" aria-label="something new"></i>' : '') + '</button>'; }).join('') + '</div>';
   return seg + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
 }
 function viewRelicsCore() {
@@ -4166,6 +4183,7 @@ document.addEventListener('pointerdown', function (e) {
   sfxClick(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
 }, true);
 document.addEventListener('click', function (e) {
+  var dotEl = e.target.closest && e.target.closest('[data-dot]'); if (dotEl) { var dt = dotEl.getAttribute('data-dot'), dk = armDots()[dt]; setTimeout(function () { seeDot(dt, dk); }, 0); }
   var b = e.target.closest('[data-act]'); if (!b) return;
   var act = b.getAttribute('data-act');
   // remember where the tap was, and what you had, so any reward can burst out of this button

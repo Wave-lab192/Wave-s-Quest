@@ -635,3 +635,8 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .lockreq .sub { color: var(--muted); font-size: 12px; }
 .chainbtn svg { width: 14px; height: 14px; vertical-align: -2px; }
 .bpnote { font-weight: 700; color: var(--gold); } .bpline { color: var(--muted); } .bpline.got { color: var(--good, #3dd17f); font-weight: 700; }
+/* update 34: red dots on Armory sub tabs and on the item itself (top-right corner) */
+.seg .btn { position: relative; }
+.seg .rdot { top: -5px; right: -5px; width: 10px; min-width: 10px; height: 10px; padding: 0; }
+.wcard, .skcard, .panel.trial { position: relative; }
+.rdot.idot { top: -6px; right: -6px; left: auto; width: 12px; min-width: 12px; height: 12px; padding: 0; }
