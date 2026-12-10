@@ -592,6 +592,8 @@ function hydrate(obj) {
 }
 var S;
 try { var raw = localStorage.getItem(LS); S = raw ? hydrate(JSON.parse(raw)) : newState(); } catch (e) { S = newState(); }
+// update 22: one untouched copy of the save from before this update, just in case
+try { if (raw && !localStorage.getItem(LS + '-pre22')) localStorage.setItem(LS + '-pre22', raw); } catch (e) {}
 
 /* ---------- persistence ---------- */
 var remote = null, saveTimer = null, saving = false, dirty = false, syncState = 'local';
@@ -809,7 +811,7 @@ function forgeQuest() {
   var f = S.forge, g = FORGE_RUNGS[Math.min(5, f.rung)];
   return { id: 'forge', realm: g.r, tier: g.tier, forge: true, ugly: !!g.ugly, text: g.t.replace('{p}', f.proj), mins: g.mins, why: g.why, xp: TIER[g.tier][1], gold: GOLD[g.tier] + (g.ugly ? 25 : 0) };
 }
-function addProof(text) { S.proof.unshift({ d: todayStr(), t: text }); S.proof = S.proof.slice(0, 80); }
+function addProof(text) { S.proof.unshift({ d: todayStr(), t: text }); S.proof = S.proof.slice(0, 80); try { bookYear(todayStr()).p++; } catch (e) {} }
 function advanceForge(t) {
   var f = S.forge;
   if (f.rung === 3) addProof('Made an ugly v0.1: ' + f.proj);
@@ -1070,11 +1072,13 @@ function completeQuest(day, q, t, skipped) {
   if (!skipped && PROOF[q.id]) addProof(PROOF[q.id]);
   if (q.due) S.custom.forEach(function (c) { if (c.id === q.id) c.done = true; });
   if (!skipped && S.armor) { out.polished = polishFor(q.realm); out.awake = checkTrial(); }
+  if (!skipped) { try { out.record = bookQuest(q, t, day); } catch (e) {} }
   if (q.id === 'workout' && !skipped) { var bs = bodyStreak(t); if (bs > (S.bestBody || 0)) { if (S.bestBody) out.bodyRecord = bs; S.bestBody = bs; } }
   var n = day.board.length;
   if (!day.cleared && day.done.length >= (day.need || 4)) {
     day.cleared = true; out.cleared = true; S.streak++; S.stats.cleared++;
     if (S.streak > S.bestStreak) S.bestStreak = S.streak;
+    try { bookClear(day, t); } catch (e) {}
     var wc = weekClears(t);
     if (wc > (S.bestWeek || 0)) { if (S.bestWeek) { out.ghost = wc; S.gold += 20; log('New record week: ' + wc + ' clears. Ghost beaten! +20 G'); } S.bestWeek = wc; }
     out.up = addXp(Math.round((day.mvd ? 10 : 20) * mult()), q.realm) || out.up;
@@ -1110,7 +1114,7 @@ function claimQuest(id, stepIdx) {
   var xp = Math.round(P.xp * f), gold = Math.round(P.gold * f);
   var up = addXp(xp, q.realm); S.gold += gold;
   var out = { xp: xp, gold: gold, up: up, cleared: false, partial: partial, chain: false };
-  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; out.polished = c.polished; out.awake = c.awake; }
+  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; out.polished = c.polished; out.awake = c.awake; out.record = c.record; }
   out.sword = sword;
   out.atk = idleBurst(makeAtk(q.realm, xp, isGolden() || out.cleared || sword, sword), q.realm, xp);
   persist();
@@ -3000,6 +3004,7 @@ function storeDeposit(amt) {
   var st = S.store, t = todayStr(), msgs = [];
   st.dep.unshift({ d: t, a: amt }); st.dep = st.dep.slice(0, 200);
   st.saved = Math.max(0, st.saved + amt);
+  var rec = bookSaved(amt, t); if (rec) msgs.push('NEW RECORD: ' + rec);
   if (amt > 0 && st.paid !== t) {
     // one paid deposit per day, so the habit is "save something every week", not "tap ten times"
     st.paid = t;
@@ -3113,6 +3118,60 @@ function mvdHtml(day, t) {
   if (day.mvd) return '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Elijah’s Rest is on: 3 clears keep your streak today.</p>';
   var left = mvdLeft(t); if (left <= 0 || day.done.length >= 3) return '';
   return '<div class="acts" style="margin-top:8px"><button class="btn ghost small' + (mvdArm ? ' arm' : '') + '" data-act="mvd">' + (mvdArm ? 'Tap again: 3 clears, smaller reward' : 'Low battery? Take Elijah’s Rest (' + left + ' left this week)') + '</button></div>';
+}
+
+/* update 22: The Book of Wave + Hall of Records. Day history is trimmed after 60 days, so each year keeps
+   its own running totals in S.book[year] = { q quests, c days cleared, s best streak, r {class: quests}, saved baht, p proofs, mvd rests }.
+   S.records = { day: {n, d} most quests in a day, month: {n, m} most baht stored in a month }. */
+function ensureBook() {
+  if (S.book) return S.book;
+  S.book = {};
+  Object.keys(S.days || {}).forEach(function (d) {
+    var dd = S.days[d], Y = bookYear(d); if (!dd || !dd.done) return;
+    dd.done.forEach(function (id) { if (dd.skipped && dd.skipped.indexOf(id) >= 0) return; Y.q++; var rl = questById(id, d).realm; Y.r[rl] = (Y.r[rl] || 0) + 1; });
+    if (dd.cleared) Y.c++;
+  });
+  var Y0 = bookYear(todayStr()); Y0.s = Math.max(Y0.s, S.streak || 0);
+  return S.book;
+}
+function bookYear(d) { if (!S.book) ensureBook(); var y = d.slice(0, 4); return S.book[y] || (S.book[y] = { q: 0, c: 0, s: 0, r: {}, saved: 0, p: 0, mvd: 0 }); }
+function bookQuest(q, t, day) {
+  var Y = bookYear(t); Y.q++; Y.r[q.realm] = (Y.r[q.realm] || 0) + 1;
+  S.records = S.records || {}; var n = day.done.length - (day.skipped || []).length, rd = S.records.day;
+  if (!rd || n > rd.n) { var was = rd ? rd.n : 0; S.records.day = { n: n, d: t }; if (was && n > was) return 'Most quests in one day: ' + n; }
+  return null;
+}
+function bookClear(day, t) { var Y = bookYear(t); Y.c++; Y.s = Math.max(Y.s, S.streak); if (day.mvd) Y.mvd++; }
+function bookSaved(amt, t) {
+  if (amt <= 0) return null; bookYear(t).saved += amt;
+  S.records = S.records || {}; var m = t.slice(0, 7), tot = 0; (S.store.dep || []).forEach(function (x) { if (x.d.slice(0, 7) === m) tot += x.a; });
+  var rm = S.records.month; if (!rm || tot > rm.n) { var was = rm ? rm.n : 0; S.records.month = { n: tot, m: m }; if (was && tot > was) return 'Best saving month ever: ' + baht(tot); }
+  return null;
+}
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+function chapterLines(y) {
+  var Y = ensureBook()[y]; if (!Y) return [];
+  var top = Object.keys(Y.r).sort(function (a, b) { return Y.r[b] - Y.r[a]; })[0];
+  return [pl(Y.q, 'quest') + ' done', pl(Y.c, 'day') + ' cleared', 'best streak ' + pl(Y.s, 'day'), top ? 'most of all a ' + R[top].klass + ' (' + pl(Y.r[top], R[top].name + ' quest') + ')' : '', Y.saved ? baht(Y.saved) + ' stored up' : '', Y.p ? Y.p + ' receipts on the Proof Wall' : '', Y.mvd ? Y.mvd + ' Elijah’s Rest days' : ''].filter(Boolean);
+}
+function bookPanel() {
+  var B = ensureBook(), years = Object.keys(B).sort().reverse(), now = todayStr().slice(0, 4);
+  var cards = years.map(function (y) { return '<div class="chapter' + (y === now ? ' writing' : '') + '"><div class="ch-h">Chapter ' + esc(y) + (y === now ? ' <small>being written</small>' : '') + '</div><ul>' + chapterLines(y).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>'; }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>The Book of Wave</h2><span class="sub">One chapter for every year of your quest</span></div><div class="book">' + (cards || '<p class="empty">Your first chapter starts with your first quest.</p>') + '</div></section>';
+}
+function recordsPanel() {
+  var rc = S.records || {}, rows = [
+    ['Longest streak', (S.bestStreak || 0) + ' days'], ['Best week', (S.bestWeek || 0) + ' days cleared'],
+    ['Most quests in one day', rc.day ? rc.day.n + ' · ' + shortDate(rc.day.d) : 'not yet'], ['Longest Body run', (S.bestBody || 0) + ' days'],
+    ['Best saving month', rc.month ? baht(rc.month.n) + ' · ' + MONTHS[+rc.month.m.slice(5, 7) - 1] + ' ' + rc.month.m.slice(0, 4) : 'not yet'], ['Jubilees proclaimed', String(jubN())]];
+  return '<section class="panel"><div class="sec-head"><h2>Hall of Records</h2><span class="sub">The only rival is yesterday’s you</span></div><div class="kv" style="margin-top:12px">' + rows.map(function (r) { return '<div><b>' + esc(r[1]) + '</b><span>' + esc(r[0]) + '</span></div>'; }).join('') + '</div></section>';
+}
+function newChapterCheck() {
+  var y = +todayStr().slice(0, 4), prev = String(y - 1), B = ensureBook();
+  if (!B[prev] || (S.bookShown || 0) >= y - 1) return;
+  S.bookShown = y - 1; persist();
+  showText('CHAPTER ' + prev + ' IS WRITTEN', 'Your ' + prev + ': ' + chapterLines(prev).join(', ') + '. Read it any time on the Status tab. Chapter ' + y + ' starts today.');
 }
 var addqOpen = false;
 function viewBounties() {
@@ -3542,7 +3601,7 @@ function viewStats() {
     '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
     '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
     '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
-    proofWall() + trophyWall() +
+    proofWall() + safePanel(recordsPanel) + safePanel(bookPanel) + trophyWall() +
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
     '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
@@ -3602,6 +3661,7 @@ document.addEventListener('click', function (e) {
     else if (r.forgeDone) later('FORGE COMPLETE! PROOF EARNED', 'It went from an idea to a v0.2 someone has seen. It is on your Proof Wall, and a Rare-or-better chest dropped. Name your next project on the Quests tab.');
     else if (r.ghost) later('GHOST BEATEN!', 'New record week: ' + r.ghost + ' clears. You just beat your own best. +20 G.');
     else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G, and a chest is waiting in the Chests button at the top.');
+    else if (r.record) later('NEW RECORD!', r.record + '. You just beat your own best.');
     else if (r.bodyRecord) later('NEW BODY RECORD!', r.bodyRecord + ' days of Body challenges in a row. That is your best ever.');
     else if (r.chain && S.chain.step === 0) later('CHAIN COMPLETE! LOOT DROP', 'A guaranteed Rare or better chest dropped. Open it on the Today tab.');
     else if (r.up) later('LEVEL UP!', 'You are now level ' + levelInfo(S.xp).level + ': ' + titleFor(levelInfo(S.xp).level) + '.');
@@ -3749,6 +3809,7 @@ settle();
 if (justMigrated) persist();
 render();
 welcome();
+try { if ($('#ov').hidden) newChapterCheck(); } catch (e) {}
 connect();
 var lastBP = -1;
 setInterval(idleTick, 250);

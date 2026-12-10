@@ -554,3 +554,9 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .trial .meter span.on { background: #e8b83a; }
 .subpick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .jubilee { margin-top: 12px; padding: 10px; border: 2px dashed #e8b83a; } .jubilee h3 { font-family: var(--font-display); font-size: 11px; margin-bottom: 6px; }
+.book { display: grid; gap: 10px; margin-top: 12px; }
+.chapter { border: 2px solid var(--line); background: var(--panel2); padding: 10px 12px; }
+.chapter.writing { border-style: dashed; }
+.ch-h { font-family: var(--font-display); font-size: 11px; margin-bottom: 6px; }
+.ch-h small { font-family: inherit; font-size: 9px; color: var(--muted); }
+.chapter ul { margin: 0; padding-left: 18px; font-size: 13px; }
