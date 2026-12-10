@@ -2783,6 +2783,7 @@ function ensureIdle() {
   if (!S.world) S.world = { n: 1 };
   ensureArmor();
   if (S.musicOn == null) S.musicOn = true;
+  if (!S.bgm) S.bgm = 'original';
   if (!S.weapons) S.weapons = { own: { w1: 1 }, eq: 'w1' };
   if (!S.skills) S.skills = {};
   if (!S.bounty) S.bounty = { p: -1, done: [] };
@@ -3642,8 +3643,62 @@ function mNoise(a, t0, dur, vol, hp) {
   var src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
   src.connect(f); f.connect(g); g.connect(MUS.gain); src.start(t0);
 }
-function wantTrack() { return tab === 'boss' || (S && S.idle && (S.idle.elite || isWB()) && !(S.knight && S.knight.down)) ? 'battle' : 'calm'; }
+/* update 39: background music picker. 'Original' is the chiptune above (calm theme, battle theme in fights).
+   The others are original worship-style pieces written here (familiar worship chord loops and feels, but
+   their own melodies, since the site is public). 16-bar cycle: 8 bars soft verse, 8 bars fuller chorus. */
+var BGM = [['original', 'Original'], ['altar', 'Altar Call'], ['sunrise', 'Sunrise Song'], ['faithful', 'Faithful Again'], ['throne', 'Throne Room']];
+var DEG = { I: [0, 4, 7], ii: [2, 5, 9], iii: [4, 7, 11], IV: [5, 9, 12], V: [7, 11, 14], vi: [9, 12, 16] };
+TRACKS.altar = { w: 'ballad', bpm: 66, root: 52, prog: ['I', 'V', 'vi', 'IV'] };    // E, slow piano ballad
+TRACKS.sunrise = { w: 'sway', bpm: 72, root: 55, prog: ['IV', 'I', 'V', 'vi'] };    // G, gentle 3+3+2 sway
+TRACKS.faithful = { w: 'drive', bpm: 84, root: 47, prog: ['vi', 'IV', 'I', 'V'] };  // B, steady build
+TRACKS.throne = { w: 'anthem', bpm: 70, root: 57, prog: ['I', 'IV', 'vi', 'V'] };   // A, big pads and swells
+function bgmKey() { var k = S && S.bgm; return TRACKS[k] && TRACKS[k].w ? k : 'original'; }
+function mPad(a, ch, t0, dur, vol) {
+  var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100; f.connect(MUS.gain);
+  ch.forEach(function (m) { [-4, 4].forEach(function (dt) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(mf(m), t0); o.detune.value = dt; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(f); o.start(t0); o.stop(t0 + dur + 0.05); }); });
+}
+function mKick(a, t0, v) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(38, t0 + 0.14); g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2); o.connect(g); g.connect(MUS.gain); o.start(t0); o.stop(t0 + 0.25); }
+function mTom(a, t0, f, v) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 0.6, t0 + 0.25); g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3); o.connect(g); g.connect(MUS.gain); o.start(t0); o.stop(t0 + 0.35); }
+function mSwell(a, t0, dur, v) { var n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(i / n, 2); var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = buf; f.type = 'highpass'; f.frequency.value = 5000; g.gain.value = v; s.connect(f); f.connect(g); g.connect(MUS.gain); s.start(t0); }
+function mPiano(a, m, t0, dur, vol) { mNote(a, mf(m), t0, dur, 'triangle', vol); mNote(a, mf(m + 12), t0, dur * 0.5, 'sine', vol * 0.25); }
+/* melody: 4-bar phrases in the major pentatonic, chord tones on the downbeat, mostly stepwise; phrase A, A, B, A' */
+function melNote(T, key, bar, pos, chord) {
+  var ph = Math.floor(bar / 4) % 4, kind = ph === 2 ? 'B' : 'A', rng = seeded('mel' + key + kind + (bar % 4)), pent = [0, 2, 4, 7, 9, 12, 14, 16], rhythm = [[0, 2, 4, 6], [0, 3, 4, 6], [0, 2, 3, 4], [0, 4, 6], [0, 2, 6]][Math.floor(rng() * 5)];
+  if ((bar % 4) === 3) rhythm = [0, 4]; // breathe at the end of each phrase
+  var at = rhythm.indexOf(pos); if (at < 0) return null;
+  var notes = [], cur = chord[Math.floor(rng() * 3)] % 12; if (ph === 3 && bar % 4 === 3) cur = 0;
+  for (var i = 0; i < rhythm.length; i++) { if (i) { var idx = pent.indexOf(cur); if (idx < 0) idx = 2; idx = Math.max(0, Math.min(pent.length - 1, idx + [-1, 1, 1, -1, 2, -2][Math.floor(rng() * 6)])); cur = pent[idx]; } notes.push(cur); }
+  var next = rhythm[at + 1] == null ? 8 : rhythm[at + 1];
+  return { m: T.root + 12 + notes[at], len: next - pos };
+}
+function worshipStep(a, st, t0) {
+  var key = MUS.track, T = TRACKS[key], e8 = 60 / T.bpm / 2, bar = Math.floor(st / 8), pos = st % 8, chorus = bar % 16 >= 8, ch = DEG[T.prog[bar % 4]].map(function (x) { return T.root + x; });
+  var bass = T.root - 12 + (DEG[T.prog[bar % 4]][0] % 12), last = bar % 16 === 7 || bar % 16 === 15;
+  if (pos === 0) { mPad(a, ch.map(function (m) { return m + 12; }), t0, e8 * 8.5, chorus ? 0.014 : 0.009); mNote(a, mf(bass), t0, e8 * 7.5, 'triangle', chorus ? 0.09 : 0.06); }
+  if (T.w === 'ballad') {
+    var arp = [0, 1, 2, 1, 3, 2, 1, 2], tone12 = arp[pos] === 3 ? ch[0] + 12 : ch[arp[pos]];
+    mPiano(a, tone12 + 12, t0, e8 * 2.2, 0.028);
+    if (chorus && pos === 0) mKick(a, t0, 0.12); if (chorus && pos === 4) mNoise(a, t0, 0.18, 0.03, 1800);
+  } else if (T.w === 'sway') {
+    if (pos === 0 || pos === 3 || pos === 6) ch.forEach(function (m) { mPiano(a, m + 12, t0, e8 * 2.6, 0.016); });
+    if (pos === 0 || pos === 3 || pos === 6) mNote(a, mf(bass + 12), t0, e8 * 2, 'triangle', 0.04);
+    if (chorus) { if (pos === 0) mKick(a, t0, 0.13); if (pos === 4) mNoise(a, t0, 0.12, 0.035, 2200); if (pos % 2 === 1) mNoise(a, t0, 0.03, 0.012, 8000); }
+  } else if (T.w === 'drive') {
+    mNote(a, mf((pos % 2 ? ch[2] : ch[0]) + 12), t0, e8 * 0.6, 'square', 0.012); // muted eighth-note guitar
+    if (pos % 2 === 0) mNote(a, mf(bass), t0, e8 * 0.9, 'triangle', 0.05);
+    if (chorus || bar % 16 >= 4) { if (pos % 2 === 0) mKick(a, t0, chorus ? 0.14 : 0.08); mNoise(a, t0, 0.03, 0.014, 8000); }
+    if (chorus && (pos === 2 || pos === 6)) mNoise(a, t0, 0.15, 0.04, 1800);
+  } else { // anthem
+    if (pos === 0 || pos === 4) ch.forEach(function (m) { mPiano(a, m + 12, t0, e8 * 4, 0.014); });
+    if (chorus && pos === 0) mKick(a, t0, 0.15);
+    if (last && pos >= 4) mTom(a, t0, [0, 0, 0, 0, 160, 140, 120, 100][pos], 0.1);
+    if (last && pos === 0) mSwell(a, t0, e8 * 8, 0.05);
+  }
+  if (chorus || T.w === 'ballad' && bar % 16 >= 4) { var mn = melNote(T, key, bar, pos, DEG[T.prog[bar % 4]]); if (mn) { mNote(a, mf(mn.m + 12), t0, e8 * mn.len * 0.95, 'triangle', 0.04); mNote(a, mf(mn.m + 12), t0, e8 * mn.len * 0.9, 'sine', 0.02); } }
+}
+function wantTrack() { if (bgmKey() !== 'original') return bgmKey(); return tab === 'boss' || (S && S.idle && (S.idle.elite || isWB()) && !(S.knight && S.knight.down)) ? 'battle' : 'calm'; }
 function musicStep(a, st, t0) {
+  if (TRACKS[MUS.track].w) return worshipStep(a, st, t0);
   var T = TRACKS[MUS.track], e8 = 60 / T.bpm / 2, bar = Math.floor(st / 8), pos = st % 8, ch = T.chords[bar % 4], rng = seeded('mus' + MUS.track + (bar % 16));
   if (MUS.track === 'calm') {
     if (pos === 0) { mNote(a, mf(ch[0] - 24), t0, e8 * 7, 'triangle', 0.09); ch.forEach(function (n) { mNote(a, mf(n), t0, e8 * 8, 'sine', 0.018); }); }
@@ -4062,7 +4117,8 @@ function viewSettings() {
   return '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
     '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
     '<div class="vrow"><button class="btn ghost small" data-act="music" aria-pressed="' + !!S.musicOn + '">Music: ' + (S.musicOn ? 'on' : 'off') + '</button><label for="volMusic">Music volume<input type="range" id="volMusic" min="0" max="100" value="' + Math.round(S.vol.music * 100) + '"></label></div>' +
-    '<p class="sub" style="color:var(--muted);font-size:13px">Calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites. Tap anywhere once to let the browser start it.</p></div></section>' +
+    '<div class="bgm" role="group" aria-label="Background music">' + BGM.map(function (b) { return '<button class="btn small' + (bgmKey() === b[0] ? '' : ' ghost') + '" data-act="bgm" data-k="' + b[0] + '" aria-pressed="' + (bgmKey() === b[0]) + '">' + (bgmKey() === b[0] ? '♪ ' : '') + b[1] + '</button>'; }).join('') + '</div>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
     restorePanel() + safePanel(cloudPanel) + savePanel() +
     '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
@@ -4878,6 +4934,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
   else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }
+  else if (act === 'bgm') { S.bgm = b.getAttribute('data-k'); persist(); musicStop(); MUS.step = 0; if (S.musicOn) musicStart(); else { S.musicOn = true; musicStart(); } render(); }
   else if (act === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) musicStart(); else musicStop(); persist(); render(); }
   else if (act === 'reset1') { b.setAttribute('data-act', 'reset2'); b.textContent = 'Tap again to erase all progress'; b.className = 'btn danger small'; }
   else if (act === 'reset2') { S = newState(); S.resetAt = Date.now(); persist(); location.hash = '#today'; render(); toast('Fresh start. Good luck, Wave.'); }

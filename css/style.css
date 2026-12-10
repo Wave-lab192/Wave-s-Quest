@@ -660,3 +660,4 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .mg-diff .btn { min-height: 52px; display: grid; gap: 3px; justify-items: center; }
 .mg-diff small { font-size: 10px; font-weight: 400; opacity: .8; }
 #mg-vine { touch-action: none; }
+.bgm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
