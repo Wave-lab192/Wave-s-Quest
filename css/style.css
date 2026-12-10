@@ -508,3 +508,28 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .chest-big .ico { width: 96px; height: 96px; }
 @keyframes chestShake { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-8deg) scale(1.05); } 40% { transform: rotate(8deg) scale(1.08); } 60% { transform: rotate(-6deg) scale(1.1); } 80% { transform: rotate(6deg) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .chest-big { animation: none; } }
+
+/* update 22: tray buttons with red dots, gear strip on the HUD */
+.tray { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 8px; }
+.tb { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); font-family: inherit; font-weight: 700; font-size: 12px; cursor: pointer; }
+.tb svg { width: 16px; height: 16px; flex: none; }
+.tb:hover, .tb:focus-visible { border-color: var(--accent); }
+.rdot { position: absolute; top: -7px; right: -7px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; background: #e8323c; color: #fff; border: 2px solid var(--panel); border-radius: 7px; font: 700 9px/10px monospace; font-style: normal; text-align: center; }
+.tabs a { position: relative; }
+.tabs .rdot { top: 2px; right: 2px; width: 10px; min-width: 10px; height: 10px; padding: 0; }
+.gear { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 6px 8px; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); text-decoration: none; }
+.gear:hover, .gear:focus-visible { border-color: var(--accent); }
+.gw { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gw .wcv { width: 12px; height: 33px; image-rendering: pixelated; flex: none; }
+.gw b { display: block; font-size: 13px; }
+.gw small { display: block; font-size: 11px; color: var(--muted); }
+.ga { display: flex; gap: 4px; }
+.gs { width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--line); background: var(--panel); }
+.gs.empty { border-style: dashed; opacity: .55; }
+.gs svg { width: 22px; height: 22px; }
+.tray-card .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.tray-card .advent .adv-track { max-height: 50vh; overflow: auto; }
+.cbtn.arm { border-color: #e8323c; }
+.tray-card { justify-items: stretch; text-align: left; }
+.tray-card > * { min-width: 0; max-width: 100%; }
+.tray-card > .btn { justify-self: center; }

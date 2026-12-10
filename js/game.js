@@ -298,7 +298,7 @@ var SPECIAL = {
   teeth: { id: 'teeth', realm: 'B', tier: 'a', text: 'Polish the Armor: brush your teeth this morning for a full 2 minutes.', mins: 2, why: 'Morning anchor. Tiny, daily, and the first win of the day.', xp: 10, gold: 10 },
   ledger: { id: 'ledger', realm: 'T', tier: 'a', text: 'Joseph’s Ledger: tick today’s Daily Reality Check row in your Life Report sheet.', mins: 5, why: 'Joseph kept good records and fed a nation. Your sheet, your numbers, every day.', xp: 15, gold: 15 },
   luke: { id: 'luke', realm: 'F', tier: 'a', text: 'Read Luke {n} (the Christmas countdown).', mins: 15, why: 'Your anchor: one chapter a day until Christmas.', xp: 20, gold: 20 },
-  gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Your best energy comes right after class. This catches the evening dip before it starts.', xp: 15, gold: 15 },
+  gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Enter by the narrow gate (Matthew 7:13). One small real thing first, then the game is a reward, not an escape.', xp: 15, gold: 15 },
   workout: { id: 'workout', realm: 'B', tier: 'a', text: '{challenge}', mins: 20, why: "Today's one exercise. Serious or goofy, the dice decide.", xp: 35, gold: 35 },
   wboss: { id: 'wboss', realm: 'F', tier: 'x', text: '{wboss}', mins: 60, why: 'The World Boss is down to 1 HP. This real-life Final Strike conquers the world.', xp: 100, gold: 150 },
   revive: { id: 'revive', realm: 'F', tier: 'h', text: '{revive}', mins: 15, why: 'Your Knight has fallen. This brings him back to full HP, and idle battle starts again.', xp: 40, gold: 20 },
@@ -843,7 +843,7 @@ function questById(id, dateStr) {
     if (d && d.chainSnap && d.done.indexOf('chain') >= 0) return d.chainSnap;
     return chainQuest();
   }
-  if (SPECIAL[id]) { var q = Object.assign({}, SPECIAL[id]); if (id === 'luke') q.text = q.text.replace('{n}', parse(dateStr || todayStr()).getDate()); if (id === 'workout') q.text = bodyChallenge(dateStr || todayStr()); if (id === 'gate') q.text = gateAction(dateStr || todayStr()); if (id === 'revive') { var rv = reviveFor(dateStr || todayStr()); q.realm = rv[0]; q.text = rv[1]; } if (id === 'wboss') { var wq = WBOSS[worldN() - 1]; q.realm = wq.realm; q.text = 'Final Strike on ' + wq.name + ': ' + wq.quest; } return q; }
+  if (SPECIAL[id]) { var q = Object.assign({}, SPECIAL[id]); if (id === 'luke') q.text = q.text.replace('{n}', parse(dateStr || todayStr()).getDate()); if (id === 'workout') q.text = bodyChallenge(dateStr || todayStr()); if (id === 'gate') { q.text = gateAction(dateStr || todayStr()); q.realm = gatePick(dateStr || todayStr())[0]; } if (id === 'revive') { var rv = reviveFor(dateStr || todayStr()); q.realm = rv[0]; q.text = rv[1]; } if (id === 'wboss') { var wq = WBOSS[worldN() - 1]; q.realm = wq.realm; q.text = 'Final Strike on ' + wq.name + ': ' + wq.quest; } return q; }
   var f = POOL.concat(S.custom).filter(function (x) { return x.id === id; })[0];
   return f || { id: id, realm: 'M', tier: 'e', text: 'Retired quest', mins: 1, why: '' };
 }
@@ -867,13 +867,26 @@ var BODY_ONE = [
   'Goofy: 15 air-guitar burpees. Shred a solo at the top of every one.', 'Goofy: 40 mountain climbers narrated like a sports commentator.', 'Goofy: 2 minutes of penguin-waddle squats.',
   'Goofy: 25 Jericho push-ups. Shout on the last one and watch the walls fall.', 'Goofy: 30 sumo squats with a sumo stomp and a battle cry.'
 ];
-var GATE_ACTS = ['open your build notes and add one line', 'strip and tin 3 wires', 'sketch one part with real measurements', 'measure and mark one board for the bed frame',
-  'write one sentence of a TikTok script', 'sort 10 loose components into bins', 'open one Arduino sketch and get it to compile', 'watch 5 minutes of a build tutorial and write one takeaway',
-  'sand one edge or one face', 'label one box of parts', 'list 3 parts you still need for a build', 'record one riff idea on your phone', 'clean the soldering tip and tidy the iron stand',
-  'take one photo of a project as it is right now', 'write down one physics demo idea', 'wishlist one part you need, with its price', 'tidy your workout station corner for 5 minutes'];
+/* update 22: The Gate of Play. Before any gaming or scrolling, one small real thing first, from any class.
+   Each entry: [class, action]. Your own gate quests (S.gateMine) join the pool. */
+var GATE_ACTS = [
+  ['C', 'open your build notes and add one line'], ['C', 'strip and tin 3 wires'], ['C', 'sketch one part with real measurements'], ['C', 'measure and mark one board for the bed frame'],
+  ['C', 'sort 10 loose components into bins'], ['C', 'sand one edge or one face'], ['C', 'clean the soldering tip and tidy the iron stand'], ['C', 'take one photo of a project as it is right now'],
+  ['C', 'record one riff idea on your phone'], ['C', 'play one song start to finish on guitar'],
+  ['M', 'open one Arduino sketch and get it to compile'], ['M', 'watch 5 minutes of a build tutorial and write one takeaway'], ['M', 'write down one physics demo idea'],
+  ['M', 'prep one slide or example for your next physics class'], ['M', 'read 5 pages of a book'], ['M', 'learn one new line of code and write what it does'],
+  ['F', 'read one Psalm out loud'], ['F', 'pray for 2 minutes for one person by name'], ['F', 'write one verse on a sticky note and put it where you game'], ['F', 'listen to one worship song with no phone in hand'],
+  ['B', 'do 20 push-ups'], ['B', 'hold a 1-minute plank'], ['B', 'stretch for 3 minutes'], ['B', 'fill and drink a full glass of water'],
+  ['K', 'send one encouraging message to a friend'], ['K', 'ask Mom or Dad if they need a hand with anything'], ['K', 'play with the dogs for 5 minutes'], ['K', 'top up the food bag for tonight’s ride'],
+  ['T', 'write one sentence of a TikTok script'], ['T', 'wishlist one part you need, with its price'], ['T', 'write down today’s spending'], ['T', 'put 20 baht aside in your savings'],
+  ['T', 'list 3 parts you still need for a build'], ['T', 'label one box of parts'], ['B', 'tidy your workout station corner for 5 minutes']
+];
+function gatePool() { return GATE_ACTS.concat((S.gateMine || []).map(function (g) { return [g.r, g.t]; })); }
+// the pick is frozen on the day once made, so adding your own gate quests never changes today's
+function gatePick(d) { var dd = S.days && S.days[d]; if (dd && dd.gate) return dd.gate; var p = gatePool(), g = p[Math.floor(daySeed(d, 'gate-') * p.length)]; if (dd) dd.gate = g; return g; }
 function daySeed(d, salt) { var r = seeded(salt + d); return r(); }
 function bodyChallenge(d) { return BODY_ONE[Math.floor(daySeed(d, 'body1-') * BODY_ONE.length)]; }
-function gateAction(d) { return 'The 7 PM Gate: before Pixel Gun 3D or scrolling, ' + GATE_ACTS[Math.floor(daySeed(d, 'gate-') * GATE_ACTS.length)] + '. Then play guilt-free.'; }
+function gateAction(d) { return 'The Gate of Play: before you game or scroll today, ' + gatePick(d)[1] + '. Then play guilt-free.'; }
 function lukeOn(d) { var p = parse(d); return p.getFullYear() === 2026 && p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
 function chainUnlocked(d) { return !!S.chain && S.chain.unlockOn <= d; }
 function buildBoard(d) {
@@ -1332,7 +1345,7 @@ function showText(h, p) {
   $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
   var b = $('#ov .btn'); if (b) b.focus();
 }
-function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; }
+function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
 function welcome() {
   if (!justMigrated) return;
   justMigrated = false;
@@ -2833,6 +2846,52 @@ function loginPanel() {
   var ls = loginState(); if (!ls.ready) return '';
   return '<section class="panel login-ready"><div class="sec-head"><h2>Daily login reward</h2><span class="sub">Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</span></div><div class="acts" style="margin-top:10px"><button class="btn" data-act="loginopen">Claim</button></div></section>';
 }
+
+/* update 22: the tray. Small pixel buttons under the HUD with red dots when something waits.
+   Chests, the login reward, the Christmas Pass and the quote scroll live behind them now, so the
+   quest board stays clean and a chest can't be opened by a stray tap. */
+var trayOpen = null, chestArm = null;
+function trayDots() {
+  var ls = loginState(), adv = false;
+  if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
+  return { chest: S.chests.length, login: !!ls.ready, advent: adv };
+}
+function trayHtml() {
+  var d = trayDots();
+  var btn = function (k, ic, label, dot, n) {
+    return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
+  };
+  return '<div class="tray" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
+    (adventOn() ? btn('advent', 'star', 'Christmas', d.advent) : '') + btn('scroll', 'book', 'Scroll', false) + '</div>';
+}
+function trayBody(k) {
+  if (k === 'chest') {
+    if (!S.chests.length) return '<h2>Chests</h2><p>No chests right now. Clear your day and one drops here.</p>';
+    var t = todayStr(), dd = S.days[t], left = dd ? dd.board.length - dd.done.length : 0;
+    return '<h2>Loot ready</h2><p>Open today’s daily chest last: every extra quest makes it better.' + (left ? ' You still have ' + left + ' quest' + (left === 1 ? '' : 's') + ' on the board.' : '') + '</p><div class="row">' +
+      S.chests.map(function (c) { var arm = chestArm === c.id; return '<button class="btn cbtn' + (arm ? ' arm' : '') + '" data-act="trayopen" data-cid="' + c.id + '">' + icon('chest') + (arm ? 'Tap again to open' : 'Open ' + chestLabel(c)) + '</button>'; }).join('') + '</div>';
+  }
+  if (k === 'login') { var ls = loginState(); return ls.ready ? '<h2>Daily login reward</h2><p>Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginopen">Claim</button></div>' : '<h2>Daily login reward</h2><p>Already claimed today. Come back tomorrow for day ' + Math.min(7, ls.day + 1) + '.</p>'; }
+  if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
+  if (k === 'scroll') return quoteScroll().replace('<section class="panel scroll">', '<div class="scroll">').replace(/<\/section>$/, '</div>');
+  return '';
+}
+function showTray(k) {
+  trayOpen = k; var ov = $('#ov'); ov.hidden = false; ov.setAttribute('data-tray', k);
+  ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
+}
+/* the gear you wear, on the HUD: tap it to jump to the Armory */
+function gearStrip() {
+  if (!S.weapons || !WBY[S.weapons.eq]) return '';
+  var A = ensureArmor(), w = WBY[S.weapons.eq];
+  var pieces = ASLOTS.map(function (sl) { var id = A.eq[sl]; return '<span class="gs' + (id ? '' : ' empty') + '" title="' + (id ? esc(aName(id)) : 'No ' + ANOUN[sl]) + '">' + (id ? armorIcon(id, 'ico') : '') + '</span>'; }).join('');
+  return '<a class="gear" href="#relics" aria-label="Equipped: ' + esc(w.name) + ' and ' + ASLOTS.filter(function (sl) { return A.eq[sl]; }).length + ' armor pieces. Open the Armory.">' +
+    '<span class="gw">' + weapCanvas(w.id) + '<span><b>' + esc(w.name) + '</b><small>+' + (weaponLv(w.id) - 1) + ' · ' + R[w.el].klass + ' stance</small></span></span><span class="ga">' + pieces + '</span></a>';
+}
+/* red dot on the Armory tab when you can afford to forge or upgrade your equipped weapon */
+function armoryReady() {
+  try { var w = S.weapons && WBY[S.weapons.eq]; if (!w) return false; var own = weaponLv(w.id); if (own >= 10) return false; var c = wupCost(own); return S.gold >= c.g && S.idle.silver >= c.s; } catch (e) { return false; }
+}
 var addqOpen = false;
 function viewBounties() {
   var bs = ensureBounty(), set = bountySet(bs.p), night = isNight();
@@ -2934,11 +2993,12 @@ function renderHud() {
         '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
     })() +
     (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
+    safePanel(trayHtml) + safePanel(gearStrip) +
     '<div class="slots" aria-label="Equipped relics">' + [0, 1, 2].map(slotHtml).join('') + '</div>' +
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -2978,6 +3038,9 @@ function questCard(q, i, day) {
       (fl ? ' · +' + 5 * fl + ' G flame bonus' : ai.prior > 0 ? ' · ' + (7 - ai.prior % 7) + ' more for a flame' : '') + '</p>';
     if (ai.yMiss) extra += '<p class="q-help" style="color:var(--bad);font-weight:600">🛡️ Missed yesterday. Never miss twice: clear it today and the streak lives.</p>';
   }
+  if (q.id === 'gate' && !done) extra += '<details class="q-help"><summary style="cursor:pointer">Add your own gate quest</summary><div class="forge-new"><input type="text" id="gateNew" maxlength="80" placeholder="e.g. water the plants" aria-label="Your own gate quest">' +
+    '<select id="gateCls" aria-label="Class">' + Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].klass + '</option>'; }).join('') + '</select><button class="btn ghost small" data-act="gate-add">Add</button></div>' +
+    ((S.gateMine || []).length ? '<p class="sub" style="font-size:12px;margin-top:6px">Yours: ' + S.gateMine.map(function (g, gi) { return esc(g.t) + ' <button class="btn ghost small" data-act="gate-del" data-i="' + gi + '" aria-label="Remove ' + esc(g.t) + '">×</button>'; }).join(' · ') + '</p>' : '') + '</details>';
   if (q.id === 'ledger') extra += '<p class="q-help"><a href="' + SHEET_URL + '" target="_blank" rel="noopener">Open your Life Report sheet ↗</a></p>';
   if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
   var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
@@ -3028,7 +3091,7 @@ function viewToday() {
   } else if (fg.unlockOn > t || day.done.indexOf('forge') >= 0) {
     forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">Rung ' + (fg.rung + 1) + ' of 6 unlocks tomorrow</span></div><p class="fp">' + esc(fg.proj) + '</p><div class="meter" aria-hidden="true">' + rungs + '</div></section>';
   }
-  return safePanel(quoteScroll) + safePanel(adventPanel) + loginPanel() + banner + debrief +
+  return debrief +
     '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + '</section>' +
     '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
@@ -3266,7 +3329,7 @@ function render() {
   var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
-  initArena(); if (tab === 'stats') drawTrophies(); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+  initArena(); if (tab === 'stats') drawTrophies(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
 }
 
 /* equip pickers */
@@ -3318,6 +3381,13 @@ document.addEventListener('click', function (e) {
   } else if (act === 'reroll') rerollQuest(+b.getAttribute('data-i'));
   else if (act === 'skip') skipQuest(b.getAttribute('data-id'));
   else if (act === 'open') openChest(b.getAttribute('data-cid'));
+  else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
+  else if (act === 'trayopen') {
+    var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
+    var risky = tch && tch.kind === 'daily' && tch.date === todayStr() && tdd && tdd.done.length < tdd.board.length;
+    if (risky && chestArm !== tcid) { chestArm = tcid; showTray('chest'); return; }
+    chestArm = null; trayOpen = null; openChest(tcid);
+  }
   else if (act === 'skipspin') { if (finishFn) finishFn(); }
   else if (act === 'boss') claimBoss(+b.getAttribute('data-s'));
   else if (act === 'blclaim') claimBacklog(b.getAttribute('data-id'));
@@ -3350,6 +3420,12 @@ document.addEventListener('click', function (e) {
     S.forge.proj = nm; S.forge.rung = 0; if (S.forge.unlockOn > todayStr()) S.forge.unlockOn = addDays(todayStr(), 1);
     log('Forge project started: ' + nm); ensureDay(todayStr()); persist(); render(); toast('Forge lit: ' + nm, true);
   }
+  else if (act === 'gate-add') {
+    var gn2 = $('#gateNew'), gt = gn2 ? gn2.value.trim().replace(/[.!]+$/, '').slice(0, 80) : '', gc = ($('#gateCls') || {}).value || 'C';
+    if (!gt) { if (gn2) gn2.focus(); return; }
+    S.gateMine = S.gateMine || []; S.gateMine.push({ r: R[gc] ? gc : 'C', t: gt }); persist(); render(); toast('Added to your Gate of Play pool. It can show up from tomorrow.');
+  }
+  else if (act === 'gate-del') { var gdi = +b.getAttribute('data-i'); if (S.gateMine && S.gateMine[gdi]) { S.gateMine.splice(gdi, 1); persist(); render(); } }
   else if (act === 'proof-add') {
     var pi = $('#proofText'), pt = pi ? pi.value.trim().slice(0, 120) : '';
     if (!pt) { if (pi) pi.focus(); return; }
