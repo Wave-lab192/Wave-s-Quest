@@ -36,7 +36,7 @@ img { max-width: 100%; }
 <script src="js/cloud.js"></script>
 <script src="js/game.js"></script>
 <script>
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
 </script>
 </body>
 </html>
