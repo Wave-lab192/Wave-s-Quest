@@ -528,7 +528,7 @@ var SHOP = [
   { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver-grade chest with a part bundle. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
 ];
 
-var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop']];
+var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
 var need = function (L) { return 80 + 20 * L; };
 function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < 99) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
 function titleFor(L) { var t = TITLES[0][1]; TITLES.forEach(function (x) { if (L >= x[0]) t = x[1]; }); return t; }
@@ -738,6 +738,7 @@ function buffs() {
     if (cl === 'C') b.idleSpd += 0.2 * fm; if (cl === 'K') b.regen += 0.02 * fm; if (cl === 'T') b.idleGold += 0.3 * fm;
   }
   try { masteryFx().forEach(addFx); } catch (e) {}
+  if (S.jubilee) { b.xpAll += 0.1 * S.jubilee; b.goldAll += 0.1 * S.jubilee; }
   b.resPoison += b.resAll; b.resFire += b.resAll; b.resFrost += b.resAll; b.resSteal += b.resAll;
   S.equip.forEach(function (id) {
     if (!id || !isComplete(id)) return;
@@ -2229,22 +2230,39 @@ var WORLDS = [
 ];
 function worldN() { return Math.max(1, Math.min(WORLDS.length, (S && S.world && S.world.n) || 1)); }
 function wHp() { return Math.pow(1.8, worldN() - 1); }
-function wLoot() { return 1 + 0.6 * (worldN() - 1); }
+function wLoot() { return (1 + 0.6 * (worldN() - 1)) * (1 + 0.25 * jubN()); }
 function wDmg() { return 1 + 0.25 * (worldN() - 1); }
 function advanceWorld() {
   if (!S.world) S.world = { n: 1 };
   ensureIdle();
-  if (S.world.n >= WORLDS.length) { S.world.done = true; S.idle.stage = wLen() - 1; S.idle.kills = 0; spawnEnemy(); return ' You have conquered every world! More worlds are coming in a future update.'; }
+  if (S.world.n >= WORLDS.length) { S.world.done = true; S.idle.stage = wLen() - 1; S.idle.kills = 0; spawnEnemy(); return ' You have conquered every world! Proclaim the Year of Jubilee on the world map to march again, stronger. More worlds are coming in a future update.'; }
   S.world.n++; S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
   var w = WORLDS[S.world.n - 1]; log('Marched on to World ' + S.world.n + ': ' + w.name);
   return ' World ' + S.world.n + ' unlocked: ' + w.name + ' (' + w.sub + '), ' + wLen() + ' stages. Tougher enemies, better loot.';
+}
+
+/* update 22: Year of Jubilee (Leviticus 25). After Rome, start the journey again from Egypt.
+   You keep everything: level, gear, relics, history. Each Jubilee adds a star: +10% XP and Gold from quests,
+   +25% battle loot, and enemies get 60% tougher. S.jubilee = number of Jubilees proclaimed. */
+function jubN() { return (S && S.jubilee) || 0; }
+function jubHp() { return 1 + 0.6 * jubN(); }
+function jubileePanel() {
+  if (!(S.world && S.world.done)) return jubN() ? '<p class="sub" style="font-size:13px;margin-top:8px">Jubilee ' + '★'.repeat(Math.min(jubN(), 10)) + ' · +' + jubN() * 10 + '% quest XP and Gold, +' + jubN() * 25 + '% loot, tougher foes.</p>' : '';
+  return '<div class="jubilee"><h3>The Year of Jubilee</h3><p class="sub" style="font-size:13px">Every 50th year, land returned, debts were forgiven and slaves went free. Proclaim it and your Knight marches from Egypt again: you keep your level, gear, relics and history, and gain a Jubilee star (+10% quest XP and Gold, +25% loot). Enemies grow tougher each time.</p><div class="acts"><button class="btn' + (jubArm ? ' arm' : '') + '" data-act="jubilee">' + (jubArm ? 'Tap again to blow the ram’s horn' : 'Proclaim Jubilee ' + (jubN() + 1)) + '</button></div></div>';
+}
+var jubArm = false;
+function proclaimJubilee() {
+  if (!(S.world && S.world.done)) return;
+  S.jubilee = jubN() + 1; S.world = { n: 1 }; ensureIdle(); S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
+  log('Proclaimed the Year of Jubilee ' + S.jubilee + '. The march begins again in Egypt.'); addProof('Conquered all 6 worlds and proclaimed Jubilee ' + S.jubilee);
+  persist(); render(); showText('YEAR OF JUBILEE ' + S.jubilee + '!', 'The ram’s horn sounds. Your Knight returns to Egypt with every piece of gear and a new Jubilee star. Quests now pay +' + S.jubilee * 10 + '% XP and Gold.');
 }
 function worldMap() {
   var n = worldN(), I = ensureIdle(), pc = Math.min(100, Math.round((I.stage - 1 + I.kills / KILLS_PER_STAGE) / wLen() * 100));
   return '<section class="panel"><div class="sec-head"><h2>World map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ' · stage ' + I.stage + ' / ' + wLen() + '</span></div>' +
     '<div class="bar" style="margin-top:10px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '" aria-label="World progress"><i style="width:' + pc + '%"></i></div>' +
     '<div class="wmap">' + WORLDS.map(function (w, i) { var st = i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'; return '<div class="wnode ' + st + '"><b>' + (i + 1) + '</b><span>' + esc(w.name) + '</span><small>' + (st === 'done' ? 'Conquered' : st === 'here' ? esc(w.sub) : wLen(i + 1) + ' stages') + '</small></div>'; }).join('') +
-    '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). At the last stage waits the World Boss, ' + esc(WBOSS[n - 1].name) + ': wear it down in battle, then finish it with a real-life Final Strike quest. Each world brings tougher enemies, harder hits and better loot.</p></section>';
+    '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). At the last stage waits the World Boss, ' + esc(WBOSS[n - 1].name) + ': wear it down in battle, then finish it with a real-life Final Strike quest. Each world brings tougher enemies, harder hits and better loot.</p>' + jubileePanel() + '</section>';
 }
 
 /* ---------- update 8: idle waves, weapons, skills, manna bounties ---------- */
@@ -2259,7 +2277,7 @@ var STAGES = [
 var KILLS_PER_STAGE = 50, IDLE_CAP = 8 * 3600, SWING = 2.4;
 function wLen(n) { return 200 + 100 * ((n || worldN()) - 1); }
 function wOffset(n) { var o = 0; for (var i = 1; i < (n || worldN()); i++) o += wLen(i); return o; }
-function stageHp(s) { return Math.round(1800 * Math.pow(1.0015, wOffset() + Math.min(s, wLen()) - 1)); }
+function stageHp(s) { return Math.round(1800 * Math.pow(1.0015, wOffset() + Math.min(s, wLen()) - 1) * jubHp()); }
 function isWB() { return S && S.idle && S.idle.stage >= wLen(); }
 var WBOSS = [
   { name: 'Pharaoh’s Hardened Heart', type: 'golem', pal: { a: '#3a3a44', b: '#6a6a78', c: '#d8382f', e: '#ff4d2b' }, realm: 'F', quest: 'Let My People Go: finish one task you have been putting off for over a month, start to finish.' },
@@ -3600,6 +3618,7 @@ document.addEventListener('click', function (e) {
     var paid = S.subclass[sk2] != null; if (paid && S.gold < SUB_SWITCH) { toast('Switching paths costs ' + SUB_SWITCH + ' G'); return; }
     if (paid) S.gold -= SUB_SWITCH; S.subclass[sk2] = si2; log(R[sk2].klass + ' path chosen: ' + SUBS[sk2][si2][0]); persist(); render(); toast('You walk the path of the ' + SUBS[sk2][si2][0] + '.');
   }
+  else if (act === 'jubilee') { if (!jubArm) { jubArm = true; render(); return; } jubArm = false; proclaimJubilee(); }
   else if (act === 'mvd') {
     var mt = todayStr(), md = ensureDay(mt);
     if (md.cleared || md.mvd || mvdLeft(mt) <= 0 || md.done.length >= 3) return;
