@@ -298,7 +298,7 @@ var SPECIAL = {
   teeth: { id: 'teeth', realm: 'B', tier: 'a', text: 'Polish the Armor: brush your teeth this morning for a full 2 minutes.', mins: 2, why: 'Morning anchor. Tiny, daily, and the first win of the day.', xp: 10, gold: 10 },
   ledger: { id: 'ledger', realm: 'T', tier: 'a', text: 'Joseph’s Ledger: tick today’s Daily Reality Check row in your Life Report sheet.', mins: 5, why: 'Joseph kept good records and fed a nation. Your sheet, your numbers, every day.', xp: 15, gold: 15 },
   luke: { id: 'luke', realm: 'F', tier: 'a', text: 'Read Luke {n} (the Christmas countdown).', mins: 15, why: 'Your anchor: one chapter a day until Christmas.', xp: 20, gold: 20 },
-  gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Your best energy comes right after class. This catches the evening dip before it starts.', xp: 15, gold: 15 },
+  gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Enter by the narrow gate (Matthew 7:13). One small real thing first, then the game is a reward, not an escape.', xp: 15, gold: 15 },
   workout: { id: 'workout', realm: 'B', tier: 'a', text: '{challenge}', mins: 20, why: "Today's one exercise. Serious or goofy, the dice decide.", xp: 35, gold: 35 },
   wboss: { id: 'wboss', realm: 'F', tier: 'x', text: '{wboss}', mins: 60, why: 'The World Boss is down to 1 HP. This real-life Final Strike conquers the world.', xp: 100, gold: 150 },
   revive: { id: 'revive', realm: 'F', tier: 'h', text: '{revive}', mins: 15, why: 'Your Knight has fallen. This brings him back to full HP, and idle battle starts again.', xp: 40, gold: 20 },
@@ -528,7 +528,7 @@ var SHOP = [
   { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver-grade chest with a part bundle. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
 ];
 
-var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop']];
+var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
 var need = function (L) { return 80 + 20 * L; };
 function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < 99) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
 function titleFor(L) { var t = TITLES[0][1]; TITLES.forEach(function (x) { if (L >= x[0]) t = x[1]; }); return t; }
@@ -552,7 +552,7 @@ function newState() {
     stats: { quests: 0, cleared: 0, lostChests: 0, bosses: 0, escaped: 0 }, sound: true, seq: 1,
     gold: 0, parts: {}, scrap: {}, equip: [null, null, null], inv: {}, active: {}, skips: 0, grants: {}, buys: {},
     v2Since: t, chain: { idx: 0, step: 0, unlockOn: t, done: 0 }, trophies: {}, scrip: { last: '', n: 0 },
-    forge: { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: t, done: 0 }, debrief: null, debriefs: {}, proof: [], bestWeek: null, bestBody: 0
+    forge: { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: t, done: 0 }, debrief: null, debriefs: {}, proof: [], bestWeek: null, bestBody: 0, store: newStore()
   };
 }
 var justMigrated = false;
@@ -586,11 +586,14 @@ function hydrate(obj) {
   if (!s.forge) s.forge = { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: todayStr(), done: 0 };
   if (!s.debriefs) s.debriefs = {};
   if (!s.proof) s.proof = [];
+  if (!s.store) s.store = newStore();
   if (s.bestWeek == null) { var wk = {}; Object.keys(s.days || {}).forEach(function (k) { if (s.days[k].cleared) { var m = mondayOf(k); wk[m] = (wk[m] || 0) + 1; } }); s.bestWeek = Object.keys(wk).reduce(function (a, k) { return Math.max(a, wk[k]); }, 0); }
   return s;
 }
 var S;
 try { var raw = localStorage.getItem(LS); S = raw ? hydrate(JSON.parse(raw)) : newState(); } catch (e) { S = newState(); }
+// update 22: one untouched copy of the save from before this update, just in case
+try { if (raw && !localStorage.getItem(LS + '-pre22')) localStorage.setItem(LS + '-pre22', raw); } catch (e) {}
 
 /* ---------- persistence ---------- */
 var remote = null, saveTimer = null, saving = false, dirty = false, syncState = 'local';
@@ -727,7 +730,7 @@ function buffs() {
   var addFx = function (e) { if (e[0] === 'xpR') b.xpR[e[1]] = (b.xpR[e[1]] || 0) + e[2]; else if (e[0] === 'goldR') b.goldR[e[1]] = (b.goldR[e[1]] || 0) + e[2]; else b[e[0]] = (b[e[0]] || 0) + e[2]; };
   if (S.armor) {
     ensureArmor();
-    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) armorStats(id, S.armor.own[id]).forEach(addFx); });
+    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) armorFx(id).forEach(addFx); });
     var sc = setCounts(); Object.keys(sc).forEach(function (k) { if (k === 'aog') { if (sc[k] >= 2) ASETS.aog.b2.forEach(addFx); if (sc[k] >= 4) ASETS.aog.b4.forEach(addFx); return; } var cb = COMBOS[k]; if (!cb) return; if (sc[k] >= 3) cb.n3.forEach(addFx); if (sc[k] >= 5) cb.n5.forEach(addFx); });
   }
   b.crit = 0; b.regen = 0;
@@ -736,6 +739,8 @@ function buffs() {
     if (cl === 'F') b.eliteDmg += 0.5 * fm; if (cl === 'B') b.dmgRed += fm === 2 ? 0.4 : 0.25; if (cl === 'M') b.crit += 0.15 * fm;
     if (cl === 'C') b.idleSpd += 0.2 * fm; if (cl === 'K') b.regen += 0.02 * fm; if (cl === 'T') b.idleGold += 0.3 * fm;
   }
+  try { masteryFx().forEach(addFx); } catch (e) {}
+  if (S.jubilee) { b.xpAll += 0.1 * S.jubilee; b.goldAll += 0.1 * S.jubilee; }
   b.resPoison += b.resAll; b.resFire += b.resAll; b.resFrost += b.resAll; b.resSteal += b.resAll;
   S.equip.forEach(function (id) {
     if (!id || !isComplete(id)) return;
@@ -806,7 +811,7 @@ function forgeQuest() {
   var f = S.forge, g = FORGE_RUNGS[Math.min(5, f.rung)];
   return { id: 'forge', realm: g.r, tier: g.tier, forge: true, ugly: !!g.ugly, text: g.t.replace('{p}', f.proj), mins: g.mins, why: g.why, xp: TIER[g.tier][1], gold: GOLD[g.tier] + (g.ugly ? 25 : 0) };
 }
-function addProof(text) { S.proof.unshift({ d: todayStr(), t: text }); S.proof = S.proof.slice(0, 80); }
+function addProof(text) { S.proof.unshift({ d: todayStr(), t: text }); S.proof = S.proof.slice(0, 80); try { bookYear(todayStr()).p++; } catch (e) {} }
 function advanceForge(t) {
   var f = S.forge;
   if (f.rung === 3) addProof('Made an ugly v0.1: ' + f.proj);
@@ -843,7 +848,7 @@ function questById(id, dateStr) {
     if (d && d.chainSnap && d.done.indexOf('chain') >= 0) return d.chainSnap;
     return chainQuest();
   }
-  if (SPECIAL[id]) { var q = Object.assign({}, SPECIAL[id]); if (id === 'luke') q.text = q.text.replace('{n}', parse(dateStr || todayStr()).getDate()); if (id === 'workout') q.text = bodyChallenge(dateStr || todayStr()); if (id === 'gate') q.text = gateAction(dateStr || todayStr()); if (id === 'revive') { var rv = reviveFor(dateStr || todayStr()); q.realm = rv[0]; q.text = rv[1]; } if (id === 'wboss') { var wq = WBOSS[worldN() - 1]; q.realm = wq.realm; q.text = 'Final Strike on ' + wq.name + ': ' + wq.quest; } return q; }
+  if (SPECIAL[id]) { var q = Object.assign({}, SPECIAL[id]); if (id === 'luke') q.text = q.text.replace('{n}', parse(dateStr || todayStr()).getDate()); if (id === 'workout') q.text = bodyChallenge(dateStr || todayStr()); if (id === 'gate') { q.text = gateAction(dateStr || todayStr()); q.realm = gatePick(dateStr || todayStr())[0]; } if (id === 'revive') { var rv = reviveFor(dateStr || todayStr()); q.realm = rv[0]; q.text = rv[1]; } if (id === 'wboss') { var wq = WBOSS[worldN() - 1]; q.realm = wq.realm; q.text = 'Final Strike on ' + wq.name + ': ' + wq.quest; } return q; }
   var f = POOL.concat(S.custom).filter(function (x) { return x.id === id; })[0];
   return f || { id: id, realm: 'M', tier: 'e', text: 'Retired quest', mins: 1, why: '' };
 }
@@ -867,13 +872,26 @@ var BODY_ONE = [
   'Goofy: 15 air-guitar burpees. Shred a solo at the top of every one.', 'Goofy: 40 mountain climbers narrated like a sports commentator.', 'Goofy: 2 minutes of penguin-waddle squats.',
   'Goofy: 25 Jericho push-ups. Shout on the last one and watch the walls fall.', 'Goofy: 30 sumo squats with a sumo stomp and a battle cry.'
 ];
-var GATE_ACTS = ['open your build notes and add one line', 'strip and tin 3 wires', 'sketch one part with real measurements', 'measure and mark one board for the bed frame',
-  'write one sentence of a TikTok script', 'sort 10 loose components into bins', 'open one Arduino sketch and get it to compile', 'watch 5 minutes of a build tutorial and write one takeaway',
-  'sand one edge or one face', 'label one box of parts', 'list 3 parts you still need for a build', 'record one riff idea on your phone', 'clean the soldering tip and tidy the iron stand',
-  'take one photo of a project as it is right now', 'write down one physics demo idea', 'wishlist one part you need, with its price', 'tidy your workout station corner for 5 minutes'];
+/* update 22: The Gate of Play. Before any gaming or scrolling, one small real thing first, from any class.
+   Each entry: [class, action]. Your own gate quests (S.gateMine) join the pool. */
+var GATE_ACTS = [
+  ['C', 'open your build notes and add one line'], ['C', 'strip and tin 3 wires'], ['C', 'sketch one part with real measurements'], ['C', 'measure and mark one board for the bed frame'],
+  ['C', 'sort 10 loose components into bins'], ['C', 'sand one edge or one face'], ['C', 'clean the soldering tip and tidy the iron stand'], ['C', 'take one photo of a project as it is right now'],
+  ['C', 'record one riff idea on your phone'], ['C', 'play one song start to finish on guitar'],
+  ['M', 'open one Arduino sketch and get it to compile'], ['M', 'watch 5 minutes of a build tutorial and write one takeaway'], ['M', 'write down one physics demo idea'],
+  ['M', 'prep one slide or example for your next physics class'], ['M', 'read 5 pages of a book'], ['M', 'learn one new line of code and write what it does'],
+  ['F', 'read one Psalm out loud'], ['F', 'pray for 2 minutes for one person by name'], ['F', 'write one verse on a sticky note and put it where you game'], ['F', 'listen to one worship song with no phone in hand'],
+  ['B', 'do 20 push-ups'], ['B', 'hold a 1-minute plank'], ['B', 'stretch for 3 minutes'], ['B', 'fill and drink a full glass of water'],
+  ['K', 'send one encouraging message to a friend'], ['K', 'ask Mom or Dad if they need a hand with anything'], ['K', 'play with the dogs for 5 minutes'], ['K', 'top up the food bag for tonight’s ride'],
+  ['T', 'write one sentence of a TikTok script'], ['T', 'wishlist one part you need, with its price'], ['T', 'write down today’s spending'], ['T', 'put 20 baht aside in your savings'],
+  ['T', 'list 3 parts you still need for a build'], ['T', 'label one box of parts'], ['B', 'tidy your workout station corner for 5 minutes']
+];
+function gatePool() { return GATE_ACTS.concat((S.gateMine || []).map(function (g) { return [g.r, g.t]; })); }
+// the pick is frozen on the day once made, so adding your own gate quests never changes today's
+function gatePick(d) { var dd = S.days && S.days[d]; if (dd && dd.gate) return dd.gate; var p = gatePool(), g = p[Math.floor(daySeed(d, 'gate-') * p.length)]; if (dd) dd.gate = g; return g; }
 function daySeed(d, salt) { var r = seeded(salt + d); return r(); }
 function bodyChallenge(d) { return BODY_ONE[Math.floor(daySeed(d, 'body1-') * BODY_ONE.length)]; }
-function gateAction(d) { return 'The 7 PM Gate: before Pixel Gun 3D or scrolling, ' + GATE_ACTS[Math.floor(daySeed(d, 'gate-') * GATE_ACTS.length)] + '. Then play guilt-free.'; }
+function gateAction(d) { return 'The Gate of Play: before you game or scroll today, ' + gatePick(d)[1] + '. Then play guilt-free.'; }
 function lukeOn(d) { var p = parse(d); return p.getFullYear() === 2026 && p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
 function chainUnlocked(d) { return !!S.chain && S.chain.unlockOn <= d; }
 function buildBoard(d) {
@@ -951,6 +969,7 @@ function settle() {
       var dbPrev = S.debrief && !S.debrief.reason ? S.debrief : null;
       S.debrief = { d: d, n: dbPrev ? dbPrev.n + 1 : 1, streak: dbPrev ? dbPrev.streak : (S.shields > 0 ? 0 : S.streak), shielded: S.shields > 0, boss: dbPrev ? dbPrev.boss : '' };
       if (S.shields > 0) { S.shields--; S.days[d].shielded = true; log(shortDate(d) + ': a shield saved your streak, but the chest was lost'); }
+      else if (S.armor && dentWorn(1)) { log(shortDate(d) + ': your worn armor took a dent. Quests of its class polish it back.'); if (S.debrief) S.debrief.dent = true; }
       else { if (S.streak > 0) log(shortDate(d) + ': streak of ' + S.streak + ' lost, and the chest with it'); else log(shortDate(d) + ': missed day, chest lost'); S.streak = 0; }
       // The weekly boss counter-attacks on any day you fail to clear
       if (d >= S.v2Since) {
@@ -1052,21 +1071,24 @@ function completeQuest(day, q, t, skipped) {
   if (q.id === 'revive') { var kk = knightInit(); kk.hp = kmax(); kk.down = false; if (S.idle) S.idle.last = Date.now(); out.revived = true; log('Your Knight rose again at full HP'); }
   if (!skipped && PROOF[q.id]) addProof(PROOF[q.id]);
   if (q.due) S.custom.forEach(function (c) { if (c.id === q.id) c.done = true; });
+  if (!skipped && S.armor) { out.polished = polishFor(q.realm); out.awake = checkTrial(); }
+  if (!skipped) { try { out.record = bookQuest(q, t, day); } catch (e) {} }
   if (q.id === 'workout' && !skipped) { var bs = bodyStreak(t); if (bs > (S.bestBody || 0)) { if (S.bestBody) out.bodyRecord = bs; S.bestBody = bs; } }
   var n = day.board.length;
   if (!day.cleared && day.done.length >= (day.need || 4)) {
     day.cleared = true; out.cleared = true; S.streak++; S.stats.cleared++;
     if (S.streak > S.bestStreak) S.bestStreak = S.streak;
+    try { bookClear(day, t); } catch (e) {}
     var wc = weekClears(t);
     if (wc > (S.bestWeek || 0)) { if (S.bestWeek) { out.ghost = wc; S.gold += 20; log('New record week: ' + wc + ' clears. Ghost beaten! +20 G'); } S.bestWeek = wc; }
-    out.up = addXp(Math.round(20 * mult()), q.realm) || out.up;
-    S.gold += 25;
-    S.chests.push({ id: 'c' + (S.seq++), kind: 'daily', tier: chestTier(day.done.length, n), date: t });
+    out.up = addXp(Math.round((day.mvd ? 10 : 20) * mult()), q.realm) || out.up;
+    S.gold += day.mvd ? 0 : 25;
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'daily', tier: day.mvd ? 'wooden' : chestTier(day.done.length, n), date: t });
     log('Day cleared. Streak: ' + S.streak);
     if (S.streak % 7 === 0 && S.shields < 2) { S.shields++; log('Earned a streak shield'); }
   } else if (day.cleared) {
     var c = S.chests.filter(function (x) { return x.kind === 'daily' && x.date === t; })[0];
-    if (c) c.tier = chestTier(day.done.length, n);
+    if (c && !day.mvd) c.tier = chestTier(day.done.length, n);
   }
   return out;
 }
@@ -1092,7 +1114,7 @@ function claimQuest(id, stepIdx) {
   var xp = Math.round(P.xp * f), gold = Math.round(P.gold * f);
   var up = addXp(xp, q.realm); S.gold += gold;
   var out = { xp: xp, gold: gold, up: up, cleared: false, partial: partial, chain: false };
-  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; }
+  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; out.polished = c.polished; out.awake = c.awake; out.record = c.record; }
   out.sword = sword;
   out.atk = idleBurst(makeAtk(q.realm, xp, isGolden() || out.cleared || sword, sword), q.realm, xp);
   persist();
@@ -1137,7 +1159,7 @@ var WTAB = {
 };
 var BUNDLE = { wooden: 1, silver: 1.5, golden: 2, level: 2, boss: 1, chain: 2.5 };
 function chestKey(c) { if (c.kind === 'daily') return c.tier; if (c.kind === 'shop') return 'silver'; if (c.kind === 'login') return 'golden'; return c.kind; }
-function chestLabel(c) { return c.kind === 'daily' ? c.tier[0].toUpperCase() + c.tier.slice(1) + ' chest' : c.kind === 'boss' ? 'Boss chest' : c.kind === 'level' ? 'Level chest' : c.kind === 'chain' ? 'Chain chest' : c.kind === 'login' ? 'Golden login chest' : 'Standard chest'; }
+function chestLabel(c) { if (c.src === 'store') return c.kind === 'login' ? 'Golden Storehouse chest' : 'Storehouse chest'; return c.kind === 'daily' ? c.tier[0].toUpperCase() + c.tier.slice(1) + ' chest' : c.kind === 'boss' ? 'Boss chest' : c.kind === 'level' ? 'Level chest' : c.kind === 'chain' ? 'Chain chest' : c.kind === 'login' ? 'Golden login chest' : 'Standard chest'; }
 function rollRarity(chest) {
   var key = chestKey(chest), w = Object.assign({}, WTAB[key]), b = buffs();
   if (chest.kind === 'daily') {
@@ -1332,7 +1354,7 @@ function showText(h, p) {
   $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
   var b = $('#ov .btn'); if (b) b.focus();
 }
-function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; }
+function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
 function welcome() {
   if (!justMigrated) return;
   justMigrated = false;
@@ -1611,7 +1633,9 @@ function createArena(cv, o) {
     if (L >= 15 || healAura > 0) { var ar = 40 + (rm ? 0 : Math.sin(t * 3) * 3); ctx.globalAlpha = (L >= 15 ? 0.16 : 0) + healAura * 0.28; ctx.fillStyle = healAura > 0 ? '#5dffa8' : '#38e0ff'; ctx.beginPath(); ctx.arc(x + 32, y + 36, ar, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
     trail.forEach(function (tr) { var age = t - tr.t; if (age < 0.25) { ctx.globalAlpha = 0.35 * (1 - age / 0.25); ctx.drawImage(kW, Math.round(tr.x), y, SZ, SZ); } }); ctx.globalAlpha = 1;
     // 4-frame breathing: the upper body moves, the legs stay planted
+    var kg = awakenGlow(); if (kg) { ctx.save(); ctx.shadowColor = kg; ctx.shadowBlur = rm ? 6 : 8 + Math.sin(t * 3) * 4; }
     ctx.drawImage(kS, 0, 0, 64, 45, x, y + bob, 64, 45); ctx.drawImage(kS, 0, 45, 64, 19, x, y + 45, 64, 19);
+    if (kg) ctx.restore();
     ctx.save(); ctx.shadowColor = '#5df2ff'; ctx.shadowBlur = rm ? 4 : 5 + Math.sin(t * 4) * 3; ctx.drawImage(knightEyes(L), 0, 0, 64, 45, x, y + bob, 64, 45); ctx.restore();
     if (flashK > 0) { ctx.globalAlpha = Math.min(1, flashK * 5); ctx.drawImage(kW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
     if (L >= 25) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
@@ -1967,6 +1991,73 @@ function aogFrag(n) {
 }
 function aogSet() { var A = ensureArmor(); return ASLOTS.every(function (sl) { return A.eq[sl] === sl + ':aog'; }); }
 function setCounts() { var A = ensureArmor(), c = {}; ASLOTS.forEach(function (sl) { var id = A.eq[sl]; if (id && A.own[id]) c[aSet(id)] = (c[aSet(id)] || 0) + 1; }); return c; }
+
+/* update 22: armor that lives. Three layers on top of the armor you already own (nothing is rebuilt):
+   Blessings  = every piece gets one random bonus line (S.armor.bless[id] = [key, class|null, value]).
+   Battle wear = a missed day (without a shield) dents each worn piece (S.armor.wear[id] 0..4, -10% stats per dent);
+                 claiming a quest of the piece's class polishes one dent off it.
+   Awakening  = wear 5 pieces of one class, then pass that class's Trial (a quest of that class 7 days in a row).
+                 Awakened classes (S.armor.awake[k]) give their pieces +25% stats, +50% blessings, and a glow. */
+var BLESS = [['xpR', 'Blessing of Wisdom', 1], ['goldR', 'Blessing of Increase', 1], ['idleGold', 'Blessing of the Talents', 1.5], ['idleDmg', 'Blessing of Strength', 1.5],
+  ['silverDrop', 'Blessing of the Refiner', 1.5], ['partDrop', 'Blessing of Gleaning', 1.5], ['eliteDmg', 'Blessing of Gideon', 2], ['luck', 'Blessing of the Lot', 1]];
+var BLESS_V = { common: 0.03, uncommon: 0.04, rare: 0.06, epic: 0.08, legend: 0.1, mythic: 0.13 };
+var TRIALS = { F: ['Trial of Daniel', 'Do a Faith quest 7 days in a row, like Daniel praying three times a day.'], B: ['Trial of Samson', 'Do a Body quest 7 days in a row.'],
+  M: ['Trial of Solomon', 'Do a Mind quest 7 days in a row.'], C: ['Trial of Bezalel', 'Do a Craft quest 7 days in a row.'],
+  K: ['Trial of the Samaritan', 'Do a Kindness quest 7 days in a row.'], T: ['Trial of Joseph', 'Do a Treasury quest 7 days in a row.'] };
+var TRIAL_DAYS = 7, WEAR_MAX = 4;
+function armorExtras() { var A = S.armor; if (!A.bless) A.bless = {}; if (!A.wear) A.wear = {}; if (!A.awake) A.awake = {}; return A; }
+function rollBless(id) {
+  var b = rand(BLESS), v = Math.round(BLESS_V[aRar(id)] * b[2] * 1000) / 1000;
+  return [b[0], b[0] === 'xpR' || b[0] === 'goldR' ? rand(Object.keys(R)) : null, v];
+}
+function blessOf(id) { var A = armorExtras(); if (!A.bless[id] && A.own[id]) A.bless[id] = rollBless(id); return A.bless[id] || null; }
+function blessName(e) { var b = BLESS.filter(function (x) { return x[0] === e[0]; })[0]; return b ? b[1] : 'Blessing'; }
+function wearOf(id) { return (armorExtras().wear[id] || 0); }
+function awakeOf(id) { return !isAog(id) && !!armorExtras().awake[aCls(id)]; }
+// the stats a worn piece really gives right now: wear, awakening and its blessing
+function armorFx(id) {
+  var lvl = S.armor.own[id], f = (1 - 0.1 * wearOf(id)) * (awakeOf(id) ? 1.25 : 1);
+  var fx = armorStats(id, lvl).map(function (e) { return [e[0], e[1], e[2] * f]; });
+  var bl = blessOf(id); if (bl) fx.push([bl[0], bl[1], bl[2] * (1 - 0.1 * wearOf(id)) * (awakeOf(id) ? 1.5 : 1)]);
+  return fx;
+}
+function dentWorn(n) {
+  var A = armorExtras(), hit = 0;
+  ASLOTS.forEach(function (sl) { var id = A.eq[sl]; if (id && A.own[id] && !isAog(id)) { var w = Math.min(WEAR_MAX, (A.wear[id] || 0) + n); if (w !== (A.wear[id] || 0)) hit++; A.wear[id] = w; } });
+  return hit;
+}
+function polishFor(realm) {
+  var A = armorExtras(), out = null;
+  ASLOTS.some(function (sl) { var id = A.eq[sl]; if (id && A.own[id] && !isAog(id) && aCls(id) === realm && A.wear[id] > 0) { A.wear[id]--; out = aName(id); return true; } return false; });
+  return out;
+}
+function realmDoneOn(d, k) {
+  var dd = S.days[d]; if (!dd) return false;
+  return dd.done.some(function (id) { return (!dd.skipped || dd.skipped.indexOf(id) < 0) && questById(id, d).realm === k; });
+}
+function trialState() {
+  var A = armorExtras(), tr = A.trial; if (!tr) return null;
+  var t = todayStr(), n = 0, d = tr.start, broken = false;
+  while (d <= t) { if (realmDoneOn(d, tr.k)) n++; else if (d < t) { broken = true; n = 0; } d = addDays(d, 1); }
+  return { k: tr.k, n: n, broken: broken, todayDone: realmDoneOn(t, tr.k) };
+}
+function trialReady() { var sc = setCounts(), A = armorExtras(); return Object.keys(R).filter(function (k) { return (sc[k] || 0) >= 5 && !A.awake[k]; })[0] || null; }
+function checkTrial() {
+  var st = trialState(); if (!st || st.n < TRIAL_DAYS) return null;
+  var A = armorExtras(); A.awake[st.k] = Date.now(); A.trial = null;
+  log(TRIALS[st.k][0] + ' passed: ' + R[st.k].klass + ' armor awakened'); addProof('Passed the ' + TRIALS[st.k][0] + ' (' + TRIAL_DAYS + ' days in a row)');
+  return st.k;
+}
+function awakenGlow() { var sc = setCounts(), A = S.armor && S.armor.awake; if (!A) return null; var k = Object.keys(R).filter(function (c) { return A[c] && (sc[c] || 0) >= 3; })[0]; return k ? RCOL[k] : null; }
+function trialPanel() {
+  var A = armorExtras(), st = trialState(), ready = trialReady();
+  if (st) {
+    var cells = ''; for (var i = 0; i < TRIAL_DAYS; i++) cells += '<span class="' + (i < st.n ? 'on' : '') + '"></span>';
+    return '<section class="panel trial"><div class="sec-head"><h2>' + esc(TRIALS[st.k][0]) + '</h2><span class="sub">Day ' + st.n + ' of ' + TRIAL_DAYS + '</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[st.k][1]) + (st.todayDone ? ' Today is done.' : ' Today still needs one.') + (st.broken ? ' The chain broke once, so it restarted. You can do this.' : '') + '</p><div class="meter" aria-hidden="true">' + cells + '</div></section>';
+  }
+  if (ready) return '<section class="panel trial"><div class="sec-head"><h2>Awaken your ' + R[ready].klass + ' armor</h2><span class="sub">Full set worn</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[ready][0]) + ': ' + esc(TRIALS[ready][1]) + ' Pass it and every ' + R[ready].klass + ' piece gets +25% stats, +50% blessings and a glow, forever.</p><div class="acts" style="margin-top:8px"><button class="btn" data-act="trial-start" data-k="' + ready + '">Begin the trial</button></div></section>';
+  return '';
+}
 function kmax() { return Math.round(KHP * (1 + buffs().maxHp)); }
 
 /* worlds: beat the weekly raid boss to march to the next one */
@@ -2143,22 +2234,39 @@ var WORLDS = [
 ];
 function worldN() { return Math.max(1, Math.min(WORLDS.length, (S && S.world && S.world.n) || 1)); }
 function wHp() { return Math.pow(1.8, worldN() - 1); }
-function wLoot() { return 1 + 0.6 * (worldN() - 1); }
+function wLoot() { return (1 + 0.6 * (worldN() - 1)) * (1 + 0.25 * jubN()); }
 function wDmg() { return 1 + 0.25 * (worldN() - 1); }
 function advanceWorld() {
   if (!S.world) S.world = { n: 1 };
   ensureIdle();
-  if (S.world.n >= WORLDS.length) { S.world.done = true; S.idle.stage = wLen() - 1; S.idle.kills = 0; spawnEnemy(); return ' You have conquered every world! More worlds are coming in a future update.'; }
+  if (S.world.n >= WORLDS.length) { S.world.done = true; S.idle.stage = wLen() - 1; S.idle.kills = 0; spawnEnemy(); return ' You have conquered every world! Proclaim the Year of Jubilee on the world map to march again, stronger. More worlds are coming in a future update.'; }
   S.world.n++; S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
   var w = WORLDS[S.world.n - 1]; log('Marched on to World ' + S.world.n + ': ' + w.name);
   return ' World ' + S.world.n + ' unlocked: ' + w.name + ' (' + w.sub + '), ' + wLen() + ' stages. Tougher enemies, better loot.';
+}
+
+/* update 22: Year of Jubilee (Leviticus 25). After Rome, start the journey again from Egypt.
+   You keep everything: level, gear, relics, history. Each Jubilee adds a star: +10% XP and Gold from quests,
+   +25% battle loot, and enemies get 60% tougher. S.jubilee = number of Jubilees proclaimed. */
+function jubN() { return (S && S.jubilee) || 0; }
+function jubHp() { return 1 + 0.6 * jubN(); }
+function jubileePanel() {
+  if (!(S.world && S.world.done)) return jubN() ? '<p class="sub" style="font-size:13px;margin-top:8px">Jubilee ' + '★'.repeat(Math.min(jubN(), 10)) + ' · +' + jubN() * 10 + '% quest XP and Gold, +' + jubN() * 25 + '% loot, tougher foes.</p>' : '';
+  return '<div class="jubilee"><h3>The Year of Jubilee</h3><p class="sub" style="font-size:13px">Every 50th year, land returned, debts were forgiven and slaves went free. Proclaim it and your Knight marches from Egypt again: you keep your level, gear, relics and history, and gain a Jubilee star (+10% quest XP and Gold, +25% loot). Enemies grow tougher each time.</p><div class="acts"><button class="btn' + (jubArm ? ' arm' : '') + '" data-act="jubilee">' + (jubArm ? 'Tap again to blow the ram’s horn' : 'Proclaim Jubilee ' + (jubN() + 1)) + '</button></div></div>';
+}
+var jubArm = false;
+function proclaimJubilee() {
+  if (!(S.world && S.world.done)) return;
+  S.jubilee = jubN() + 1; S.world = { n: 1 }; ensureIdle(); S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
+  log('Proclaimed the Year of Jubilee ' + S.jubilee + '. The march begins again in Egypt.'); addProof('Conquered all 6 worlds and proclaimed Jubilee ' + S.jubilee);
+  persist(); render(); showText('YEAR OF JUBILEE ' + S.jubilee + '!', 'The ram’s horn sounds. Your Knight returns to Egypt with every piece of gear and a new Jubilee star. Quests now pay +' + S.jubilee * 10 + '% XP and Gold.');
 }
 function worldMap() {
   var n = worldN(), I = ensureIdle(), pc = Math.min(100, Math.round((I.stage - 1 + I.kills / KILLS_PER_STAGE) / wLen() * 100));
   return '<section class="panel"><div class="sec-head"><h2>World map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ' · stage ' + I.stage + ' / ' + wLen() + '</span></div>' +
     '<div class="bar" style="margin-top:10px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '" aria-label="World progress"><i style="width:' + pc + '%"></i></div>' +
     '<div class="wmap">' + WORLDS.map(function (w, i) { var st = i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'; return '<div class="wnode ' + st + '"><b>' + (i + 1) + '</b><span>' + esc(w.name) + '</span><small>' + (st === 'done' ? 'Conquered' : st === 'here' ? esc(w.sub) : wLen(i + 1) + ' stages') + '</small></div>'; }).join('') +
-    '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). At the last stage waits the World Boss, ' + esc(WBOSS[n - 1].name) + ': wear it down in battle, then finish it with a real-life Final Strike quest. Each world brings tougher enemies, harder hits and better loot.</p></section>';
+    '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). At the last stage waits the World Boss, ' + esc(WBOSS[n - 1].name) + ': wear it down in battle, then finish it with a real-life Final Strike quest. Each world brings tougher enemies, harder hits and better loot.</p>' + jubileePanel() + '</section>';
 }
 
 /* ---------- update 8: idle waves, weapons, skills, manna bounties ---------- */
@@ -2173,7 +2281,7 @@ var STAGES = [
 var KILLS_PER_STAGE = 50, IDLE_CAP = 8 * 3600, SWING = 2.4;
 function wLen(n) { return 200 + 100 * ((n || worldN()) - 1); }
 function wOffset(n) { var o = 0; for (var i = 1; i < (n || worldN()); i++) o += wLen(i); return o; }
-function stageHp(s) { return Math.round(1800 * Math.pow(1.0015, wOffset() + Math.min(s, wLen()) - 1)); }
+function stageHp(s) { return Math.round(1800 * Math.pow(1.0015, wOffset() + Math.min(s, wLen()) - 1) * jubHp()); }
 function isWB() { return S && S.idle && S.idle.stage >= wLen(); }
 var WBOSS = [
   { name: 'Pharaoh’s Hardened Heart', type: 'golem', pal: { a: '#3a3a44', b: '#6a6a78', c: '#d8382f', e: '#ff4d2b' }, realm: 'F', quest: 'Let My People Go: finish one task you have been putting off for over a month, start to finish.' },
@@ -2185,7 +2293,7 @@ var WBOSS = [
 ];
 function wbMax() { return stageHp(wLen()) * 80; }
 function wbDef() { var w = WBOSS[worldN() - 1], src = ENEMY_ART[w.type]; return { id: 'wb:' + worldN(), full: true, art: src.art, map: src.map, pal: Object.assign({}, src.pal, w.pal) }; }
-var ENEMY_TYPES = {fumeimp: 'Solder-Fume Imp', scarab: 'Scarab of Hoarding', taskmaster: 'Taskmaster of Overwork', chariot: 'Chariot Wraith', courtserpent: 'Serpent of Pharaoh’s Court', quail: 'Grumbling Quail', slime: 'Snooze-Alarm Slime', dustwraith: 'Dust Wraith of Doomscrolling', raider: 'Amalekite Raider', scorpion: 'Wilderness Scorpion', fieryserpent: 'Fiery Serpent',
+var ENEMY_TYPES = {splinter: 'Splinter of Unfinished Builds', hydra: 'Hydra of Too Many Tabs', archer: 'Archer of Comparison', anakim: 'Anakim Chieftain', fumeimp: 'Solder-Fume Imp', scarab: 'Scarab of Hoarding', taskmaster: 'Taskmaster of Overwork', chariot: 'Chariot Wraith', courtserpent: 'Serpent of Pharaoh’s Court', quail: 'Grumbling Quail', slime: 'Snooze-Alarm Slime', dustwraith: 'Dust Wraith of Doomscrolling', raider: 'Amalekite Raider', scorpion: 'Wilderness Scorpion', fieryserpent: 'Fiery Serpent',
    locust: 'Locust of Distraction', frog: 'Frog of Excuses', gnat: 'Gnat of Procrastination', rat: 'Rat of Hoarding', moth: 'Moth of the Midnight Screen',
   idol: 'Bronze Idol', wisp: 'Wisp of Overthinking', phantom: 'Phantom of “What If I Lose Money”', golem: 'Clay Golem of Comparison', serpent: 'Serpent of Envy',
   shield: 'Philistine Shield-Bearer', spear: 'Spearman of Doubt', champion: 'Champion of Perfection', giant: 'Anakim Brute', pharisee: 'Pharisee of Pride' };
@@ -2202,7 +2310,7 @@ var ELITES = {
 };
 var ELITE_W = [['poison', 2], ['fire', 2], ['electric', 2], ['pride', 2], ['thief', 2], ['buffed', 1.5], ['golden', 0.5]];
 var EWEAK = { locust: 'M', frog: 'B', gnat: 'C', rat: 'T', moth: 'K', idol: 'F', wisp: 'M', phantom: 'T', golem: 'K', serpent: 'K', shield: 'B', spear: 'F', champion: 'C', giant: 'F', pharisee: 'K',
-  fumeimp: 'C', scarab: 'T', taskmaster: 'K', chariot: 'F', courtserpent: 'F', quail: 'K', slime: 'B', dustwraith: 'M', raider: 'B', scorpion: 'K', fieryserpent: 'K' };
+  fumeimp: 'C', scarab: 'T', taskmaster: 'K', chariot: 'F', courtserpent: 'F', quail: 'K', slime: 'B', dustwraith: 'M', raider: 'B', scorpion: 'K', fieryserpent: 'K', splinter: 'C', hydra: 'M', archer: 'F', anakim: 'B' };
 var STANCE = { F: 'Holy Zeal: +50% damage vs elites', B: 'Iron Skin: take 25% less damage', M: 'Overclock: 15% chance to crit for double damage', C: 'Power Tools: +20% attack speed', K: 'Second Wind: regenerate 2% HP every minute', T: 'Golden Touch: +30% Gold from battle' };
 var STANCE_FULL = { F: '+100% vs elites', B: 'take 40% less damage', M: '30% crit chance', C: '+40% attack speed', K: 'regenerate 4% HP a minute', T: '+60% Gold' };
 function raidBlueprint(boss) {
@@ -2261,9 +2369,9 @@ function enemyDef(type, elite) {
 var WROSTER = [
   ['frog', 'locust', 'fumeimp', 'scarab', 'scarab', 'taskmaster', 'taskmaster', 'chariot', 'chariot'],
   ['quail', 'slime', 'rat', 'dustwraith', 'dustwraith', 'raider', 'raider', 'scorpion', 'scorpion'],
-  ['shield', 'spear', 'champion', 'pharisee'], ['golem', 'wisp', 'idol', 'phantom'], ['moth', 'gnat', 'wisp', 'serpent'], ['pharisee', 'champion', 'shield', 'spear']
+  ['shield', 'spear', 'splinter', 'splinter', 'hydra', 'hydra', 'archer', 'archer', 'champion'], ['golem', 'wisp', 'idol', 'phantom'], ['moth', 'gnat', 'wisp', 'serpent'], ['pharisee', 'champion', 'shield', 'spear']
 ];
-var WGUARD = ['courtserpent', 'fieryserpent', 'giant', 'serpent', 'champion', 'giant'];
+var WGUARD = ['courtserpent', 'fieryserpent', 'anakim', 'serpent', 'champion', 'giant'];
 var GUARD_EVERY = 50;
 function bandOf(stage) { return WROSTER[Math.min(WROSTER.length, worldN()) - 1]; }
 function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen(); }
@@ -2684,7 +2792,8 @@ function viewWeapons() {
     return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[t].col + '">' + WTIER[t].label + '</h2><span class="sub">' + have + ' / ' + list.length + ' owned · three for every class</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
   }).join('');
 }
-function viewSkills() {
+function viewSkills() { return viewSkills1() + safePanel(viewMastery); }
+function viewSkills1() {
   var cards = Object.keys(SKILLS).map(function (k) {
     var sk = SKILLS[k], l = skillLv(k), rl = realmLv(k), c = l && l < 5 ? skCost(l) : 0;
     return '<div class="skcard' + (l ? '' : ' locked') + '" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
@@ -2693,6 +2802,48 @@ function viewSkills() {
         '<div class="sub" style="color:var(--muted);font-size:12px">Unlocks at ' + R[k].klass + ' level ' + sk.req + ' (you are level ' + rl + ')</div>') + '</div>';
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Skills</h2><span class="sub">Unlocked by your real-life class levels. Actives fire on their own during idle battles.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
+}
+
+/* update 22: Class Mastery. Class levels never go down (still 150 XP each); on top of them:
+   ranks with a small bonus each (no cap), a second skill per class from class level 10 that grows by itself,
+   and a subclass choice at class level 20 (S.subclass[k], switch later for 500 G). */
+var RANKS = [[1, 'Novice'], [5, 'Journeyman'], [10, 'Adept'], [20, 'Master'], [35, 'Elder'], [50, 'Patriarch'], [75, 'Legend']];
+function rankOf(k) {
+  var lv = realmLv(k), i = 0; RANKS.forEach(function (r, j) { if (lv >= r[0]) i = j; });
+  var stars = lv >= 100 ? Math.floor((lv - 75) / 25) : 0;
+  return { lv: lv, i: i, name: RANKS[i][1] + (stars ? ' ' + '★'.repeat(Math.min(stars, 5)) + (stars > 5 ? '+' + (stars - 5) : '') : ''), next: RANKS[i + 1] || null, bonus: 0.02 * (i + stars) };
+}
+var SKILL2 = { F: ['Gideon’s Trumpet', 'eliteDmg', 0.06, 'Three hundred trumpets broke the camp: more damage to elites.'], B: ['Nehemiah’s Wall', 'dmgRed', 0.03, 'Build the wall with one hand, hold a sword in the other: less damage taken.'],
+  M: ['Daniel’s Insight', 'xpAll', 0.02, 'Ten times wiser: a little more XP from every quest.'], C: ['Hiram’s Bellows', 'idleDmg', 0.05, 'Bronze for the Temple: more idle damage.'],
+  K: ['Widow’s Oil', 'maxHp', 0.04, 'The jar never ran dry: more max HP.'], T: ['Widow’s Mite', 'idleGold', 0.05, 'Small coins, given faithfully, add up: more idle Gold.'] };
+var SUBS = { F: [['Prophet', ['xpR', 'F', 0.1], 'Speaks truth: +10% Faith XP'], ['Priest', ['maxHp', null, 0.1], 'Stands in the gap: +10% max HP']],
+  B: [['Warrior', ['idleDmg', null, 0.1], 'Hits hard: +10% idle damage'], ['Runner', ['idleSpd', null, 0.1], 'Runs the race: +10% idle attack speed']],
+  M: [['Scholar', ['xpR', 'M', 0.1], 'Studies hard: +10% Mind XP'], ['Inventor', ['idleDmg', null, 0.1], 'Builds gadgets that fight: +10% idle damage']],
+  C: [['Carpenter', ['goldR', 'C', 0.1], 'Builds to sell: +10% Craft Gold'], ['Smith', ['silverDrop', null, 0.15], 'Works the furnace: +15% Refiner’s Silver drops']],
+  K: [['Healer', ['maxHp', null, 0.1], 'Binds wounds: +10% max HP'], ['Shepherd', ['partDrop', null, 0.15], 'Finds the lost: +15% relic part drops']],
+  T: [['Steward', ['idleGold', null, 0.1], 'Grows what he is given: +10% idle Gold'], ['Trader', ['goldR', 'T', 0.1], 'Buys low, sells honest: +10% Treasury Gold']] };
+var SKILL2_LV = 10, SUB_LV = 20, SUB_SWITCH = 500;
+function skill2Lv(k) { var lv = realmLv(k); return lv < SKILL2_LV ? 0 : Math.min(5, Math.floor((lv - SKILL2_LV) / 5) + 1); }
+function masteryFx() {
+  var fx = [];
+  Object.keys(R).forEach(function (k) {
+    var rk = rankOf(k); if (rk.bonus) { fx.push(['xpR', k, rk.bonus]); fx.push(['goldR', k, rk.bonus]); }
+    var l2 = skill2Lv(k); if (l2) fx.push([SKILL2[k][1], null, SKILL2[k][2] * l2]);
+    var sub = (S.subclass || {})[k]; if (sub != null && SUBS[k][sub]) fx.push(SUBS[k][sub][1]);
+  });
+  return fx;
+}
+function viewMastery() {
+  var cards = Object.keys(R).map(function (k) {
+    var rk = rankOf(k), l2 = skill2Lv(k), sub = (S.subclass || {})[k], sk = SKILL2[k];
+    var subHtml = rk.lv < SUB_LV ? '<div class="sub" style="color:var(--muted);font-size:12px">Subclass unlocks at ' + R[k].klass + ' level ' + SUB_LV + '</div>' :
+      '<div class="subpick">' + SUBS[k].map(function (o, i) { var on = sub === i; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="subclass" data-k="' + k + '" data-i="' + i + '"' + (on ? ' aria-pressed="true"' : '') + '>' + esc(o[0]) + (on ? ' ✓' : sub != null ? ' · ' + SUB_SWITCH + ' G' : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="sub" style="font-size:12px">' + (sub != null ? esc(SUBS[k][sub][2]) : 'Pick a path: ' + SUBS[k].map(function (o) { return esc(o[2]); }).join(' · ')) + '</div>';
+    return '<div class="skcard" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · level ' + rk.lv + '</div><div class="wn">' + esc(rk.name) + (rk.bonus ? ' · +' + Math.round(rk.bonus * 100) + '% ' + R[k].name + ' XP and Gold' : '') + '</div>' +
+      (rk.next ? '<div class="sub" style="font-size:12px;color:var(--muted)">Next rank: ' + rk.next[1] + ' at level ' + rk.next[0] + '</div>' : '') +
+      '<div class="sub" style="font-size:13px;margin-top:6px"><b>' + esc(sk[0]) + '</b>' + (l2 ? ' · Lv ' + l2 + ': ' + esc(effText([sk[1], null, sk[2] * l2])) : ' · unlocks at level ' + SKILL2_LV) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(sk[3]) + '</div>' + subHtml + '</div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Class Mastery</h2><span class="sub">Ranks never cap. Second skills grow by themselves as your class levels rise.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
 }
 /* daily login rewards: a 7-day calendar, missing a day restarts it */
 var LOGIN = [['30 G', 'coin'], ['2 silver', 'gem'], ['50 G', 'coin'], ['Chest', 'chest'], ['3 silver + 50 G', 'gem'], ['Shield', 'shield'], ['Gold chest + 100 G', 'crown']];
@@ -2800,7 +2951,11 @@ function claimAdvent() {
 }
 
 /* update 15: bestiary */
-var FOE_LORE = { fumeimp: 'Lives in your workshop. Breathes rosin smoke straight into your face. Open a window and it gets weaker.', scarab: 'Rolls every cable, screw and “maybe useful” part into one giant ball. Never throws anything away.', taskmaster: 'More bricks, less straw, no rest (Exodus 5:7). He wants you busy, not fruitful.', chariot: 'A charioteer of Pharaoh’s host, still riding after the sea closed over him (Exodus 14:28).', courtserpent: 'The staff of Pharaoh’s sorcerers, turned to a serpent. Aaron’s staff swallowed it (Exodus 7:12).', quail: 'You asked for meat and got quail. It still complains (Numbers 11:31).', slime: 'Formed from every snooze button you ever pressed. Very comfortable. Very sticky.', dustwraith: 'A sandstorm with a feed for a face. It never runs out of things to show you.', raider: 'Attacked the stragglers at the back (Deuteronomy 25:18). Keep your arms raised like Moses.', scorpion: 'From that great and terrible wilderness, wherein were fiery serpents, and scorpions (Deuteronomy 8:15).', fieryserpent: 'Its bite burned. Those who looked at the bronze serpent lived (Numbers 21:8).', locust: 'Swarms in whenever a notification pings. Weak to phones left in other rooms.', frog: 'Croaks “tomorrow” on repeat and hops away from every deadline.', gnat: 'Tiny, constant, and always there the moment you sit down to work.', rat: 'Hoards half-finished projects and cables you “might need someday”.', moth: 'Drawn to a glowing screen at 1 AM. Grayscale mode singes its wings.',
+var FOE_LORE = { splinter: 'A plank you never sanded, nails you never hammered flat. Every half-built project feeds it. Finish one small thing and it cracks.',
+  hydra: 'Close one tab and two open. Each head stares at a different screen. Single-tasking for 25 minutes cuts them all off.',
+  archer: 'Shoots arrows tipped with other people’s trophies from the walls. Run your own race (Hebrews 12:1) and the arrows miss.',
+  anakim: 'The giant who made the spies feel like grasshoppers (Numbers 13:33). Caleb saw him and still said: we can do it.',
+  fumeimp: 'Lives in your workshop. Breathes rosin smoke straight into your face. Open a window and it gets weaker.', scarab: 'Rolls every cable, screw and “maybe useful” part into one giant ball. Never throws anything away.', taskmaster: 'More bricks, less straw, no rest (Exodus 5:7). He wants you busy, not fruitful.', chariot: 'A charioteer of Pharaoh’s host, still riding after the sea closed over him (Exodus 14:28).', courtserpent: 'The staff of Pharaoh’s sorcerers, turned to a serpent. Aaron’s staff swallowed it (Exodus 7:12).', quail: 'You asked for meat and got quail. It still complains (Numbers 11:31).', slime: 'Formed from every snooze button you ever pressed. Very comfortable. Very sticky.', dustwraith: 'A sandstorm with a feed for a face. It never runs out of things to show you.', raider: 'Attacked the stragglers at the back (Deuteronomy 25:18). Keep your arms raised like Moses.', scorpion: 'From that great and terrible wilderness, wherein were fiery serpents, and scorpions (Deuteronomy 8:15).', fieryserpent: 'Its bite burned. Those who looked at the bronze serpent lived (Numbers 21:8).', locust: 'Swarms in whenever a notification pings. Weak to phones left in other rooms.', frog: 'Croaks “tomorrow” on repeat and hops away from every deadline.', gnat: 'Tiny, constant, and always there the moment you sit down to work.', rat: 'Hoards half-finished projects and cables you “might need someday”.', moth: 'Drawn to a glowing screen at 1 AM. Grayscale mode singes its wings.',
   idol: 'Shiny, polished and hollow. Takes your time and gives nothing back.', wisp: 'Runs the same thought in circles. Banished by writing it down.', phantom: 'Whispers worst-case prices. Fades when you check the real numbers.', golem: 'Built from other people’s highlight reels. Crumbles when you look at your own progress.', serpent: 'Hisses whenever a friend wins. Silenced by a sincere congrats.',
   shield: 'Blocks every first step. Push through the first 2 minutes and it drops its guard.', spear: 'Throws “are you sure?” from far away. Answered by action, not argument.', champion: 'Refuses to ship anything below 100%. Falls to “done beats perfect”.', giant: 'Huge and loud, like the giants the spies feared. Joshua and Caleb were not impressed. (Numbers 14:9)', pharisee: 'Keeps score of everyone’s sins except his own. Undone by humility.' };
 function foeCanvas(key) { return '<canvas class="foe-cv" width="64" height="64" data-foe="' + key + '" aria-hidden="true"></canvas>'; }
@@ -2829,9 +2984,194 @@ function bestiary() {
   return '<details class="panel bestiary"><summary class="sec-head"><h2>Bestiary</h2><span class="sub">' + found + ' / ' + (total + Object.keys(ELITES).length) + ' discovered · tap to open</span></summary>' + groups + '<h3 class="foe-w">Elites</h3><div class="foes">' + etiles + '</div></details>';
 }
 function safePanel(fn) { try { return fn(); } catch (e) { console.error(e); return ''; } }
+
+/* update 21: Joseph's Storehouse. Real savings goal, real deposits, game rewards.
+   Genesis 41: Joseph stored grain in the seven good years so there was bread in the lean ones.
+   S.store = { goal, target, saved, dep:[{d,a}], ms (highest milestone paid), paid (last rewarded date), barns:[{n,t,d}] } */
+function newStore() { return { goal: '', target: 0, saved: 0, dep: [], ms: 0, paid: '', barns: [] }; }
+var STORE_MS = [[10, 'First sheaf'], [25, 'Quarter barn'], [50, 'Half full'], [75, 'Overflowing'], [100, 'Barn sealed']];
+var STORE_BASE = 20, STORE_WEEK_BONUS = 5;
+function storeWeeks() {
+  // Seven Good Years: weeks in a row (ending this week or last week) with at least one deposit
+  var st = S.store, wk = {}; st.dep.forEach(function (x) { if (x.a > 0) wk[mondayOf(x.d)] = 1; });
+  var m = mondayOf(todayStr()); if (!wk[m]) m = addDays(m, -7);
+  var n = 0; while (wk[m]) { n++; m = addDays(m, -7); }
+  return n;
+}
+function storePct() { var st = S.store; return st.target > 0 ? Math.max(0, Math.min(100, Math.floor(st.saved / st.target * 100))) : 0; }
+function baht(n) { return '฿' + Math.round(n).toLocaleString('en-US'); }
+function storeDeposit(amt) {
+  var st = S.store, t = todayStr(), msgs = [];
+  st.dep.unshift({ d: t, a: amt }); st.dep = st.dep.slice(0, 200);
+  st.saved = Math.max(0, st.saved + amt);
+  var rec = bookSaved(amt, t); if (rec) msgs.push('NEW RECORD: ' + rec);
+  if (amt > 0 && st.paid !== t) {
+    // one paid deposit per day, so the habit is "save something every week", not "tap ten times"
+    st.paid = t;
+    var wks = storeWeeks(), g = STORE_BASE + STORE_WEEK_BONUS * Math.min(wks - 1, 6), xp = Math.round(15 * mult());
+    S.gold += g; addXp(xp, 'T'); msgs.push('+' + g + ' G, +' + xp + ' XP');
+  }
+  var pct = storePct();
+  STORE_MS.forEach(function (m, i) {
+    if (pct >= m[0] && st.ms < m[0]) {
+      st.ms = m[0];
+      var tier = m[0] === 100 ? 'golden' : 'silver';
+      S.chests.push({ id: 'c' + (S.seq++), kind: m[0] === 100 ? 'login' : 'shop', tier: tier, date: t, src: 'store' });
+      msgs.push(m[1] + '! ' + (m[0] === 100 ? 'Golden chest' : 'Chest') + ' dropped');
+      log('Storehouse milestone: ' + m[1] + ' (' + m[0] + '% of ' + st.goal + ')');
+    }
+  });
+  if (amt < 0) log('Storehouse: drew ' + baht(-amt) + ' from the barn');
+  else log('Storehouse: stored ' + baht(amt) + ' for ' + st.goal);
+  if (pct >= 100) {
+    addProof('Saved ' + baht(st.target) + ' for ' + st.goal);
+    st.barns.unshift({ n: st.goal, t: st.target, d: t });
+    showText('BARN SEALED!', 'You stored up ' + baht(st.target) + ' for ' + st.goal + '. Joseph would be proud. Pick your next goal when you are ready.');
+    st.goal = ''; st.target = 0; st.saved = 0; st.ms = 0;
+  }
+  return msgs.join(' · ');
+}
+function storePanel() {
+  var st = S.store;
+  if (!st.goal) {
+    var past = st.barns.length ? '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Barns sealed: ' + st.barns.map(function (b) { return esc(b.n) + ' (' + baht(b.t) + ')'; }).join(' · ') + '</p>' : '';
+    return '<section class="panel store"><div class="sec-head"><h2>Joseph’s Storehouse</h2><span class="sub">Store up in the good years</span></div>' +
+      '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Name one real thing you are saving for and how much it costs. Every real deposit earns Gold, and saving every week grows a streak.</p>' +
+      '<div class="forge-new"><input type="text" id="storeGoal" maxlength="60" placeholder="e.g. workout station steel, new guitar strings" aria-label="Savings goal">' +
+      '<input type="number" id="storeTarget" min="1" step="1" inputmode="numeric" placeholder="Target in baht" aria-label="Target amount in baht" style="flex:0 1 150px">' +
+      '<button class="btn" data-act="store-goal">Build the barn</button></div>' + past + '</section>';
+  }
+  var pct = storePct(), wks = storeWeeks(), sheaves = '';
+  for (var i = 0; i < 7; i++) sheaves += '<span class="' + (i < wks ? 'on' : '') + '"></span>';
+  var nextMs = STORE_MS.filter(function (m) { return m[0] > st.ms; })[0];
+  var paidToday = st.paid === todayStr(), bonus = STORE_WEEK_BONUS * Math.min(Math.max(wks, 1) - 1, 6);
+  var recent = st.dep.slice(0, 3).map(function (x) { return esc(shortDate(x.d)) + ' ' + (x.a < 0 ? '−' + baht(-x.a) : '+' + baht(x.a)); }).join(' · ');
+  return '<section class="panel store"><div class="sec-head"><h2>Joseph’s Storehouse</h2><span class="sub">' + esc(st.goal) + '</span></div>' +
+    '<div class="barn" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Savings progress"><i style="width:' + pct + '%"></i><b>' + baht(st.saved) + ' / ' + baht(st.target) + ' · ' + pct + '%</b></div>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Seven Good Years: <b style="color:var(--ink)">' + wks + '</b> week' + (wks === 1 ? '' : 's') + ' in a row' + (nextMs ? ' · next milestone: ' + nextMs[1] + ' at ' + nextMs[0] + '%' : '') + '</p>' +
+    '<div class="meter sheaves" aria-hidden="true">' + sheaves + '</div>' +
+    '<div class="forge-new"><input type="number" id="storeAmt" min="1" step="1" inputmode="numeric" placeholder="Baht you put aside" aria-label="Deposit amount in baht">' +
+    '<button class="btn goldbtn" data-act="store-dep">' + (paidToday ? 'Store it' : 'Store it · +' + (STORE_BASE + bonus) + ' G') + '</button>' +
+    '<button class="btn ghost small" data-act="store-draw">Lean day: take out</button></div>' +
+    (recent ? '<p class="sub" style="color:var(--muted);font-size:12px;margin-top:8px">Recent: ' + recent + '</p>' : '') +
+    '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer;font-size:12px">Change goal</summary><div class="forge-new"><button class="btn ghost small" data-act="store-reset">Start a different goal (keeps your Gold)</button></div></details></section>';
+}
 function loginPanel() {
   var ls = loginState(); if (!ls.ready) return '';
   return '<section class="panel login-ready"><div class="sec-head"><h2>Daily login reward</h2><span class="sub">Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</span></div><div class="acts" style="margin-top:10px"><button class="btn" data-act="loginopen">Claim</button></div></section>';
+}
+
+/* update 22: the tray. Small pixel buttons under the HUD with red dots when something waits.
+   Chests, the login reward, the Christmas Pass and the quote scroll live behind them now, so the
+   quest board stays clean and a chest can't be opened by a stray tap. */
+var trayOpen = null, chestArm = null;
+function trayDots() {
+  var ls = loginState(), adv = false;
+  if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
+  return { chest: S.chests.length, login: !!ls.ready, advent: adv };
+}
+function trayHtml() {
+  var d = trayDots();
+  var btn = function (k, ic, label, dot, n) {
+    return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
+  };
+  return '<div class="tray" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
+    (adventOn() ? btn('advent', 'star', 'Christmas', d.advent) : '') + btn('scroll', 'book', 'Scroll', false) + '</div>';
+}
+function trayBody(k) {
+  if (k === 'chest') {
+    if (!S.chests.length) return '<h2>Chests</h2><p>No chests right now. Clear your day and one drops here.</p>';
+    var t = todayStr(), dd = S.days[t], left = dd ? dd.board.length - dd.done.length : 0;
+    return '<h2>Loot ready</h2><p>Open today’s daily chest last: every extra quest makes it better.' + (left ? ' You still have ' + left + ' quest' + (left === 1 ? '' : 's') + ' on the board.' : '') + '</p><div class="row">' +
+      S.chests.map(function (c) { var arm = chestArm === c.id; return '<button class="btn cbtn' + (arm ? ' arm' : '') + '" data-act="trayopen" data-cid="' + c.id + '">' + icon('chest') + (arm ? 'Tap again to open' : 'Open ' + chestLabel(c)) + '</button>'; }).join('') + '</div>';
+  }
+  if (k === 'login') { var ls = loginState(); return ls.ready ? '<h2>Daily login reward</h2><p>Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginopen">Claim</button></div>' : '<h2>Daily login reward</h2><p>Already claimed today. Come back tomorrow for day ' + Math.min(7, ls.day + 1) + '.</p>'; }
+  if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
+  if (k === 'scroll') return quoteScroll().replace('<section class="panel scroll">', '<div class="scroll">').replace(/<\/section>$/, '</div>');
+  return '';
+}
+function showTray(k) {
+  trayOpen = k; var ov = $('#ov'); ov.hidden = false; ov.setAttribute('data-tray', k);
+  ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
+}
+/* the gear you wear, on the HUD: tap it to jump to the Armory */
+function gearStrip() {
+  if (!S.weapons || !WBY[S.weapons.eq]) return '';
+  var A = ensureArmor(), w = WBY[S.weapons.eq];
+  var pieces = ASLOTS.map(function (sl) { var id = A.eq[sl]; var w = id ? wearOf(id) : 0; return '<span class="gs' + (id ? '' : ' empty') + (id && awakeOf(id) ? ' awake' : '') + (w ? ' dented' : '') + '" title="' + (id ? esc(aName(id)) + (w ? ' (' + w + ' dent' + (w > 1 ? 's' : '') + ')' : '') : 'No ' + ANOUN[sl]) + '">' + (id ? armorIcon(id, 'ico') : '') + (w ? '<i class="dn">' + w + '</i>' : '') + '</span>'; }).join('');
+  return '<a class="gear" href="#relics" aria-label="Equipped: ' + esc(w.name) + ' and ' + ASLOTS.filter(function (sl) { return A.eq[sl]; }).length + ' armor pieces. Open the Armory.">' +
+    '<span class="gw">' + weapCanvas(w.id) + '<span><b>' + esc(w.name) + '</b><small>+' + (weaponLv(w.id) - 1) + ' · ' + R[w.el].klass + ' stance</small></span></span><span class="ga">' + pieces + '</span></a>';
+}
+/* red dot on the Armory tab when you can afford to forge or upgrade your equipped weapon */
+function armoryReady() {
+  try { var w = S.weapons && WBY[S.weapons.eq]; if (!w) return false; var own = weaponLv(w.id); if (own >= 10) return false; var c = wupCost(own); return S.gold >= c.g && S.idle.silver >= c.s; } catch (e) { return false; }
+}
+
+/* update 22: Elijah's Rest (Minimum Viable Day). 1 Kings 19: Elijah was spent, and the angel said "get up and eat,
+   for the journey is too much for you." On a low-battery day, 3 clears keep the streak alive.
+   It pays less (wooden chest, no +25 G, half clear XP), up to 2 times a week. */
+var MVD_WEEK = 2;
+function mvdLeft(t) { var wk = mondayOf(t); return MVD_WEEK - ((S.mvd || {})[wk] || 0); }
+var mvdArm = false;
+function mvdHtml(day, t) {
+  if (day.cleared) return day.mvd ? '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Elijah’s Rest day: streak kept. Rest well, hero.</p>' : '';
+  if (day.mvd) return '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Elijah’s Rest is on: 3 clears keep your streak today.</p>';
+  var left = mvdLeft(t); if (left <= 0 || day.done.length >= 3) return '';
+  return '<div class="acts" style="margin-top:8px"><button class="btn ghost small' + (mvdArm ? ' arm' : '') + '" data-act="mvd">' + (mvdArm ? 'Tap again: 3 clears, smaller reward' : 'Low battery? Take Elijah’s Rest (' + left + ' left this week)') + '</button></div>';
+}
+
+/* update 22: The Book of Wave + Hall of Records. Day history is trimmed after 60 days, so each year keeps
+   its own running totals in S.book[year] = { q quests, c days cleared, s best streak, r {class: quests}, saved baht, p proofs, mvd rests }.
+   S.records = { day: {n, d} most quests in a day, month: {n, m} most baht stored in a month }. */
+function ensureBook() {
+  if (S.book) return S.book;
+  S.book = {};
+  Object.keys(S.days || {}).forEach(function (d) {
+    var dd = S.days[d], Y = bookYear(d); if (!dd || !dd.done) return;
+    dd.done.forEach(function (id) { if (dd.skipped && dd.skipped.indexOf(id) >= 0) return; Y.q++; var rl = questById(id, d).realm; Y.r[rl] = (Y.r[rl] || 0) + 1; });
+    if (dd.cleared) Y.c++;
+  });
+  var Y0 = bookYear(todayStr()); Y0.s = Math.max(Y0.s, S.streak || 0);
+  return S.book;
+}
+function bookYear(d) { if (!S.book) ensureBook(); var y = d.slice(0, 4); return S.book[y] || (S.book[y] = { q: 0, c: 0, s: 0, r: {}, saved: 0, p: 0, mvd: 0 }); }
+function bookQuest(q, t, day) {
+  var Y = bookYear(t); Y.q++; Y.r[q.realm] = (Y.r[q.realm] || 0) + 1;
+  S.records = S.records || {}; var n = day.done.length - (day.skipped || []).length, rd = S.records.day;
+  if (!rd || n > rd.n) { var was = rd ? rd.n : 0; S.records.day = { n: n, d: t }; if (was && n > was) return 'Most quests in one day: ' + n; }
+  return null;
+}
+function bookClear(day, t) { var Y = bookYear(t); Y.c++; Y.s = Math.max(Y.s, S.streak); if (day.mvd) Y.mvd++; }
+function bookSaved(amt, t) {
+  if (amt <= 0) return null; bookYear(t).saved += amt;
+  S.records = S.records || {}; var m = t.slice(0, 7), tot = 0; (S.store.dep || []).forEach(function (x) { if (x.d.slice(0, 7) === m) tot += x.a; });
+  var rm = S.records.month; if (!rm || tot > rm.n) { var was = rm ? rm.n : 0; S.records.month = { n: tot, m: m }; if (was && tot > was) return 'Best saving month ever: ' + baht(tot); }
+  return null;
+}
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+function chapterLines(y) {
+  var Y = ensureBook()[y]; if (!Y) return [];
+  var top = Object.keys(Y.r).sort(function (a, b) { return Y.r[b] - Y.r[a]; })[0];
+  return [pl(Y.q, 'quest') + ' done', pl(Y.c, 'day') + ' cleared', 'best streak ' + pl(Y.s, 'day'), top ? 'most of all a ' + R[top].klass + ' (' + pl(Y.r[top], R[top].name + ' quest') + ')' : '', Y.saved ? baht(Y.saved) + ' stored up' : '', Y.p ? Y.p + ' receipts on the Proof Wall' : '', Y.mvd ? Y.mvd + ' Elijah’s Rest days' : ''].filter(Boolean);
+}
+function bookPanel() {
+  var B = ensureBook(), years = Object.keys(B).sort().reverse(), now = todayStr().slice(0, 4);
+  var cards = years.map(function (y) { return '<div class="chapter' + (y === now ? ' writing' : '') + '"><div class="ch-h">Chapter ' + esc(y) + (y === now ? ' <small>being written</small>' : '') + '</div><ul>' + chapterLines(y).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>'; }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>The Book of Wave</h2><span class="sub">One chapter for every year of your quest</span></div><div class="book">' + (cards || '<p class="empty">Your first chapter starts with your first quest.</p>') + '</div></section>';
+}
+function recordsPanel() {
+  var rc = S.records || {}, rows = [
+    ['Longest streak', (S.bestStreak || 0) + ' days'], ['Best week', (S.bestWeek || 0) + ' days cleared'],
+    ['Most quests in one day', rc.day ? rc.day.n + ' · ' + shortDate(rc.day.d) : 'not yet'], ['Longest Body run', (S.bestBody || 0) + ' days'],
+    ['Best saving month', rc.month ? baht(rc.month.n) + ' · ' + MONTHS[+rc.month.m.slice(5, 7) - 1] + ' ' + rc.month.m.slice(0, 4) : 'not yet'], ['Jubilees proclaimed', String(jubN())]];
+  return '<section class="panel"><div class="sec-head"><h2>Hall of Records</h2><span class="sub">The only rival is yesterday’s you</span></div><div class="kv" style="margin-top:12px">' + rows.map(function (r) { return '<div><b>' + esc(r[1]) + '</b><span>' + esc(r[0]) + '</span></div>'; }).join('') + '</div></section>';
+}
+function newChapterCheck() {
+  var y = +todayStr().slice(0, 4), prev = String(y - 1), B = ensureBook();
+  if (!B[prev] || (S.bookShown || 0) >= y - 1) return;
+  S.bookShown = y - 1; persist();
+  showText('CHAPTER ' + prev + ' IS WRITTEN', 'Your ' + prev + ': ' + chapterLines(prev).join(', ') + '. Read it any time on the Status tab. Chapter ' + y + ' starts today.');
 }
 var addqOpen = false;
 function viewBounties() {
@@ -2934,11 +3274,12 @@ function renderHud() {
         '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
     })() +
     (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
+    safePanel(trayHtml) + safePanel(gearStrip) +
     '<div class="slots" aria-label="Equipped relics">' + [0, 1, 2].map(slotHtml).join('') + '</div>' +
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() || trialReady() && !(S.armor && S.armor.trial) ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -2978,6 +3319,9 @@ function questCard(q, i, day) {
       (fl ? ' · +' + 5 * fl + ' G flame bonus' : ai.prior > 0 ? ' · ' + (7 - ai.prior % 7) + ' more for a flame' : '') + '</p>';
     if (ai.yMiss) extra += '<p class="q-help" style="color:var(--bad);font-weight:600">🛡️ Missed yesterday. Never miss twice: clear it today and the streak lives.</p>';
   }
+  if (q.id === 'gate' && !done) extra += '<details class="q-help"><summary style="cursor:pointer">Add your own gate quest</summary><div class="forge-new"><input type="text" id="gateNew" maxlength="80" placeholder="e.g. water the plants" aria-label="Your own gate quest">' +
+    '<select id="gateCls" aria-label="Class">' + Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].klass + '</option>'; }).join('') + '</select><button class="btn ghost small" data-act="gate-add">Add</button></div>' +
+    ((S.gateMine || []).length ? '<p class="sub" style="font-size:12px;margin-top:6px">Yours: ' + S.gateMine.map(function (g, gi) { return esc(g.t) + ' <button class="btn ghost small" data-act="gate-del" data-i="' + gi + '" aria-label="Remove ' + esc(g.t) + '">×</button>'; }).join(' · ') + '</p>' : '') + '</details>';
   if (q.id === 'ledger') extra += '<p class="q-help"><a href="' + SHEET_URL + '" target="_blank" rel="noopener">Open your Life Report sheet ↗</a></p>';
   if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
   var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
@@ -3028,9 +3372,9 @@ function viewToday() {
   } else if (fg.unlockOn > t || day.done.indexOf('forge') >= 0) {
     forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">Rung ' + (fg.rung + 1) + ' of 6 unlocks tomorrow</span></div><p class="fp">' + esc(fg.proj) + '</p><div class="meter" aria-hidden="true">' + rungs + '</div></section>';
   }
-  return safePanel(quoteScroll) + safePanel(adventPanel) + loginPanel() + banner + debrief +
-    '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + '</section>' +
-    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel +
+  return debrief +
+    '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + mvdHtml(day, t) + '</section>' +
+    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + (S.armor && S.armor.trial ? safePanel(trialPanel) : '') + safePanel(storePanel) +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
     '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
@@ -3133,6 +3477,12 @@ function relicCard(r) {
 function filterBar(act, cur) {
   return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
 }
+function armorLife(id) {
+  if (isAog(id)) return '';
+  var bl = blessOf(id), w = wearOf(id), dents = ''; for (var i = 0; i < WEAR_MAX; i++) dents += '<span class="' + (i < w ? 'on' : '') + '"></span>';
+  return (bl ? '<div class="bless">✦ ' + esc(blessName(bl)) + ': ' + esc(effText(bl)) + ' <button class="btn ghost small" data-act="bless-roll" data-id="' + id + '"' + (S.idle.silver < 3 ? ' disabled' : '') + ' aria-label="Reroll blessing for 3 silver">Reroll · 3 silver</button></div>' : '') +
+    (w ? '<div class="dents" title="' + w + ' dent' + (w > 1 ? 's' : '') + ': -' + w * 10 + '% stats. Claim ' + R[aCls(id)].name + ' quests to polish.">Dents <span class="dbar">' + dents + '</span> -' + w * 10 + '% · ' + R[aCls(id)].name + ' quests polish it</div>' : '');
+}
 function viewArmor() {
   var A = ensureArmor(), b = buffs(), km = kmax(), sc = setCounts();
   var head = '<section class="panel"><div class="sec-head"><h2>Armor</h2><span class="sub">5 slots · mix any classes · 3 of one class = combo</span></div>' +
@@ -3141,7 +3491,7 @@ function viewArmor() {
     '<div class="arows" style="margin-top:10px">' + ASLOTS.map(function (sl) {
       var id = A.eq[sl];
       if (!id || !A.own[id]) return '<div class="aeq empty"><div class="aslot-empty">' + ASLOT_LABEL[sl] + '</div><div class="sub" style="color:var(--muted);font-size:13px">Nothing worn</div></div>';
-      return '<div class="aeq">' + armorIcon(id, 'aico big') + '<div><div class="rr" style="color:' + WTIER[aRar(id)].col + '">' + WTIER[aRar(id)].label + ' ' + ASLOT_LABEL[sl] + (A.own[id] > 1 ? ' +' + (A.own[id] - 1) : '') + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(armorStats(id, A.own[id]).map(effText).join(' · ')) + '</div></div></div>';
+      return '<div class="aeq">' + armorIcon(id, 'aico big') + '<div><div class="rr" style="color:' + WTIER[aRar(id)].col + '">' + WTIER[aRar(id)].label + ' ' + ASLOT_LABEL[sl] + (A.own[id] > 1 ? ' +' + (A.own[id] - 1) : '') + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (awakeOf(id) ? ' <span class="awk">AWAKENED</span>' : '') + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(armorFx(id).slice(0, blessOf(id) ? -1 : undefined).map(effText).join(' · ')) + '</div>' + armorLife(id) + '</div></div>';
     }).join('') + '</div></section>';
   var slotBar = '<div class="fbar" role="group" aria-label="Filter by slot">' + ASLOTS.map(function (sl) { return '<button class="chipb' + (aSlotF === sl ? ' on' : '') + '" data-act="asf" data-v="' + sl + '">' + ASLOT_LABEL[sl] + '</button>'; }).join('') + '</div>';
   var cardFor = function (id) {
@@ -3158,9 +3508,9 @@ function viewArmor() {
         : '<button class="btn small" data-act="aforge" data-id="' + id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + APARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
     }
     return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + armorIcon(id, 'aico big') + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
-      '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div><div class="wacts">' + acts + '</div></div></div>';
+      '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div>' + (own ? armorLife(id) : '') + '<div class="wacts">' + acts + '</div></div></div>';
   };
-  return head + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
+  return head + safePanel(trialPanel) + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
     var list = ARMORS.filter(function (id) { return aSlot(id) === aSlotF && aRar(id) === r && (aFilt === 'all' || aCls(id) === aFilt); });
     if (r === 'mythic' && (aFilt === 'all' || aFilt === 'F')) list.push(aSlotF + ':aog');
     var have = list.filter(function (id) { return A.own[id]; }).length;
@@ -3232,7 +3582,7 @@ function viewStats() {
   var t = todayStr();
   var rows = Object.keys(R).map(function (k) {
     var xp = S.realmXp[k] || 0, lv = Math.floor(xp / 150) + 1, pct = Math.round((xp % 150) / 150 * 100);
-    return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + R[k].name + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
+    return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + esc(rankOf(k).name) + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
   }).join('');
   var cells = '';
   for (var i = 27; i >= 0; i--) {
@@ -3251,7 +3601,7 @@ function viewStats() {
     '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
     '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
     '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
-    proofWall() + trophyWall() +
+    proofWall() + safePanel(recordsPanel) + safePanel(bookPanel) + trophyWall() +
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
     '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
@@ -3266,7 +3616,7 @@ function render() {
   var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
-  initArena(); if (tab === 'stats') drawTrophies(); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+  initArena(); if (tab === 'stats') drawTrophies(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
 }
 
 /* equip pickers */
@@ -3305,19 +3655,44 @@ document.addEventListener('click', function (e) {
     if (nc) { nc.classList.add('hit'); nc.insertAdjacentHTML('beforeend', '<span class="cross"></span><span class="pop">+' + r.gold + ' G</span>'); }
     beep(0);
     var lag = r.atk && !reduced() ? 2400 : 0, later = function (h, p) { if (lag) setTimeout(function () { showText(h, p); beep(3); }, lag); else { showText(h, p); beep(3); } };
-    if (r.world) later('WORLD CONQUERED!', r.world);
+    if (r.awake) later('ARMOR AWAKENED!', 'You passed the ' + TRIALS[r.awake][0] + '. Every ' + R[r.awake].klass + ' piece now gives +25% stats and +50% blessings, and your Knight glows when wearing 3 or more.');
+    else if (r.world) later('WORLD CONQUERED!', r.world);
     else if (r.revived) later('HE IS RISEN!', 'Your Knight is back at full HP and fighting again. Keep him fed with quests: each one heals 15%.');
     else if (r.forgeDone) later('FORGE COMPLETE! PROOF EARNED', 'It went from an idea to a v0.2 someone has seen. It is on your Proof Wall, and a Rare-or-better chest dropped. Name your next project on the Quests tab.');
     else if (r.ghost) later('GHOST BEATEN!', 'New record week: ' + r.ghost + ' clears. You just beat your own best. +20 G.');
-    else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G and a chest are waiting on the Today tab.');
+    else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G, and a chest is waiting in the Chests button at the top.');
+    else if (r.record) later('NEW RECORD!', r.record + '. You just beat your own best.');
     else if (r.bodyRecord) later('NEW BODY RECORD!', r.bodyRecord + ' days of Body challenges in a row. That is your best ever.');
     else if (r.chain && S.chain.step === 0) later('CHAIN COMPLETE! LOOT DROP', 'A guaranteed Rare or better chest dropped. Open it on the Today tab.');
     else if (r.up) later('LEVEL UP!', 'You are now level ' + levelInfo(S.xp).level + ': ' + titleFor(levelInfo(S.xp).level) + '.');
     else if (r.sword) toast('Sword of the Spirit! +' + r.xp + ' XP · +' + r.gold + ' G (+50%)', true);
-    else toast(rand(r.partial ? STEP_LINES : WIN_LINES) + ' +' + r.xp + ' XP · +' + r.gold + ' G', true);
+    else toast(rand(r.partial ? STEP_LINES : WIN_LINES) + ' +' + r.xp + ' XP · +' + r.gold + ' G' + (r.polished ? ' · polished a dent off ' + r.polished : ''), true);
   } else if (act === 'reroll') rerollQuest(+b.getAttribute('data-i'));
   else if (act === 'skip') skipQuest(b.getAttribute('data-id'));
   else if (act === 'open') openChest(b.getAttribute('data-cid'));
+  else if (act === 'trial-start') { var tk = b.getAttribute('data-k'), TA = armorExtras(); if (trialReady() === tk && !TA.trial) { TA.trial = { k: tk, start: todayStr() }; log('Began the ' + TRIALS[tk][0]); persist(); render(); toast(TRIALS[tk][0] + ' begun: day 1 starts today.'); } }
+  else if (act === 'bless-roll') { var bid = b.getAttribute('data-id'), BA = armorExtras(); if (BA.own[bid] && S.idle.silver >= 3) { S.idle.silver -= 3; BA.bless[bid] = rollBless(bid); persist(); render(); var nb = BA.bless[bid]; toast('New blessing: ' + blessName(nb) + ' (' + effText(nb) + ')'); } }
+  else if (act === 'subclass') {
+    var sk2 = b.getAttribute('data-k'), si2 = +b.getAttribute('data-i'); S.subclass = S.subclass || {};
+    if (realmLv(sk2) < SUB_LV || !SUBS[sk2] || S.subclass[sk2] === si2) return;
+    var paid = S.subclass[sk2] != null; if (paid && S.gold < SUB_SWITCH) { toast('Switching paths costs ' + SUB_SWITCH + ' G'); return; }
+    if (paid) S.gold -= SUB_SWITCH; S.subclass[sk2] = si2; log(R[sk2].klass + ' path chosen: ' + SUBS[sk2][si2][0]); persist(); render(); toast('You walk the path of the ' + SUBS[sk2][si2][0] + '.');
+  }
+  else if (act === 'jubilee') { if (!jubArm) { jubArm = true; render(); return; } jubArm = false; proclaimJubilee(); }
+  else if (act === 'mvd') {
+    var mt = todayStr(), md = ensureDay(mt);
+    if (md.cleared || md.mvd || mvdLeft(mt) <= 0 || md.done.length >= 3) return;
+    if (!mvdArm) { mvdArm = true; render(); return; }
+    mvdArm = false; md.mvd = true; md.need = Math.min(md.need || 5, 3); S.mvd = S.mvd || {}; var mwk = mondayOf(mt); S.mvd[mwk] = (S.mvd[mwk] || 0) + 1;
+    log('Took Elijah’s Rest: 3 clears keep the streak today'); persist(); render(); toast('Elijah’s Rest: 3 clears keep your streak today. Rest is part of the journey.');
+  }
+  else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
+  else if (act === 'trayopen') {
+    var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
+    var risky = tch && tch.kind === 'daily' && tch.date === todayStr() && tdd && tdd.done.length < tdd.board.length;
+    if (risky && chestArm !== tcid) { chestArm = tcid; showTray('chest'); return; }
+    chestArm = null; trayOpen = null; openChest(tcid);
+  }
   else if (act === 'skipspin') { if (finishFn) finishFn(); }
   else if (act === 'boss') claimBoss(+b.getAttribute('data-s'));
   else if (act === 'blclaim') claimBacklog(b.getAttribute('data-id'));
@@ -3349,6 +3724,31 @@ document.addEventListener('click', function (e) {
     if (!nm) { if (fi) fi.focus(); return; }
     S.forge.proj = nm; S.forge.rung = 0; if (S.forge.unlockOn > todayStr()) S.forge.unlockOn = addDays(todayStr(), 1);
     log('Forge project started: ' + nm); ensureDay(todayStr()); persist(); render(); toast('Forge lit: ' + nm, true);
+  }
+  else if (act === 'gate-add') {
+    var gn2 = $('#gateNew'), gt = gn2 ? gn2.value.trim().replace(/[.!]+$/, '').slice(0, 80) : '', gc = ($('#gateCls') || {}).value || 'C';
+    if (!gt) { if (gn2) gn2.focus(); return; }
+    S.gateMine = S.gateMine || []; S.gateMine.push({ r: R[gc] ? gc : 'C', t: gt }); persist(); render(); toast('Added to your Gate of Play pool. It can show up from tomorrow.');
+  }
+  else if (act === 'gate-del') { var gdi = +b.getAttribute('data-i'); if (S.gateMine && S.gateMine[gdi]) { S.gateMine.splice(gdi, 1); persist(); render(); } }
+  else if (act === 'store-goal') {
+    var gi = $('#storeGoal'), ti = $('#storeTarget'), gn = gi ? gi.value.trim().slice(0, 60) : '', tg = ti ? Math.floor(Number(ti.value)) : 0;
+    if (!gn) { if (gi) gi.focus(); return; }
+    if (!(tg > 0)) { if (ti) ti.focus(); return; }
+    S.store.goal = gn; S.store.target = tg; S.store.saved = 0; S.store.ms = 0;
+    log('Storehouse goal: ' + gn + ' (' + baht(tg) + ')'); persist(); render(); toast('Barn built for ' + gn);
+  }
+  else if (act === 'store-dep' || act === 'store-draw') {
+    var ai = $('#storeAmt'), am = ai ? Math.floor(Number(ai.value)) : 0;
+    if (!(am > 0)) { if (ai) ai.focus(); return; }
+    if (act === 'store-draw') am = -Math.min(am, S.store.saved);
+    if (!am) { toast('The barn is empty, nothing to take out'); return; }
+    var sm = storeDeposit(am); persist(); render(); sfx('coin');
+    toast(am > 0 ? 'Stored ' + baht(am) + (sm ? ' · ' + sm : '') : 'Took out ' + baht(-am) + '. Lean days happen. Store again soon.', true);
+  }
+  else if (act === 'store-reset') {
+    log('Storehouse goal changed (was ' + S.store.goal + ', ' + baht(S.store.saved) + ' saved)');
+    S.store.goal = ''; S.store.target = 0; S.store.saved = 0; S.store.ms = 0; persist(); render();
   }
   else if (act === 'proof-add') {
     var pi = $('#proofText'), pt = pi ? pi.value.trim().slice(0, 120) : '';
@@ -3409,6 +3809,7 @@ settle();
 if (justMigrated) persist();
 render();
 welcome();
+try { if ($('#ov').hidden) newChapterCheck(); } catch (e) {}
 connect();
 var lastBP = -1;
 setInterval(idleTick, 250);
