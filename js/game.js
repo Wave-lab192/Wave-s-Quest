@@ -289,7 +289,30 @@ var POOL = [
   ['at42', 'F', 'g', 'Psalm remix: turn one Psalm verse into a metalcore song title.', 3, '', 20],
   ['at43', 'K', 'g', 'Pun delivery: tell one physics pun to a student or to Yam. Groans count.', 2, '', 20],
   ['at44', 'T', 'g', 'Coin hunt: find every loose coin in your room and drop them into one jar.', 5, '', 20],
-  ['at45', 'M', 'g', 'Tutorial mode: narrate your next chore like a video game tutorial.', 5, '', 20]
+  ['at45', 'M', 'g', 'Tutorial mode: narrate your next chore like a video game tutorial.', 5, '', 20],
+  // update 23: quests from everyday life
+  ['lf1', 'B', 'm', 'Cleanse the temple: scrub one section of your workout space (floor, bench or bucket) until it shines.', 20, 'A clean place to train is one less excuse not to.'],
+  ['lf2', 'M', 'e', 'Room reset: 10 minutes, timer on. Floor, desk, bed. Future you walks into a clean room.', 10],
+  ['lf3', 'M', 'e', 'Bottle roundup: collect every empty bottle and cup in your room and take them out.', 5, '', 15],
+  ['lf4', 'M', 'm', 'Laundry run: wash, hang and fold one load of your own clothes, start to finish.', 30, 'Independence is built one boring chore at a time.'],
+  ['lf5', 'K', 'e', 'Water the plants at home, and ask whoever loves them which one is their favorite.', 5],
+  ['lf6', 'M', 'e', 'Sweep one room of the house without being asked.', 10],
+  ['lf7', 'B', 'e', 'Ride, don’t ride along: bike to class or an errand today and notice one new thing on the way.', 15],
+  ['lf8', 'K', 'm', 'Talk to one NPC: start a short real conversation with a shop owner, guard or classmate you never talk to.', 5, 'Side quests only appear when you talk to the townsfolk.'],
+  ['lf9', 'K', 'm', 'Translator mode: help someone who is lost or struggling with the language, or offer to.', 10],
+  ['lf10', 'K', 'e', 'Litter patrol: pick up 10 pieces of trash on your street or campus.', 10, '', 15],
+  ['lf11', 'M', 'm', '“I wish somebody told me”: write the one tip you wish you had known about a topic, and share it with a student.', 15],
+  ['lf12', 'K', 'e', 'Check on your best friend: send one message that asks about them, not about plans.', 3],
+  ['lf13', 'K', 'm', 'Tell one family member one real thing about your day (not just “fine”).', 5, 'Closeness grows from small honest updates.'],
+  ['lf14', 'F', 'm', 'Worship set: work out or clean to three worship songs, full volume.', 15],
+  ['lf15', 'M', 'm', 'Phone exile: put your phone in another room for one full hour.', 60, 'Out of reach is out of mind.'],
+  ['lf16', 'K', 'h', 'One honest sentence: tell someone you trust how you actually feel today.', 5, 'Bottled things get heavier. Said things get lighter.'],
+  ['lf17', 'K', 'e', 'Stray patrol: put out water or food for a street animal, or share a post to help one find a home.', 10],
+  ['lf18', 'B', 'e', 'Walkies: take a pet out or play with one for 10 minutes. No pet? Walk around the block.', 10],
+  ['lf19', 'M', 'g', 'Sidequest outside: go somewhere you have never been within 3 km. Snap one photo as proof.', 30, '', 20],
+  ['lf20', 'T', 'm', 'Pay day ledger: write down every baht that came in this week and where it went.', 10],
+  ['lf21', 'K', 'm', 'Treat someone you love: a snack, a note or a small surprise, under 50 baht.', 15],
+  ['lf22', 'M', 'g', 'Meme review: before opening any feed, make your own meme about your day instead.', 5, '', 20]
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', gold: a[6] == null ? undefined : a[6], days: a[7] }; });
 // The old "Gym day" quest is replaced by the daily Workout anchor. It stays defined so old boards still read correctly.
 POOL.forEach(function (q) { if (q.id === 'b3') q.retired = true; });
@@ -3068,7 +3091,7 @@ var trayOpen = null, chestArm = null;
 function trayDots() {
   var ls = loginState(), adv = false;
   if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
-  return { chest: S.chests.length, login: !!ls.ready, advent: adv };
+  return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyLeft() > 0, valve: !valveDone() };
 }
 function trayHtml() {
   var d = trayDots();
@@ -3076,7 +3099,7 @@ function trayHtml() {
     return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
   };
   return '<div class="tray" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
-    (adventOn() ? btn('advent', 'star', 'Christmas', d.advent) : '') + btn('scroll', 'book', 'Scroll', false) + '</div>';
+    (adventOn() ? btn('advent', 'star', 'Christmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + '</div>';
 }
 function trayBody(k) {
   if (k === 'chest') {
@@ -3087,6 +3110,9 @@ function trayBody(k) {
   }
   if (k === 'login') { var ls = loginState(); return ls.ready ? '<h2>Daily login reward</h2><p>Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginopen">Claim</button></div>' : '<h2>Daily login reward</h2><p>Already claimed today. Come back tomorrow for day ' + Math.min(7, ls.day + 1) + '.</p>'; }
   if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
+  if (k === 'study') return studyBody();
+  if (k === 'flee') return fleeBody();
+  if (k === 'valve') return valveBody();
   if (k === 'scroll') return quoteScroll().replace('<section class="panel scroll">', '<div class="scroll">').replace(/<\/section>$/, '</div>');
   return '';
 }
@@ -3153,7 +3179,7 @@ function pl(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 function chapterLines(y) {
   var Y = ensureBook()[y]; if (!Y) return [];
   var top = Object.keys(Y.r).sort(function (a, b) { return Y.r[b] - Y.r[a]; })[0];
-  return [pl(Y.q, 'quest') + ' done', pl(Y.c, 'day') + ' cleared', 'best streak ' + pl(Y.s, 'day'), top ? 'most of all a ' + R[top].klass + ' (' + pl(Y.r[top], R[top].name + ' quest') + ')' : '', Y.saved ? baht(Y.saved) + ' stored up' : '', Y.p ? Y.p + ' receipts on the Proof Wall' : '', Y.mvd ? Y.mvd + ' Elijah’s Rest days' : ''].filter(Boolean);
+  return [pl(Y.q, 'quest') + ' done', pl(Y.c, 'day') + ' cleared', 'best streak ' + pl(Y.s, 'day'), top ? 'most of all a ' + R[top].klass + ' (' + pl(Y.r[top], R[top].name + ' quest') + ')' : '', Y.saved ? baht(Y.saved) + ' stored up' : '', Y.p ? Y.p + ' receipts on the Proof Wall' : '', Y.mvd ? Y.mvd + ' Elijah’s Rest days' : '', Y.quiz ? pl(Y.quiz, 'Study Scroll') + ' solved' : '', Y.flee ? pl(Y.flee, 'time') + ' you fled and stood firm' : ''].filter(Boolean);
 }
 function bookPanel() {
   var B = ensureBook(), years = Object.keys(B).sort().reverse(), now = todayStr().slice(0, 4);
@@ -3172,6 +3198,129 @@ function newChapterCheck() {
   if (!B[prev] || (S.bookShown || 0) >= y - 1) return;
   S.bookShown = y - 1; persist();
   showText('CHAPTER ' + prev + ' IS WRITTEN', 'Your ' + prev + ': ' + chapterLines(prev).join(', ') + '. Read it any time on the Status tab. Chapter ' + y + ' starts today.');
+}
+/* update 23: Study Scrolls. Three bite-size questions a day, picked by date. Right answers pay class XP.
+   Each: [class, question, [4 options], index of the right one, why]. Big topics come in small pieces (see the capacitor series). */
+var QUIZ = [
+  // Capacitors, one small bite at a time
+  ['M', 'A capacitor stores energy in...', ['a magnetic field', 'an electric field between two plates', 'a chemical reaction', 'spinning electrons'], 1, 'Two plates, an insulator between them, and charge piled up on each side: the energy sits in the electric field.'],
+  ['M', 'Capacitance is measured in...', ['ohms', 'henries', 'farads', 'teslas'], 2, 'Farads, after Michael Faraday. Real parts are usually micro (µF), nano (nF) or pico (pF) farads.'],
+  ['M', 'Q = C × V. A 100 µF capacitor charged to 5 V holds how much charge?', ['20 µC', '500 µC', '0.05 µC', '105 µC'], 1, '100 µF × 5 V = 500 µC. Charge = capacitance × voltage.'],
+  ['M', 'In an RC circuit, the time constant τ equals...', ['R / C', 'R × C', 'C / R', 'R + C'], 1, 'τ = RC. 10 kΩ × 100 µF = 1 second.'],
+  ['M', 'After one time constant (1τ), a charging capacitor reaches about what percent of the supply voltage?', ['50%', '63%', '86%', '99%'], 1, 'About 63%. After 5τ it is basically full (over 99%).'],
+  ['M', 'Two 10 µF capacitors in PARALLEL make...', ['5 µF', '10 µF', '20 µF', '100 µF'], 2, 'In parallel, capacitances add, like making the plates bigger. (Resistors do the opposite.)'],
+  ['M', 'Two 10 µF capacitors in SERIES make...', ['5 µF', '10 µF', '20 µF', '100 µF'], 0, 'In series, 1/C = 1/C1 + 1/C2, so two equal ones give half: 5 µF.'],
+  ['M', 'Why does an Arduino project often have a 100 nF capacitor right next to a chip?', ['To store the program', 'To smooth tiny dips and spikes on the power line', 'To make it faster', 'To cool the chip'], 1, 'A decoupling capacitor is a tiny local energy tank that covers quick current gulps.'],
+  ['M', 'Energy stored in a capacitor is...', ['CV', '½CV²', 'V/C', 'C²V'], 1, 'E = ½CV². Double the voltage and you store four times the energy.'],
+  ['M', 'A capacitor in a DC circuit, once fully charged, acts like...', ['a short circuit', 'an open circuit (no current flows)', 'a resistor of 1 Ω', 'a battery that never drains'], 1, 'Once charged, no steady DC flows through it. AC keeps it charging and discharging.'],
+  // Electronics
+  ['M', 'Ohm’s law: a 220 Ω resistor with 5 V across it carries about...', ['1.1 A', '23 mA', '44 mA', '220 mA'], 1, 'I = V/R = 5 / 220 ≈ 0.023 A = 23 mA. A classic LED resistor.'],
+  ['M', 'An LED only lights when current flows from...', ['cathode to anode', 'anode (long leg) to cathode (short leg)', 'either way', 'ground to ground'], 1, 'Diodes are one-way streets. The long leg is the anode (+).'],
+  ['M', 'Power used by a resistor: P = ?', ['V × R', 'I² × R', 'R / I', 'V / I²'], 1, 'P = VI = I²R = V²/R. Too much power and the resistor gets hot.'],
+  ['M', 'In a semiconductor, adding phosphorus to silicon makes it...', ['p-type', 'n-type', 'an insulator', 'a superconductor'], 1, 'Phosphorus has 5 valence electrons, so one extra electron is free: n-type.'],
+  ['M', 'A PN junction lets current flow easily when it is...', ['reverse biased', 'forward biased', 'frozen', 'unpowered'], 1, 'Forward bias (p to +, n to -) shrinks the depletion zone and current flows. A silicon diode drops about 0.7 V.'],
+  ['M', 'A transistor used as a switch lets a small base current control...', ['a bigger collector current', 'the clock speed', 'the voltage of the battery', 'nothing'], 0, 'That is the magic of a transistor: a small signal steers a big one.'],
+  ['M', 'analogRead() on an Arduino Uno returns values from...', ['0 to 255', '0 to 1023', '0 to 5', '-512 to 512'], 1, 'Its ADC is 10-bit: 2¹⁰ = 1024 steps.'],
+  ['M', 'PWM (analogWrite) fakes a lower voltage by...', ['lowering the battery', 'switching on and off fast with a set duty cycle', 'adding a resistor', 'heating the pin'], 1, '50% duty cycle at 5 V looks like about 2.5 V to an LED or motor.'],
+  // Physics
+  ['M', 'The photoelectric effect showed that light comes in packets with energy...', ['E = mc²', 'E = hf', 'E = ½mv²', 'E = mgh'], 1, 'Einstein’s Nobel Prize: each photon carries E = hf. Brighter light means more photons, not more energy each.'],
+  ['M', 'Heisenberg’s uncertainty principle says you can’t precisely know both a particle’s...', ['mass and charge', 'position and momentum', 'color and spin', 'speed and direction of light'], 1, 'Δx·Δp ≥ ħ/2. It is about nature, not bad instruments.'],
+  ['M', 'Why do electrons in an atom have only certain energy levels?', ['They are too heavy', 'They behave like standing waves', 'Gravity holds them', 'The nucleus spins'], 1, 'Only whole-number standing waves fit around the nucleus, so energy comes in steps.'],
+  ['M', 'A ball dropped from rest falls about how far in 1 second (g ≈ 9.8 m/s²)?', ['9.8 m', '4.9 m', '1 m', '19.6 m'], 1, 's = ½gt² = ½ × 9.8 × 1² = 4.9 m. A favorite trick question for students.'],
+  ['M', 'Newton’s 3rd law: when you push on a wall, the wall...', ['does nothing', 'pushes back just as hard', 'pushes back harder', 'absorbs the force'], 1, 'Equal and opposite, on different objects. That is how you can walk.'],
+  ['M', 'Ultrasound imaging works because sound...', ['travels faster in air', 'echoes back at boundaries between tissues', 'ionizes cells', 'is magnetic'], 1, 'Different tissues have different acoustic impedance, so part of the wave reflects at each boundary.'],
+  ['M', 'A pulse oximeter estimates blood oxygen by shining...', ['X-rays', 'red and infrared light through the finger', 'ultrasound', 'a magnet'], 1, 'Oxygenated and deoxygenated hemoglobin absorb red and infrared light differently.'],
+  // Anatomy (Medic)
+  ['K', 'The heart’s natural pacemaker is the...', ['AV node', 'SA node', 'aorta', 'left ventricle'], 1, 'The sinoatrial node fires first. An ECG’s P wave is the atria responding to it.'],
+  ['K', 'On an ECG, the QRS complex shows...', ['the atria contracting', 'the ventricles depolarizing', 'the heart resting', 'the valves closing'], 1, 'QRS = ventricles firing. It is big because the ventricles are big.'],
+  ['K', 'Which blood vessel carries oxygen-poor blood to the lungs?', ['Aorta', 'Pulmonary artery', 'Pulmonary vein', 'Carotid artery'], 1, 'The trick: arteries carry blood AWAY from the heart, even when it is oxygen-poor.'],
+  ['K', 'How many bones in the adult human body?', ['106', '206', '306', '186'], 1, '206. Babies start with around 270, and some fuse as they grow.'],
+  ['K', 'The largest organ of the human body is the...', ['liver', 'brain', 'skin', 'lungs'], 2, 'Skin: about 2 square meters on an adult.'],
+  ['K', 'Neurons send signals mainly using...', ['sound waves', 'electrical impulses and chemical messengers', 'light', 'magnetism'], 1, 'Action potentials run along the axon. Neurotransmitters cross the synapse.'],
+  ['K', 'Normal resting heart rate for an adult is about...', ['20 to 40 bpm', '60 to 100 bpm', '120 to 160 bpm', '200 bpm'], 1, 'Fit athletes can rest lower, around 40 to 60.'],
+  // Bible
+  ['F', 'Who built the Tabernacle’s furnishings and was “filled with the Spirit of God, with skill”?', ['Bezalel', 'Hiram', 'Nehemiah', 'Joseph'], 0, 'Exodus 31:1-5. God fills makers with skill too.'],
+  ['F', '“Do you see a man skillful in his work? He will stand before kings.” Which book?', ['Psalms', 'Proverbs', 'Ecclesiastes', 'James'], 1, 'Proverbs 22:29.'],
+  ['F', 'Which disciple was a doctor?', ['Peter', 'Luke', 'Matthew', 'Thomas'], 1, 'Colossians 4:14 calls him “the beloved physician”.'],
+  ['F', 'How many loaves fed the 5,000?', ['Two', 'Five', 'Seven', 'Twelve'], 1, 'Five loaves and two fish. Twelve baskets left over.'],
+  ['F', '“Flee youthful passions and pursue righteousness...” is from...', ['1 Timothy', '2 Timothy', 'Titus', 'Romans'], 1, '2 Timothy 2:22. Notice it says flee, not fight it alone: “along with those who call on the Lord from a pure heart.”'],
+  ['F', 'Who rebuilt Jerusalem’s wall in 52 days?', ['Ezra', 'Nehemiah', 'Solomon', 'David'], 1, 'Nehemiah 6:15. One hand working, one holding a weapon.'],
+  ['F', '“Be angry and do not sin; do not let the sun go down on your anger.” Where?', ['Ephesians 4:26', 'James 1:19', 'Proverbs 15:1', 'Matthew 5:22'], 0, 'Ephesians 4:26. Anger itself is not the sin. Letting it pile up gives it a foothold.'],
+  ['F', 'Who was told by an angel “Arise and eat, for the journey is too great for you”?', ['Elijah', 'Elisha', 'Jonah', 'Moses'], 0, '1 Kings 19:7. God’s answer to burnout started with food and sleep.'],
+  ['F', 'Who said “Here I am! Send me”?', ['Jeremiah', 'Isaiah', 'Samuel', 'Gideon'], 1, 'Isaiah 6:8.'],
+  ['F', 'What did Jesus call the greatest commandment?', ['Keep the Sabbath', 'Love God with all your heart, soul and mind', 'Do not steal', 'Honor your parents'], 1, 'Matthew 22:37-39. The second: love your neighbor as yourself.'],
+  ['F', '“Carry each other’s burdens” is in...', ['Galatians 6:2', 'John 3:16', 'Psalm 23', 'Acts 2:42'], 0, 'Galatians 6:2. That includes letting others carry yours.'],
+  // Money (Merchant)
+  ['T', 'You earn 1,000 baht and save 10% every week. After a year (52 weeks) you have saved...', ['5,200 baht', '1,000 baht', '10,000 baht', '520 baht'], 0, '100 × 52 = 5,200 baht, before any interest.'],
+  ['T', 'The “pay yourself first” rule means...', ['spend first, save what is left', 'save a set amount the moment money arrives', 'pay off friends first', 'buy what you want first'], 1, 'Saving first means it actually happens. What is left is for spending.'],
+  ['T', 'Compound interest means you earn interest on...', ['only your first deposit', 'your deposit and the interest already earned', 'nothing', 'other people’s money'], 1, 'Interest on interest. Time is the secret ingredient.'],
+  ['T', 'An emergency fund is usually...', ['money for gadgets', '3 to 6 months of basic expenses set aside', 'a loan', 'a credit card'], 1, 'It turns a crisis into an inconvenience.'],
+  ['T', 'If a tutoring lesson pays 600 baht for 2 hours, plus 30 minutes of travel each way, the real hourly rate is...', ['300 baht', '200 baht', '600 baht', '150 baht'], 1, '600 / 3 hours = 200 baht an hour. Counting travel time helps you price fairly.'],
+  // Craft
+  ['C', 'When cutting wood with a hand saw, you measure twice and...', ['cut once', 'sand once', 'glue twice', 'drill first'], 0, 'Measure twice, cut once. A wrong cut cannot be un-cut.'],
+  ['C', 'A good solder joint looks...', ['dull and balled up', 'shiny and shaped like a small volcano', 'black', 'like a bridge between pins'], 1, 'Heat the pad and the lead, then feed the solder. A dull ball is usually a cold joint.'],
+  ['C', 'Wood glue is strongest on...', ['end grain', 'long grain to long grain', 'painted wood', 'wet wood'], 1, 'End grain soaks glue up like straws. Long grain bonds can be stronger than the wood itself.'],
+  ['C', 'Before drilling metal you should...', ['paint it', 'center-punch the spot', 'heat it red hot', 'skip safety glasses'], 1, 'A small dent stops the bit from wandering. And always wear eye protection.'],
+  ['C', 'A pulley system with 2 supporting rope segments lets you lift a load with about...', ['the same force', 'half the force', 'double the force', 'no force'], 1, 'Mechanical advantage of 2, but you pull twice as much rope. Energy is conserved.'],
+  // Body
+  ['B', 'Progressive overload means...', ['the same workout forever', 'slowly adding weight, reps or sets over time', 'working out once a month', 'lifting until injury'], 1, 'Muscles adapt to what you ask of them. Ask for a little more over time.'],
+  ['B', 'Roughly how much protein per kg of body weight helps building muscle?', ['0.2 g', '1.6 to 2.2 g', '5 g', '10 g'], 1, 'About 1.6 to 2.2 g/kg a day is a common target for strength training.'],
+  ['B', 'A 20-minute walk after a big meal mainly helps...', ['grow hair', 'blood sugar control and mood', 'eyesight', 'nothing'], 1, 'Moving muscles soak up glucose. It also resets your head away from the screen.'],
+  ['B', 'Sleep matters for muscle because...', ['muscles grow while you lift', 'most repair and growth hormone release happens during deep sleep', 'it burns muscle', 'it doesn’t'], 1, 'Lifting is the signal. Sleep and food are the building.']
+];
+function studyToday() {
+  var t = todayStr(); if (!S.study || S.study.d !== t) {
+    // three different questions, no repeats from the last few days when possible
+    var r = seeded('quiz-' + t), seen = (S.study && S.study.recent) || [], picks = [], tries = 0;
+    while (picks.length < 3 && tries < 200) { var i = Math.floor(r() * QUIZ.length); tries++; if (picks.indexOf(i) < 0 && (seen.indexOf(i) < 0 || tries > 120)) picks.push(i); }
+    S.study = { d: t, q: picks, a: {}, recent: seen.concat(picks).slice(-30), right: (S.study && S.study.right) || 0 };
+  }
+  return S.study;
+}
+function studyLeft() { var st = studyToday(); return st.q.filter(function (i) { return st.a[i] == null; }).length; }
+function studyBody() {
+  var st = studyToday();
+  return '<h2>Study Scrolls</h2><p>Three bite-size questions a day. Right answers pay class XP. ' + (st.right ? 'Scrolls solved so far: ' + st.right + '.' : '') + '</p>' + st.q.map(function (i, n) {
+    var q = QUIZ[i], ans = st.a[i];
+    return '<div class="quiz"><div class="rr" style="color:var(--' + R[q[0]].cls + ')">' + R[q[0]].klass + ' · scroll ' + (n + 1) + '</div><p class="qq">' + esc(q[1]) + '</p><div class="qopts">' + q[2].map(function (o, j) {
+      var cls = ans == null ? '' : j === q[3] ? ' right' : j === ans ? ' wrong' : '';
+      return '<button class="btn ghost small qopt' + cls + '" data-act="quiz" data-i="' + i + '" data-j="' + j + '"' + (ans != null ? ' disabled' : '') + '>' + esc(o) + '</button>';
+    }).join('') + '</div>' + (ans != null ? '<p class="qwhy">' + (ans === q[3] ? '✓ ' : '✗ ') + esc(q[4]) + '</p>' : '') + '</div>';
+  }).join('');
+}
+function answerQuiz(i, j) {
+  var st = studyToday(); if (st.q.indexOf(i) < 0 || st.a[i] != null) return;
+  var q = QUIZ[i], ok = j === q[3]; st.a[i] = j;
+  if (ok) { st.right++; addXp(Math.round(12 * mult()), q[0]); S.gold += 3; } else addXp(3, q[0]);
+  try { bookYear(todayStr()).quiz = (bookYear(todayStr()).quiz || 0) + (ok ? 1 : 0); } catch (e) {}
+  persist(); render(); toast(ok ? 'Correct! +' + Math.round(12 * mult()) + ' ' + R[q[0]].klass + ' XP · +3 G' : 'Not quite, but now you know. +3 XP for trying.');
+}
+
+/* update 23: Flee! (2 Timothy 2:22). When an urge hits, don't fight it alone in the moment: leave.
+   Start a 10-minute flee quest with a real-world action; holding out pays XP and Gold. Slips cost nothing. */
+var FLEE_MIN = 10;
+var FLEE_ACTS = ['Walk outside for 10 minutes. Leave the phone at home or in your pocket.', 'Splash cold water on your face, then drink a full glass.', '20 push-ups, then 20 squats.', 'Pray out loud: name the urge, and hand it to God.',
+  'Text a friend anything, even a meme.', 'Tidy one corner of your room until the timer ends.', 'Put on one worship song and sing it.', 'Step outside and play with a pet, or just look at the sky.', 'Go somewhere with people, like the living room.'];
+var FLEE_KINDS = [['scroll', 'Doomscrolling'], ['game', 'Gaming too long'], ['other', 'Another urge']];
+function fleeBody() {
+  var u = S.urge, wins = S.fleeWins || 0;
+  if (!u) return '<h2>Flee!</h2><p>“Flee youthful passions... along with those who call on the Lord” (2 Timothy 2:22). When an urge hits, you don’t have to win an argument with it. Just leave for 10 minutes. What’s pulling at you?</p><div class="row">' +
+    FLEE_KINDS.map(function (k) { return '<button class="btn small" data-act="flee" data-k="' + k[0] + '">' + esc(k[1]) + '</button>'; }).join('') + '</div><p class="sub" style="font-size:12px">Times you stood firm: ' + wins + '</p>';
+  var left = Math.max(0, Math.ceil((u.t + FLEE_MIN * 60000 - Date.now()) / 1000));
+  return '<h2>Flee! ' + (left ? '<span id="fleeLeft">' + fmtMS(left) + '</span>' : 'Done') + '</h2><p><b>Your move:</b> ' + esc(FLEE_ACTS[u.a % FLEE_ACTS.length]) + '</p>' +
+    '<div class="row"><button class="btn" data-act="flee-win"' + (left ? ' disabled' : '') + '>I stood firm' + (left ? ' (when the timer ends)' : '') + '</button><button class="btn ghost small" data-act="flee-swap">Different move</button><button class="btn ghost small" data-act="flee-slip">I slipped</button></div>';
+}
+function fmtMS(s) { return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+
+/* update 23: Pressure Valve. A 10-second daily check-in: how full is the tank? Let small things out before they pile up. */
+var VALVE = ['Empty and calm', 'A little pressure', 'Getting full', 'Close to the top', 'About to blow'];
+function valveDone() { return S.valve && S.valve.d === todayStr(); }
+function valveBody() {
+  var v = valveDone() ? S.valve : null, hist = (S.valveLog || []).slice(-7);
+  var advice = v && v.l >= 3 ? '<p class="qwhy">That’s a lot to carry. Let some out today, while it’s small: tell one person one honest sentence about how you feel, go for a walk, or write it to God. “Be angry and do not sin; do not let the sun go down on your anger” (Ephesians 4:26). If you ever want to talk to someone, you can call the 1323 mental health line in Thailand, or visit your university’s counseling service.</p>' : v ? '<p class="qwhy">Nice. Naming it early keeps it small.</p>' : '';
+  return '<h2>Pressure Valve</h2><p>How full is your tank right now?</p><div class="row">' + VALVE.map(function (n, i) { return '<button class="btn small' + (v && v.l === i ? '' : ' ghost') + '" data-act="valve" data-l="' + i + '">' + (i + 1) + ' · ' + esc(n) + '</button>'; }).join('') + '</div>' +
+    '<div class="forge-new"><input type="text" id="valveNote" maxlength="120" placeholder="One small thing that’s bugging me (stays in your save only)" value="' + esc(v && v.n || '') + '"><button class="btn ghost small" data-act="valve-note">Let it out</button></div>' + advice +
+    (hist.length ? '<p class="sub" style="font-size:12px">Last days: ' + hist.map(function (h) { return shortDate(h.d) + ' ' + (h.l + 1); }).join(' · ') + '</p>' : '');
 }
 var addqOpen = false;
 function viewBounties() {
@@ -3686,6 +3835,25 @@ document.addEventListener('click', function (e) {
     mvdArm = false; md.mvd = true; md.need = Math.min(md.need || 5, 3); S.mvd = S.mvd || {}; var mwk = mondayOf(mt); S.mvd[mwk] = (S.mvd[mwk] || 0) + 1;
     log('Took Elijah’s Rest: 3 clears keep the streak today'); persist(); render(); toast('Elijah’s Rest: 3 clears keep your streak today. Rest is part of the journey.');
   }
+  else if (act === 'quiz') answerQuiz(+b.getAttribute('data-i'), +b.getAttribute('data-j'));
+  else if (act === 'flee') { S.urge = { k: b.getAttribute('data-k'), t: Date.now(), a: Math.floor(Math.random() * FLEE_ACTS.length) }; persist(); render(); toast('Go. Ten minutes. You’ve got this.'); }
+  else if (act === 'flee-swap') { if (S.urge) { S.urge.a++; persist(); render(); } }
+  else if (act === 'flee-win') {
+    if (!S.urge || Date.now() < S.urge.t + FLEE_MIN * 60000) return;
+    S.urge = null; S.fleeWins = (S.fleeWins || 0) + 1; var fx = Math.round(15 * mult()); addXp(fx, 'F'); S.gold += 10;
+    try { bookYear(todayStr()).flee = (bookYear(todayStr()).flee || 0) + 1; } catch (e) {}
+    persist(); render(); showText('YOU STOOD FIRM!', 'That’s ' + S.fleeWins + ' time' + (S.fleeWins === 1 ? '' : 's') + ' you walked away and won. +' + fx + ' Faith XP, +10 G. Every win makes the next one easier.');
+  }
+  else if (act === 'flee-slip') { S.urge = null; persist(); render(); showText('GRACE, NOT GUILT', 'A slip doesn’t erase a single win. “The righteous falls seven times and rises again” (Proverbs 24:16). Get up, drink some water, and tell someone you trust when you’re ready.'); }
+  else if (act === 'valve' || act === 'valve-note') {
+    var vt = todayStr(), first = !valveDone(), vn = $('#valveNote');
+    S.valve = S.valve && S.valve.d === vt ? S.valve : { d: vt, l: 0, n: '' };
+    if (act === 'valve') S.valve.l = +b.getAttribute('data-l');
+    S.valve.n = vn ? vn.value.trim().slice(0, 120) : S.valve.n;
+    S.valveLog = (S.valveLog || []).filter(function (h) { return h.d !== vt; }).concat([{ d: vt, l: S.valve.l }]).slice(-30);
+    if (first) { addXp(Math.round(5 * mult()), 'K'); }
+    persist(); render(); if (first) toast('Checked in. +' + Math.round(5 * mult()) + ' Medic XP for being honest with yourself.');
+  }
   else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
   else if (act === 'trayopen') {
     var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
@@ -3820,5 +3988,6 @@ setInterval(function () {
   lastBP = p; el.textContent = isNight() ? 'Paused until 7:00 AM' : 'New bounties in ' + fmtHMS(bountyLeft());
 }, 1000);
 setTimeout(catchUp, 900);
+setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); }, 1000);
 setTimeout(function () { if (loginState().ready && $('#ov').hidden) showLogin(); }, 3500);
 })();
