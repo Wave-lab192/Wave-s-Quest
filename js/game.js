@@ -380,16 +380,21 @@ var CHAINS = [
 
 /* Rarity tiers: parts needed per relic */
 var RAR = {
-  common: { label: 'Common', need: 25, v: '--common' },
-  rare: { label: 'Rare', need: 50, v: '--rare' },
-  epic: { label: 'Epic', need: 100, v: '--epic' },
-  legend: { label: 'Legendary', need: 150, v: '--legend' },
-  mystical: { label: 'Mystical', need: 200, v: '--mystic' },
-  unob: { label: 'Unobtainable', need: 250, v: '--unob' },
+  common: { label: 'Common', need: 1000, v: '--common' },
+  rare: { label: 'Rare', need: 2000, v: '--rare' },
+  epic: { label: 'Epic', need: 3000, v: '--epic' },
+  legend: { label: 'Legendary', need: 5000, v: '--legend' },
+  mystical: { label: 'Mystical', need: 10000, v: '--mystic' },
+  unob: { label: 'Unobtainable', need: 20000, v: '--unob' },
   trophy: { label: 'Boss Trophy', need: 1, v: '--gold' },
   armor: { label: 'Armor of God', need: 20, v: '--legend' }
 };
 var RAR_ORDER = ['common', 'rare', 'epic', 'legend', 'mystical', 'unob', 'trophy'];
+/* update 29: hard mode. Full parts only make a relic ready; to own it you break its chains with Gold,
+   a level, and every relic of the tier below. Relics owned before this update stay owned (S.relicOwn, ecoMig). */
+var OLD_NEED = { common: 25, rare: 50, epic: 100, legend: 150, mystical: 200, unob: 250 };
+var RGATE = { common: { g: 1500, lv: 5 }, rare: { g: 6000, lv: 15, below: 'common' }, epic: { g: 25000, lv: 30, below: 'rare' },
+  legend: { g: 80000, lv: 45, below: 'epic' }, mystical: { g: 250000, lv: 60, below: 'legend' }, unob: { g: 1000000, lv: 80, below: 'mystical' } };
 var SCRAP_KINDS = ['common', 'rare', 'epic', 'legend', 'mystical'];
 
 /* [id, name, rarity, icon, flavor, [effects]]  effect = [type, realm|null, value]
@@ -613,6 +618,8 @@ function hydrate(obj) {
   if (!s.chain) s.chain = { idx: 0, step: 0, unlockOn: todayStr(), done: 0 };
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
+  if (!s.relicOwn) s.relicOwn = {};
+  if (!s.ecoMig) { RELICS.forEach(function (r) { if (OLD_NEED[r.rarity] && (s.parts[r.id] || 0) >= OLD_NEED[r.rarity]) s.relicOwn[r.id] = 1; }); s.ecoMig = 1; }
   if (s.backlog && s.backlog.length) {
     s.custom = s.custom || [];
     s.backlog.forEach(function (it) { if (!it.done) s.custom.push({ id: it.id, realm: it.realm, tier: it.tier === 'x' && !it.due ? 'h' : it.tier, text: it.title, mins: 15, why: '', pool: true, due: it.due || '' }); });
@@ -756,7 +763,23 @@ function pullRemote() {
 }
 
 /* ---------- relic, buff and gold helpers ---------- */
-function isComplete(id) { var r = RBY[id]; return !!r && (S.parts[id] || 0) >= RAR[r.rarity].need; }
+function isComplete(id) { var r = RBY[id]; if (!r) return false; if (RGATE[r.rarity]) return !!(S.relicOwn && S.relicOwn[id]); return (S.parts[id] || 0) >= RAR[r.rarity].need; }
+function partsFull(id) { var r = RBY[id]; return !!r && (S.parts[id] || 0) >= RAR[r.rarity].need; }
+function tierOpen(rar) { var g = RGATE[rar]; if (!g) return true; var why = gateWhy(rar); return !why.length; }
+function gateWhy(rar) {
+  var g = RGATE[rar], out = []; if (!g) return out; var L = levelInfo(S.xp).level;
+  if (L < g.lv) out.push('Reach level ' + g.lv + ' (you are ' + L + ')');
+  if (g.below) { var bl = RELICS.filter(function (r) { return r.rarity === g.below; }), own = bl.filter(function (r) { return isComplete(r.id); }).length; if (own < bl.length) out.push('Own all ' + bl.length + ' ' + RAR[g.below].label + ' relics (' + own + '/' + bl.length + ')'); }
+  return out;
+}
+function buyRelic(id) {
+  var r = RBY[id], g = r && RGATE[r.rarity]; if (!g || isComplete(id)) return;
+  if (!partsFull(id)) { toast('Fill all ' + RAR[r.rarity].need + ' parts first.'); return; }
+  var why = gateWhy(r.rarity); if (why.length) { toast(why[0] + '.'); return; }
+  if (S.gold < g.g) { toast('You need ' + g.g.toLocaleString() + ' G to break these chains.'); return; }
+  undoSnap = JSON.stringify(S); S.gold -= g.g; S.relicOwn[id] = 1; log('Broke the chains on ' + r.name + ' for ' + g.g + ' G');
+  persist(); render(); showText('CHAINS BROKEN!', r.name + ' is yours. Equip it from the Armory or a relic slot.'); beep(3);
+}
 var RES_TYPES = ['resPoison', 'resFire', 'resFrost', 'resSteal'], RES_VAL = { common: 0.05, rare: 0.08, epic: 0.1, legend: 0.12, mystical: 0.15, unob: 0.2, trophy: 0.15 };
 function relicResist(r) { if (!r || r.rarity === 'armor') return null; return [RES_TYPES[RELICS.indexOf(r) % 4], null, RES_VAL[r.rarity] || 0.05]; }
 function buffs() {
@@ -1185,12 +1208,12 @@ function rerollQuest(i) {
 
 /* chests, parts, scrap */
 var WTAB = {
-  wooden: { common: 70, rare: 20.9, epic: 8, legend: 1, mystical: 0.1 },
-  silver: { common: 62, rare: 26.7, epic: 9.5, legend: 1.6, mystical: 0.2 },
-  golden: { common: 50, rare: 34.2, epic: 13, legend: 2.5, mystical: 0.3 },
-  level: { common: 30, rare: 50.7, epic: 16, legend: 3, mystical: 0.3 },
-  boss: { common: 0, rare: 0, epic: 85, legend: 14, mystical: 1 },
-  chain: { common: 0, rare: 78.6, epic: 18, legend: 3, mystical: 0.4 }
+  wooden: { common: 90, rare: 8.5, epic: 1.3, legend: 0.18, mystical: 0.02 },
+  silver: { common: 85, rare: 12, epic: 2.5, legend: 0.45, mystical: 0.05 },
+  golden: { common: 78, rare: 17, epic: 4.2, legend: 0.7, mystical: 0.1 },
+  level: { common: 60, rare: 32, epic: 6.8, legend: 1.1, mystical: 0.1 },
+  boss: { common: 0, rare: 50, epic: 45, legend: 4.5, mystical: 0.5 },
+  chain: { common: 0, rare: 85, epic: 13, legend: 1.8, mystical: 0.2 }
 };
 var BUNDLE = { wooden: 1, silver: 1.5, golden: 2, level: 2, boss: 1, chain: 2.5 };
 function chestKey(c) { if (c.kind === 'daily') return c.tier; if (c.kind === 'shop') return 'silver'; if (c.kind === 'login') return 'golden'; return c.kind; }
@@ -1199,8 +1222,8 @@ function rollRarity(chest) {
   var key = chestKey(chest), w = Object.assign({}, WTAB[key]), b = buffs();
   if (chest.kind === 'daily') {
     var s = Math.min(S.streak, 20);
-    w.rare += s * 0.5; w.epic += s * 0.2; w.legend += s * 0.04; w.mystical += s * 0.004;
-    w.common = Math.max(5, w.common - s * 0.744);
+    w.rare += s * 0.25; w.epic += s * 0.1; w.legend += s * 0.02; w.mystical += s * 0.002;
+    w.common = Math.max(5, w.common - s * 0.372);
   }
   ['rare', 'epic', 'legend', 'mystical'].forEach(function (k) { w[k] *= 1 + b.luck * 3; });
   var tot = 0, k; for (k in w) tot += w[k];
@@ -1220,7 +1243,7 @@ function applyParts(relic, n) {
   S.parts[relic.id] = have + add;
   if (over > 0 && relic.rarity !== 'unob' && relic.rarity !== 'trophy' && relic.rarity !== 'armor') S.scrap[relic.rarity] = (S.scrap[relic.rarity] || 0) + over;
   var completed = have < need && have + add >= need;
-  if (completed) log('Relic completed: ' + relic.name);
+  if (completed) log('All parts found: ' + relic.name + (RGATE[relic.rarity] ? ' (break its chains to own it)' : ''));
   return { relic: relic, n: n, add: add, over: over, wasNew: have === 0, completed: completed, after: have + add, need: need };
 }
 function openChest(cid) {
@@ -1256,7 +1279,7 @@ function craft(id, n) {
   var done = have + amt >= need;
   log('Crafted ' + amt + ' part' + (amt > 1 ? 's' : '') + ' of ' + r.name + (done ? ' (complete)' : ''));
   persist(); render();
-  if (done) { showText('NEW GEAR UNLOCKED!', r.name + ' is ready to equip.'); beep(3); }
+  if (done) { showText('ALL PARTS FOUND!', r.name + ' is ready. Break its chains in the Armory to own it.'); beep(3); }
   else toast('Crafted +' + amt + ' part' + (amt > 1 ? 's' : '') + '.', true);
 }
 function equip(slot, id) {
@@ -1429,7 +1452,7 @@ function showSpin(res) {
     var win = strip.querySelector('.win'); if (win) win.classList.add('lit');
     var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100), notes = '';
     if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
-    if (res.completed) notes += '<div class="note good">Relic complete! You can equip it now.</div>';
+    if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
     if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + rr.label + ' Scrap from overflow parts</div>';
     $('#spinres').innerHTML = relicIcon(res.relic, 'big ico') + '<div class="rar" style="color:var(' + rr.v + ')">' + rr.label.toUpperCase() + '</div><h2>' + esc(res.relic.name) + '</h2>' +
       '<p><b>+' + res.n + ' parts</b> · ' + res.after + ' / ' + res.need + '</p><div class="pbar" style="--rr:var(' + rr.v + ')"><i style="width:' + pct + '%"></i></div>' + notes;
@@ -2085,7 +2108,7 @@ var COMBOS = {
 var ASETS = { aog: { name: 'Armor of God', r: 'mythic', forge: true, ramp: ['#8a7a4a', '#e8e2c8', '#ffffff', '#ffffff'], names: ['Helmet of Salvation', 'Breastplate of Righteousness', 'Belt of Truth', 'Shoes of the Gospel of Peace', 'Shield of Faith'], b2: [['resAll', null, 0.1]], b4: [['eliteDmg', null, 0.4], ['xpR', 'F', 0.1]], lore: 'Put on the whole armour of God. (Ephesians 6:11)' } };
 var AOG_VERSE = { belt: 'Having your loins girt about with truth. (Ephesians 6:14)', breastplate: 'Having on the breastplate of righteousness. (Ephesians 6:14)', boots: 'Your feet shod with the preparation of the gospel of peace. (Ephesians 6:15)', shield: 'Above all, taking the shield of faith. (Ephesians 6:16)', helmet: 'And take the helmet of salvation. (Ephesians 6:17)' };
 var ARM_MAT = { helm: 'helmet', steel: 'breastplate', paul: 'breastplate', arm: 'breastplate', vamb: 'breastplate', gorget: 'breastplate', greave: 'boots', knee: 'boots', shield: 'shield', leather: 'belt' };
-var AROLL = [{ common: 65, uncommon: 28, rare: 7 }, { common: 40, uncommon: 35, rare: 20, epic: 5 }, { common: 20, uncommon: 30, rare: 30, epic: 17, legend: 3 }, { common: 8, uncommon: 22, rare: 32, epic: 28, legend: 9, mythic: 1 }, { uncommon: 15, rare: 30, epic: 33, legend: 18, mythic: 4 }, { uncommon: 5, rare: 20, epic: 35, legend: 30, mythic: 10 }, { rare: 10, epic: 35, legend: 40, mythic: 15 }, { epic: 30, legend: 45, mythic: 25 }];
+var AROLL = [{ common: 90, uncommon: 9, rare: 1 }, { common: 75, uncommon: 18, rare: 6, epic: 1 }, { common: 55, uncommon: 28, rare: 13, epic: 3.5, legend: 0.5 }, { common: 35, uncommon: 35, rare: 20, epic: 8, legend: 1.8, mythic: 0.2 }, { common: 20, uncommon: 35, rare: 28, epic: 13, legend: 3.5, mythic: 0.5 }, { uncommon: 30, rare: 35, epic: 25, legend: 8.5, mythic: 1.5 }, { rare: 35, epic: 40, legend: 21, mythic: 4 }, { epic: 45, legend: 45, mythic: 10 }];
 var ASHOP = { common: 240, uncommon: 960, rare: 2880, epic: 6000, legend: 12000, mythic: 24000 }, APARTS = ['Frame', 'Plates', 'Lining', 'Emblem'];
 var ARMORS = []; ASLOTS.forEach(function (sl) { Object.keys(R).forEach(function (k) { ARAR.forEach(function (r) { ARMORS.push(sl + ':' + k + ':' + r); }); }); });
 function isAog(id) { return /:aog$/.test(id); }
@@ -2692,7 +2715,7 @@ function wShopLock(id) {
   if (prev && !WEAPONS.some(function (x) { return x.tier === prev && weaponLv(x.id); })) return 'Own a ' + WTIER[prev].label + ' weapon first';
   return '';
 }
-var WDROP = { low: { common: 85, uncommon: 15 }, mid: { common: 40, uncommon: 45, rare: 15 }, high: { uncommon: 40, rare: 45, epic: 13, legend: 2 }, boss: { rare: 50, epic: 39, legend: 10, mythic: 1 } };
+var WDROP = { low: { common: 92, uncommon: 8 }, mid: { common: 70, uncommon: 22, rare: 8 }, high: { common: 30, uncommon: 45, rare: 20, epic: 4.5, legend: 0.5 }, boss: { uncommon: 20, rare: 50, epic: 25, legend: 4.5, mythic: 0.5 } };
 var SKILLS = {
   F: { name: 'Jericho Shout', req: 2, cd: 20, m: 6, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
   B: { name: 'Samson’s Cleave', req: 2, cd: 9, m: 2.5, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
@@ -2741,19 +2764,19 @@ function idleKill(st) {
   if (!I.kc) I.kc = {}; if (I.etype) I.kc[I.etype] = (I.kc[I.etype] || 0) + 1; if (el) { I.kc['el:' + el] = (I.kc['el:' + el] || 0) + 1; }
   I.gf += goldPerKill(s) * (el ? 3 : 1) * lm; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; st.gold += g; }
   var r = Math.random();
-  if (r < 0.06 * dm * (1 + bf.partDrop)) { var rc = rollRelic('common'), n1 = 1 + Math.floor(Math.random() * 2); applyParts(rc, n1); st.parts += n1; }
-  else if (r < 0.072 * dm * (1 + bf.partDrop)) { var rr = rollRelic('rare'); applyParts(rr, 1); st.parts += 1; }
+  if (r < 0.03 * dm * (1 + bf.partDrop)) { var rc = rollRelic('common'), n1 = 1 + Math.floor(Math.random() * 2); applyParts(rc, n1); st.parts += n1; }
+  else if (r < 0.034 * dm * (1 + bf.partDrop)) { var rr = rollRelic('rare'); applyParts(rr, 1); st.parts += 1; }
   if (Math.random() < 0.036 * dm * (1 + bf.silverDrop)) { I.silver++; st.silver++; }
-  if (Math.random() < 0.035 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
+  if (Math.random() < 0.015 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
   var prog = (wOffset() + s) / 2700;
-  if (Math.random() < 0.0075 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
+  if (Math.random() < 0.004 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
   if (el) {
     st.elites++; I.tot.elites = (I.tot.elites || 0) + 1;
-    var rc2 = rollRelic(Math.random() < 0.25 ? 'epic' : 'rare'), n2 = (3 + Math.floor(Math.random() * 4)) * lm; applyParts(rc2, n2); st.parts += n2;
+    var rc2 = rollRelic(Math.random() < 0.1 ? 'epic' : 'rare'), n2 = (3 + Math.floor(Math.random() * 4)) * lm; applyParts(rc2, n2); st.parts += n2;
     if (Math.random() < 0.35 * lm) st.armor.push(aogFrag(3 + Math.floor(Math.random() * 4)));
-    if (Math.random() < 0.25 * lm) st.armor.push(giveArmor(rollArmor(1)));
+    if (Math.random() < 0.12 * lm) st.armor.push(giveArmor(rollArmor(1)));
     I.silver += 2; st.silver += 2;
-    if (Math.random() < 0.03 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
+    if (Math.random() < 0.015 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
     log('Defeated an elite: ' + ELITES[el].label + ' ' + ENEMY_TYPES[I.etype]);
   }
   if (I.guard) {
@@ -3766,7 +3789,7 @@ function viewBacklog() {
     (done.length ? '<section class="panel"><div class="sec-head"><h2>Completed</h2></div><div class="list" style="margin-top:10px">' + done.slice(-8).reverse().map(function (it) { return '<div class="item"><div class="t" style="color:var(--muted);text-decoration:line-through">' + esc(it.title) + '</div><span class="stamp">DONE</span></div>'; }).join('') + '</div></section>' : '');
 }
 function relicCard(r) {
-  var rr = RAR[r.rarity], have = S.parts[r.id] || 0, done = have >= rr.need, started = have > 0, unob = r.rarity === 'unob';
+  var rr = RAR[r.rarity], have = S.parts[r.id] || 0, done = isComplete(r.id), full = have >= rr.need, started = have > 0 || done, unob = r.rarity === 'unob', gate = RGATE[r.rarity];
   var trophy = r.rarity === 'trophy', showName = started || unob, pct = Math.round(Math.min(have, rr.need) / rr.need * 100);
   var sk = unob ? 'mystical' : r.rarity, sc = S.scrap[sk] || 0, eqd = S.equip.indexOf(r.id) >= 0;
   var cls = 'relic ' + r.rarity + (done ? ' complete' : '') + (!showName ? ' locked' : '');
@@ -3775,8 +3798,14 @@ function relicCard(r) {
   if (started || (unob && false)) h += '<div class="rb">' + r.fx.concat(relicResist(r) ? [relicResist(r)] : []).map(function (e) { return '<span>' + esc(effText(e)) + '</span>'; }).join('') + '</div>';
   if (!showName) h += '<div class="rf">' + (trophy ? 'Dropped only by a weekly boss. Defeat it to claim it.' : r.rarity === 'armor' ? 'Dropped by elite enemies in idle battle.' : 'Locked. Find parts in chests.') + '</div>';
   else if (trophy) h += '<div class="pnum">Boss trophy · complete</div>';
-  else h += '<div class="pbar"><i style="width:' + pct + '%"></i></div><div class="pnum">' + Math.min(have, rr.need) + ' / ' + rr.need + ' parts' + (done ? ' · complete' : '') + '</div>';
-  if (showName && !done && !trophy && r.rarity !== 'armor') {
+  else if (done && gate) h += '<div class="pnum">Owned</div>';
+  else h += '<div class="pbar"><i style="width:' + pct + '%"></i></div><div class="pnum">' + Math.min(have, rr.need).toLocaleString() + ' / ' + rr.need.toLocaleString() + ' parts' + (done ? ' · complete' : '') + '</div>';
+  if (!done && full && gate) {
+    var why = gateWhy(r.rarity), ok = !why.length && S.gold >= gate.g;
+    h += '<button class="btn small chainbtn" data-act="relicbuy" data-id="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + icon('key') + ' Break the chains · ' + gate.g.toLocaleString() + ' G</button>' +
+      (why.length ? '<div class="pnum">' + esc(why.join(' · ')) + '</div>' : S.gold < gate.g ? '<div class="pnum">You have ' + S.gold.toLocaleString() + ' G</div>' : '');
+  }
+  if (showName && !full && !done && !trophy && r.rarity !== 'armor') {
     var can = sc > 0 && (unob || have >= 1);
     h += '<div class="craft-row"><button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="1"' + (can ? '' : ' disabled') + '>Craft +1</button>' +
       '<button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="10"' + (can ? '' : ' disabled') + '>+10</button>' +
@@ -3856,16 +3885,26 @@ function viewRelics() {
   var seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
   return seg + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
 }
+/* chained-lock overlay for a tier you can't unlock yet: two crossing chains and a padlock, in pixels */
+function chainSvg() {
+  var links = function (x1, y1, x2, y2) { var out = '', n = 14; for (var i = 0; i <= n; i++) { var t = i / n, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    out += '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (a + (i % 2 ? 90 : 0)).toFixed(1) + ')"><rect x="-5" y="-3" width="10" height="6" rx="3" fill="none" stroke="#1a1d24" stroke-width="3.4"/><rect x="-5" y="-3" width="10" height="6" rx="3" fill="none" stroke="#8a8f99" stroke-width="2"/><rect x="-3" y="-3" width="4" height="1" fill="#c9ced8"/></g>'; } return out; };
+  return '<svg viewBox="0 0 100 100" preserveAspectRatio="none" shape-rendering="crispEdges"><g opacity=".92">' + links(2, 2, 98, 98) + links(98, 2, 2, 98) + '</g></svg>' +
+    '<svg class="padlock" viewBox="0 0 16 18" shape-rendering="crispEdges"><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#1a1d24" stroke-width="3"/><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#9aa0aa" stroke-width="1.6"/><rect x="1" y="7" width="14" height="10" fill="#1a1d24"/><rect x="2" y="8" width="12" height="8" fill="#7a6a52"/><rect x="2" y="8" width="12" height="2" fill="#a8916c"/><rect x="7" y="10" width="2" height="2" fill="#1a1d24"/><rect x="7.5" y="12" width="1" height="2" fill="#1a1d24"/></svg>';
+}
 function viewRelicsCore() {
   var got = RELICS.filter(function (r) { return isComplete(r.id); }).length, startedN = RELICS.filter(function (r) { return (S.parts[r.id] || 0) > 0; }).length;
   var scraps = SCRAP_KINDS.map(function (k) { return '<span class="stat" style="--rr:var(' + RAR[k].v + ')">' + icon('gear') + RAR[k].label + ' Scrap: ' + (S.scrap[k] || 0) + '</span>'; }).join('');
   var groups = RAR_ORDER.slice().reverse().map(function (k) {
     var list = RELICS.filter(function (r) { return r.rarity === k; });
     var note = k === 'armor' ? 'The full armor of God (Ephesians 6). Dropped by elite enemies in idle battle, about 1 in 20 spawns from stage 2. 20 parts each.' : k === 'trophy' ? 'Dropped only by beating a weekly boss. One per boss, complete on the first win.' : k === 'unob' ? 'Not found in chests. Craft with Mystical Scrap only (' + RAR[k].need + ' parts each).' : RAR[k].need + ' parts to complete each relic.';
-    return '<section class="panel rgroup"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div><div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
+    var g = RGATE[k], why = gateWhy(k), locked = why.length > 0;
+    if (g) note = RAR[k].need.toLocaleString() + ' parts, then ' + g.g.toLocaleString() + ' G to break the chains' + (k === 'unob' ? '. Crafted with Mystical Scrap only' : '') + '.';
+    var lock = locked ? '<div class="chainlock" aria-hidden="true">' + chainSvg() + '</div><div class="lockreq"><b>' + icon('key') + ' Locked tier</b>' + why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '<span class="sub">You can still collect parts. Break the chains once these are done.</span></div>' : '';
+    return '<section class="panel rgroup' + (locked ? ' chained' : '') + '"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div>' + lock + '<div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Armory</h2><span class="sub">' + got + ' complete · ' + startedN + ' started · ' + RELICS.length + ' total</span></div>' +
-    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. Complete a relic to equip it.</p><div class="scraps">' + scraps + '</div></section>' + groups;
+    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. When every part is found, break the relic’s chains with Gold to own it. Each tier also needs a level and every relic of the tier below.</p><div class="scraps">' + scraps + '</div></section>' + groups;
 }
 function viewShop() {
   var t = todayStr();
@@ -4177,6 +4216,7 @@ document.addEventListener('click', function (e) {
   }
   else if (act === 'aequip') { var aid = b.getAttribute('data-id'), AR = ensureArmor(); if (AR.own[aid]) { AR.eq[aSlot(aid)] = aid; if (aogSet() && !S.weapons.own.w13) { S.weapons.own.w13 = 1; showText('THE WHOLE ARMOR OF GOD', 'All five pieces are on. The Sword of the Spirit is yours: equip it in the Armory.'); } var km2 = kmax(); if (S.knight.hp > km2) S.knight.hp = km2; persist(); render(); toast('Equipped ' + aName(aid)); } }
   else if (act === 'loginclaim') claimLogin();
+  else if (act === 'relicbuy') buyRelic(b.getAttribute('data-id'));
   else if (act === 'loginopen') showLogin();
   else if (act === 'bounty') claimBounty(b.getAttribute('data-id'));
   else if (act === 'wequip') equipWeapon(b.getAttribute('data-id'));
