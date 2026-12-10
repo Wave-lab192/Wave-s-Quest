@@ -578,3 +578,13 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .cico { width: 18px; height: 18px; vertical-align: -5px; margin-right: 5px; image-rendering: pixelated; }
 .chip.realm { display: inline-flex; align-items: center; }
 .chipb .cico { width: 14px; height: 14px; vertical-align: -3px; margin-right: 4px; }
+
+/* update 26: juice */
+#fxLayer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; image-rendering: pixelated; }
+.bump { animation: bump .28s ease-out; display: inline-block; }
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.35); filter: brightness(1.6); } 100% { transform: scale(1); } }
+.cb-line .bar.bump { animation: barbump .28s ease-out; display: block; }
+@keyframes barbump { 35% { filter: brightness(1.7); box-shadow: 0 0 8px #7fd0ff; } }
+.btn, .tb, .chipb { transition: transform .06s; }
+.tb:active, .chipb:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) { .bump, .cb-line .bar.bump { animation: none; } }
