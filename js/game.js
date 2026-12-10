@@ -570,7 +570,8 @@ var SHOP = [
 
 var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
 var need = function (L) { return 80 + 20 * L; };
-function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < 99) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
+var LV_CAP = 200; // update 30: raised from 99 so the stage gates can run for years
+function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < LV_CAP) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
 function titleFor(L) { var t = TITLES[0][1]; TITLES.forEach(function (x) { if (L >= x[0]) t = x[1]; }); return t; }
 
 /* ---------- state ---------- */
@@ -619,6 +620,7 @@ function hydrate(obj) {
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
+  if (!s.relicBp) s.relicBp = {};
   if (!s.ecoMig) { RELICS.forEach(function (r) { if (OLD_NEED[r.rarity] && (s.parts[r.id] || 0) >= OLD_NEED[r.rarity]) s.relicOwn[r.id] = 1; }); s.ecoMig = 1; }
   if (s.backlog && s.backlog.length) {
     s.custom = s.custom || [];
@@ -646,8 +648,19 @@ function remoteWins(r, l) {
   var rr = r.resetAt || 0, lr = l.resetAt || 0;
   if (rr !== lr) return rr > lr;
   if ((r.xp || 0) !== (l.xp || 0)) return (r.xp || 0) > (l.xp || 0);
+  // update 30: same XP. If another device saved since this one last synced, its save wins: a device waking up
+  // with an old copy (chest still closed, idle clock hours behind) must not overwrite newer play just because it saved last.
+  if (syncBase && (r.savedAt || 0) > syncBase) return true;
+  if (syncBase && (r.savedAt || 0) <= syncBase) return false;
   return (r.savedAt || 0) > (l.savedAt || 0);
 }
+var syncBase = 0; try { syncBase = +localStorage.getItem(LS + '-base') || 0; } catch (e) {}
+function setBase(t) { syncBase = t || 0; try { localStorage.setItem(LS + '-base', String(syncBase)); } catch (e) {} }
+/* hold idle catch-up until the cloud copy has arrived, so a waking device doesn't count hours you spent on another one */
+var cloudWait = 0;
+function holdForCloud(ms) { cloudWait = performance.now() + ms; }
+function cloudHeld() { return cloudWait && performance.now() < cloudWait; }
+function releaseCloud() { var was = cloudHeld(); cloudWait = 0; if (was) catchUp(); }
 var LSB = LS + '-best', bestRemote = null, bestRef = null;
 function readBest() { try { return JSON.parse(localStorage.getItem(LSB) || 'null'); } catch (e) { return null; } }
 function keepBest() {
@@ -670,7 +683,8 @@ function flush() {
   withTimeout(remote.get(), 8000).then(function (snap) {
     var r = snap && snap.exists ? snap.data() : null;
     if (r && remoteWins(r, S)) { saving = false; adoptRemote(r, false, true); return; }
-    return remote.set(JSON.parse(JSON.stringify(S))).then(function () { syncState = 'cloud'; }, function () { syncState = 'local'; });
+    var out = JSON.parse(JSON.stringify(S));
+    return remote.set(out).then(function () { syncState = 'cloud'; setBase(out.savedAt); }, function () { syncState = 'local'; });
   }).catch(function () { syncState = 'local'; }).then(function () {
     saving = false; paintSync(); if (dirty) flush();
   });
@@ -688,7 +702,7 @@ function connectClaude() {
   }).then(function (db) {
     if (!db || !uid) return;
     return attachCloud(db.collection('data/users/' + uid).doc('save'), db.collection('data/users/' + uid).doc('best'));
-  }).catch(function () {});
+  }).catch(function () {}).then(releaseCloud);
 }
 /* update 21: Firebase cloud save for the GitHub version (js/cloud.js). Same rules as the Claude db:
    read first, more progress wins, best-save backup kept in the cloud too. */
@@ -699,8 +713,8 @@ function connectFirebase() {
     if (u) {
       // one-time safety copy of this device's save, taken the first time it meets the cloud
       try { if (S.savedAt && !localStorage.getItem(LS + '-precloud')) localStorage.setItem(LS + '-precloud', JSON.stringify(S)); } catch (e) {}
-      attachCloud(WQ_CLOUD.ref('save'), WQ_CLOUD.ref('best'));
-    } else detachCloud();
+      attachCloud(WQ_CLOUD.ref('save'), WQ_CLOUD.ref('best')).then(releaseCloud);
+    } else { detachCloud(); releaseCloud(); }
     if (tab === 'settings') render(); else paintSync();
   });
   WQ_CLOUD.boot().then(function (ok) { if (!ok) { cloudMsg = 'Cloud save could not load. Your progress is still safe on this device.'; if (tab === 'settings') render(); } });
@@ -718,13 +732,13 @@ function attachCloud(ref, best) {
     var r = snap.exists ? snap.data() : null;
     if (r && remoteWins(r, S)) {
       var needsMig = !r.ver;
-      S = hydrate(JSON.parse(JSON.stringify(r)));
+      S = hydrate(JSON.parse(JSON.stringify(r))); setBase(r.savedAt);
       try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
       if (needsMig) persist();
       settle(); render(); welcome();
     } else if (S.savedAt) { dirty = true; flush(); }
     syncState = 'cloud'; paintSync();
-    listen();
+    listen(); releaseCloud();
   }).catch(function () {});
 }
 function cloudPanel() {
@@ -745,7 +759,7 @@ function adoptRemote(r, quiet, force) {
   if (!r || r.v !== 1) return false;
   if (!remoteWins(r, S)) { if (remote && (r.savedAt || 0) !== (S.savedAt || 0) && !saving && !dirty) { dirty = true; flush(); } return false; }
   if (!force && (dirty || saving || (typeof spinning !== 'undefined' && spinning))) return false;
-  S = hydrate(JSON.parse(JSON.stringify(r)));
+  S = hydrate(JSON.parse(JSON.stringify(r))); setBase(r.savedAt);
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   render();
   if (!quiet) toast('Synced from your other device', false);
@@ -757,9 +771,9 @@ function listen() {
     unlisten = remote.onSnapshot(function (snap) { if (snap && snap.exists) adoptRemote(snap.data()); }, function () { unlisten = null; });
   } catch (e) { unlisten = null; }
 }
-function pullRemote() {
-  if (!remote) return;
-  withTimeout(remote.get(), 8000).then(function (snap) { if (snap && snap.exists) adoptRemote(snap.data()); if (!unlisten) listen(); }).catch(function () {});
+function pullRemote(done) {
+  if (!remote) { if (done) done(); return; }
+  withTimeout(remote.get(), 8000).then(function (snap) { if (snap && snap.exists) adoptRemote(snap.data(), false, true); if (!unlisten) listen(); }).catch(function () {}).then(function () { if (done) done(); });
 }
 
 /* ---------- relic, buff and gold helpers ---------- */
@@ -772,9 +786,20 @@ function gateWhy(rar) {
   if (g.below) { var bl = RELICS.filter(function (r) { return r.rarity === g.below; }), own = bl.filter(function (r) { return isComplete(r.id); }).length; if (own < bl.length) out.push('Own all ' + bl.length + ' ' + RAR[g.below].label + ' relics (' + own + '/' + bl.length + ')'); }
   return out;
 }
+/* update 30: relic blueprints. Every relic you don't own yet also needs its Blueprint, and Blueprints are
+   super rare: about 1 in 60 daily chests, 1 in 15 boss chests, almost never from enemies. */
+var RBP_CHANCE = { wooden: 1 / 60, silver: 1 / 60, golden: 1 / 45, level: 1 / 40, chain: 1 / 30, boss: 1 / 15 };
+function hasRbp(id) { return !!(S.relicBp && S.relicBp[id]); }
+function dropRelicBp(rar) {
+  if (!S.relicBp) S.relicBp = {};
+  var pool = RELICS.filter(function (r) { return r.rarity === rar && RGATE[r.rarity] && !isComplete(r.id) && !hasRbp(r.id); });
+  if (!pool.length) return null;
+  var r = rand(pool); S.relicBp[r.id] = 1; log('BLUEPRINT FOUND: ' + r.name); return r;
+}
 function buyRelic(id) {
   var r = RBY[id], g = r && RGATE[r.rarity]; if (!g || isComplete(id)) return;
   if (!partsFull(id)) { toast('Fill all ' + RAR[r.rarity].need + ' parts first.'); return; }
+  if (!hasRbp(id)) { toast('You still need the Blueprint for this relic.'); return; }
   var why = gateWhy(r.rarity); if (why.length) { toast(why[0] + '.'); return; }
   if (S.gold < g.g) { toast('You need ' + g.g.toLocaleString() + ' G to break these chains.'); return; }
   undoSnap = JSON.stringify(S); S.gold -= g.g; S.relicOwn[id] = 1; log('Broke the chains on ' + r.name + ' for ' + g.g + ' G');
@@ -1256,6 +1281,7 @@ function openChest(cid) {
   S.chests.splice(i, 1);
   var res = applyParts(relic, n);
   res.chest = chest;
+  if (Math.random() < (RBP_CHANCE[key] || 1 / 60) * (1 + buffs().luck)) res.bp = dropRelicBp(rollRarity(chest));
   if (key === 'boss') { ensureIdle(); var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); log('Boss chest gear: ' + wmsg); setTimeout(function () { toast('The boss chest also held a weapon. ' + wmsg + '!'); }, 7000); }
   log('Opened a ' + chestLabel(chest).toLowerCase() + ': +' + n + ' parts of ' + relic.name);
   persist(); render(); chestIntro(res);
@@ -1451,6 +1477,7 @@ function showSpin(res) {
     strip.style.transform = 'translateX(' + (-target) + 'px)';
     var win = strip.querySelector('.win'); if (win) win.classList.add('lit');
     var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100), notes = '';
+    if (res.bp) notes += '<div class="note good bpnote">📜 BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
     if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
     if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
     if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + rr.label + ' Scrap from overflow parts</div>';
@@ -2437,6 +2464,13 @@ function worldN() { return Math.max(1, Math.min(WORLDS.length, (S && S.world && 
 function wHp() { return Math.pow(1.8, worldN() - 1); }
 function wLoot() { return (1 + 0.6 * (worldN() - 1)) * (1 + 0.25 * jubN()); }
 function wDmg() { return 1 + 0.25 * (worldN() - 1); }
+/* update 30: stage level-gates. The idle fight never stops, but the next stage only opens at its level:
+   1 level for every 14 stages, counted across all worlds (World 6's last stage needs about level 193). */
+var GATE_STEP = 14;
+function globalStage(n, st) { var g = 0; for (var i = 1; i < n; i++) g += wLen(i); return g + st; }
+function stageLv(n, st) { return 1 + Math.floor(globalStage(n, st) / GATE_STEP); }
+function nextGateLv() { var I = S.idle, n = worldN(); return I.stage < wLen() ? stageLv(n, I.stage + 1) : (n < WORLDS.length ? stageLv(n + 1, 1) : 0); }
+function stageGated() { var L = levelInfo(S.xp).level, need = nextGateLv(); return need > L ? need : 0; }
 function advanceWorld() {
   if (!S.world) S.world = { n: 1 };
   ensureIdle();
@@ -2558,6 +2592,7 @@ function stageStrip() {
   if (I.guard) txt = '<b>Guardian!</b> ' + esc(ENEMY_TYPES[I.etype]) + ' · weak to ' + R[EWEAK[I.etype] || 'F'].klass;
   else if (nxt >= 0) { var e = ELITES[p[nxt]], ok = e.counter && e.counter === c; txt = (nxt === I.kills ? '<b>Now:</b> ' : '<b>Next:</b> ') + e.icon + ' ' + e.label + (nxt === I.kills ? '' : ' in ' + (nxt - I.kills)) + (e.counter ? ' · counter: ' + R[e.counter].klass + (ok ? ' ✓' : '') : ''); }
   else txt = isGuardStage() ? 'Guardian waits at the end of this stage' : 'No elites left in this stage';
+  var gl = stageGated(); if (gl) txt = '<b>🔒 Stage ' + (I.stage + 1 <= wLen() ? I.stage + 1 : 'ahead') + ' needs level ' + gl + '.</b> Farming this stage until then · ' + txt;
   return '<div class="sstrip" id="sstrip"><div class="sbar"><i style="width:' + (I.kills / KILLS_PER_STAGE * 100).toFixed(1) + '%"></i>' + marks + '</div><div class="stxt"><span>' + txt + '</span><span class="stance" title="' + esc(STANCE[c]) + '">' + R[c].klass + ' stance' + (fullStance() ? ' · FULL' : '') + '</span></div></div>';
 }
 function updateStrip() { var el = document.getElementById('sstrip'); if (el) el.outerHTML = stageStrip(); }
@@ -2575,7 +2610,7 @@ var WROSTER = [
 var WGUARD = ['courtserpent', 'fieryserpent', 'anakim', 'serpent', 'champion', 'giant'];
 var GUARD_EVERY = 50;
 function bandOf(stage) { return WROSTER[Math.min(WROSTER.length, worldN()) - 1]; }
-function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen(); }
+function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen() && !stageGated(); }
 function enemyMax() { var el = S.idle.elite && ELITES[S.idle.elite] ? S.idle.elite : null; return isWB() ? wbMax() : stageHp(S.idle.stage) * (S.idle.guard ? 20 : el === 'buffed' ? 5 : el ? 3 : 1); }
 function spawnEnemy() { var I = S.idle; I.guard = false; if (I.stage >= wLen()) { I.etype = null; I.elite = null; I.ehp = wbMax(); return; } if (isGuardStage() && I.kills === KILLS_PER_STAGE - 1) { I.etype = WGUARD[worldN() - 1]; I.elite = null; I.guard = true; I.ehp = enemyMax(); return; } I.etype = rand(bandOf(I.stage)); I.elite = stagePlan(I.stage)[I.kills] || null; I.ehp = enemyMax(); }
 function enemyStrike() {
@@ -2767,27 +2802,29 @@ function idleKill(st) {
   if (r < 0.03 * dm * (1 + bf.partDrop)) { var rc = rollRelic('common'), n1 = 1 + Math.floor(Math.random() * 2); applyParts(rc, n1); st.parts += n1; }
   else if (r < 0.034 * dm * (1 + bf.partDrop)) { var rr = rollRelic('rare'); applyParts(rr, 1); st.parts += 1; }
   if (Math.random() < 0.036 * dm * (1 + bf.silverDrop)) { I.silver++; st.silver++; }
-  if (Math.random() < 0.015 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
+  if (Math.random() < 0.0075 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
   var prog = (wOffset() + s) / 2700;
-  if (Math.random() < 0.004 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
+  if (Math.random() < 0.002 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
   if (el) {
     st.elites++; I.tot.elites = (I.tot.elites || 0) + 1;
+    if (Math.random() < 0.0005 * lm) { var ebp = dropRelicBp(Math.random() < 0.85 ? 'common' : 'rare'); if (ebp) { st.bps = (st.bps || []).concat(ebp.name); if (ARENA) toast('📜 An elite dropped a Blueprint: ' + ebp.name + '!'); } }
     var rc2 = rollRelic(Math.random() < 0.1 ? 'epic' : 'rare'), n2 = (3 + Math.floor(Math.random() * 4)) * lm; applyParts(rc2, n2); st.parts += n2;
     if (Math.random() < 0.35 * lm) st.armor.push(aogFrag(3 + Math.floor(Math.random() * 4)));
-    if (Math.random() < 0.12 * lm) st.armor.push(giveArmor(rollArmor(1)));
+    if (Math.random() < 0.06 * lm) st.armor.push(giveArmor(rollArmor(1)));
     I.silver += 2; st.silver += 2;
-    if (Math.random() < 0.015 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
+    if (Math.random() < 0.0075 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
     log('Defeated an elite: ' + ELITES[el].label + ' ' + ENEMY_TYPES[I.etype]);
   }
   if (I.guard) {
     var gn = ENEMY_TYPES[I.etype], gg = 100 * worldN(); I.kc['g:' + I.etype] = (I.kc['g:' + I.etype] || 0) + 1;
     S.gold += gg; st.gold += gg; S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() });
-    var bpm = giveWeapon(rollWeapon(worldN() === 1 ? 'mid' : worldN() === 2 ? 'high' : 'boss'));
+    var bpm = Math.random() < 0.35 ? giveWeapon(rollWeapon(worldN() === 1 ? 'mid' : worldN() === 2 ? 'high' : 'boss')) : 'no weapon this time';
+    if (Math.random() < 0.01) { var gbp = dropRelicBp(Math.random() < 0.7 ? 'common' : 'rare'); if (gbp) { st.bps = (st.bps || []).concat(gbp.name); bpm += ', and a Blueprint: ' + gbp.name; } }
     st.guards.push(gn); st.weapons.push(bpm); I.guard = false;
     log('Guardian defeated: ' + gn + '. ' + bpm);
     if (ARENA) setTimeout(function () { toast('Guardian down: ' + gn + '! +' + gg + ' G, a chest, and ' + bpm + '.'); }, 1200);
   }
-  if (I.stage < wLen()) { I.kills++; if (I.kills >= KILLS_PER_STAGE) { I.stage++; I.kills = 0; st.stage = I.stage; if (I.stage % 10 === 0 || I.stage === wLen()) log('Idle: reached stage ' + I.stage + ' of ' + wLen() + (I.stage === wLen() ? '. The World Boss awaits' : '')); } }
+  if (I.stage < wLen()) { I.kills++; if (I.kills >= KILLS_PER_STAGE && stageGated()) { I.kills = 0; st.gated = stageGated(); } else if (I.kills >= KILLS_PER_STAGE) { I.stage++; I.kills = 0; st.stage = I.stage; if (I.stage % 10 === 0 || I.stage === wLen()) log('Idle: reached stage ' + I.stage + ' of ' + wLen() + (I.stage === wLen() ? '. The World Boss awaits' : '')); } }
   spawnEnemy();
 }
 function idleAdvance(sec, st) {
@@ -2834,7 +2871,7 @@ function idleHit(dmg, kind) {
   return st;
 }
 function idleTick() {
-  if (!S || document.hidden) return;
+  if (!S || document.hidden || cloudHeld()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap > 90) { catchUp(); return; }
   I.last = now; if (gap <= 0) return;
@@ -2872,6 +2909,7 @@ function idleTick() {
   if (I.stage !== before || found.length || now - idleSaveAt > 30000) { idleSaveAt = now; persist(); }
 }
 function catchUp() {
+  if (cloudHeld()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap < 60) { I.last = now; return; }
   var k = knightInit(), st = newStats(), from = I.stage, fought = 0, camped = 0, campAt = -1, KM = kmax(), b = buffs();
@@ -3800,8 +3838,9 @@ function relicCard(r) {
   else if (trophy) h += '<div class="pnum">Boss trophy · complete</div>';
   else if (done && gate) h += '<div class="pnum">Owned</div>';
   else h += '<div class="pbar"><i style="width:' + pct + '%"></i></div><div class="pnum">' + Math.min(have, rr.need).toLocaleString() + ' / ' + rr.need.toLocaleString() + ' parts' + (done ? ' · complete' : '') + '</div>';
+  if (!done && gate && showName) h += '<div class="pnum bpline' + (hasRbp(r.id) ? ' got' : '') + '">📜 Blueprint: ' + (hasRbp(r.id) ? 'found ✓' : 'not found yet (super rare chest drop)') + '</div>';
   if (!done && full && gate) {
-    var why = gateWhy(r.rarity), ok = !why.length && S.gold >= gate.g;
+    var why = gateWhy(r.rarity).concat(hasRbp(r.id) ? [] : ['Find its Blueprint']), ok = !why.length && S.gold >= gate.g;
     h += '<button class="btn small chainbtn" data-act="relicbuy" data-id="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + icon('key') + ' Break the chains · ' + gate.g.toLocaleString() + ' G</button>' +
       (why.length ? '<div class="pnum">' + esc(why.join(' · ')) + '</div>' : S.gold < gate.g ? '<div class="pnum">You have ' + S.gold.toLocaleString() + ' G</div>' : '');
   }
@@ -3892,7 +3931,7 @@ function viewRelicsCore() {
     var list = RELICS.filter(function (r) { return r.rarity === k; });
     var note = k === 'armor' ? 'The full armor of God (Ephesians 6). Dropped by elite enemies in idle battle, about 1 in 20 spawns from stage 2. 20 parts each.' : k === 'trophy' ? 'Dropped only by beating a weekly boss. One per boss, complete on the first win.' : k === 'unob' ? 'Not found in chests. Craft with Mystical Scrap only (' + RAR[k].need + ' parts each).' : RAR[k].need + ' parts to complete each relic.';
     var g = RGATE[k], why = gateWhy(k), locked = why.length > 0;
-    if (g) note = RAR[k].need.toLocaleString() + ' parts, then ' + g.g.toLocaleString() + ' G to break the chains' + (k === 'unob' ? '. Crafted with Mystical Scrap only' : '') + '.';
+    if (g) note = RAR[k].need.toLocaleString() + ' parts + its Blueprint, then ' + g.g.toLocaleString() + ' G to break the chains' + (k === 'unob' ? '. Crafted with Mystical Scrap only' : '') + '.';
     var lock = locked ? '<div class="lockreq"><b>' + icon('key') + ' Locked tier</b>' + why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '<span class="sub">You can still collect parts. Break the chains once these are done.</span></div>' : '';
     return '<section class="panel rgroup' + (locked ? ' chained' : '') + '"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div>' + lock + '<div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
   }).join('');
@@ -3950,6 +3989,15 @@ function viewStats() {
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>';
 }
 /* update 27: Settings tab. Sound, art style, cloud save, backups and reset moved out of Status. */
+var relicResetArm = false;
+function resetRelics() {
+  try { localStorage.setItem(LS + '-prerelicreset', JSON.stringify(S)); } catch (e) {}
+  undoSnap = JSON.stringify(S);
+  RELICS.forEach(function (r) { if (RGATE[r.rarity]) { delete S.parts[r.id]; var i = S.equip.indexOf(r.id); if (i >= 0) S.equip[i] = null; } });
+  S.relicOwn = {}; S.relicBp = {}; S.scrap = {}; relicResetArm = false;
+  log('Started relics over: every relic, part, blueprint and Scrap back to zero'); persist(); render();
+  showText('RELICS RESET', 'Every relic, part, blueprint and Scrap is back to zero. Your level, Gold, weapons, armor and trophies are untouched. A backup was saved on this device.');
+}
 function viewSettings() {
   return '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
     '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
@@ -3957,6 +4005,7 @@ function viewSettings() {
     '<p class="sub" style="color:var(--muted);font-size:13px">Calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites. Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
     restorePanel() + safePanel(cloudPanel) + savePanel() +
+    '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
     '<section class="panel danger"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>';
 }
 function render() {
@@ -4210,6 +4259,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'aequip') { var aid = b.getAttribute('data-id'), AR = ensureArmor(); if (AR.own[aid]) { AR.eq[aSlot(aid)] = aid; if (aogSet() && !S.weapons.own.w13) { S.weapons.own.w13 = 1; showText('THE WHOLE ARMOR OF GOD', 'All five pieces are on. The Sword of the Spirit is yours: equip it in the Armory.'); } var km2 = kmax(); if (S.knight.hp > km2) S.knight.hp = km2; persist(); render(); toast('Equipped ' + aName(aid)); } }
   else if (act === 'loginclaim') claimLogin();
   else if (act === 'relicbuy') buyRelic(b.getAttribute('data-id'));
+  else if (act === 'relicreset') { if (relicResetArm) resetRelics(); else { relicResetArm = true; render(); setTimeout(function () { if (relicResetArm) { relicResetArm = false; if (tab === 'settings') render(); } }, 5000); } }
   else if (act === 'loginopen') showLogin();
   else if (act === 'bounty') claimBounty(b.getAttribute('data-id'));
   else if (act === 'wequip') equipWeapon(b.getAttribute('data-id'));
@@ -4257,13 +4307,17 @@ document.addEventListener('input', function (e) {
   else if (e.target.id === 'volMusic') { S.vol.music = e.target.value / 100; setMusicVol(); }
 });
 document.addEventListener('change', function (e) { if (e.target.id === 'bkfilein' && e.target.files && e.target.files[0]) { var fr = new FileReader(); fr.onload = function () { var ta = document.getElementById('bkin'); if (ta) ta.value = String(fr.result || ''); bkArm = 0; bkLoad(); }; fr.readAsText(e.target.files[0]); return; } if (e.target.id === 'volSfx') { persist(); beep(1); } else if (e.target.id === 'volMusic') persist(); });
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { settle(); render(); pullRemote(); setTimeout(catchUp, 400); } else if (S && S.idle) { persist(); } });
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) { settle(); render(); if (remote) { holdForCloud(9000); pullRemote(releaseCloud); } else setTimeout(catchUp, 400); }
+  else if (S && S.idle) { persist(); }
+});
 
 settle();
 if (justMigrated) persist();
 render();
 welcome();
 try { if ($('#ov').hidden) newChapterCheck(); } catch (e) {}
+if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled())) holdForCloud(12000);
 connect();
 var lastBP = -1;
 setInterval(idleTick, 250);
