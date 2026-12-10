@@ -573,3 +573,8 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .qopt.wrong, .qopt.wrong:disabled { border-color: #c62828; color: #8e1b1b; background: #f8d7d7; opacity: 1; }
 .qwhy { font-size: 13px; line-height: 1.45; color: var(--muted, #aaa); margin: 8px 0 0; }
 #fleeLeft { font-variant-numeric: tabular-nums; }
+
+/* update 24: class icons on quest chips */
+.cico { width: 18px; height: 18px; vertical-align: -5px; margin-right: 5px; image-rendering: pixelated; }
+.chip.realm { display: inline-flex; align-items: center; }
+.chipb .cico { width: 14px; height: 14px; vertical-align: -3px; margin-right: 4px; }

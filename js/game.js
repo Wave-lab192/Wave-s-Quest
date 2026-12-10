@@ -76,6 +76,16 @@ var R = {
   F: { name: 'Faith', cls: 'faith', klass: 'Paladin' }, B: { name: 'Body', cls: 'body', klass: 'Brawler' }, M: { name: 'Mind', cls: 'mind', klass: 'Tech' },
   C: { name: 'Craft', cls: 'craft', klass: 'Engineer' }, K: { name: 'Kindness', cls: 'kind', klass: 'Medic' }, T: { name: 'Treasury', cls: 'treasury', klass: 'Merchant' }
 };
+/* update 24: class icons (16x16 pixel art), shown on every quest card */
+var CLASS_ICONS = {
+  F: { pal: { o: '#0b0d14', w: '#f2f6ff', s: '#9aa3b2', g: '#f2c14e', G: '#c98a1e' }, rows: ['................', '.oooooooooooooo.', '.owwwwwggwwwwso.', '.owwwwwggwwwwso.', '.owwwwwggwwwwso.', '.owggggggggggso.', '.owGGGGggGGGGso.', '.owwwwwggwwwwso.', '.owwwwwggwwwwso.', '..owwwwggwwwso..', '..owwwwggwwwso..', '...owwwGGwwso...', '....owwwwsso....', '.....owwsso.....', '......osso......', '.......oo.......'] },
+  B: { pal: { o: '#0b0d14', R: '#d8382f', L: '#ff6a5f', D: '#8a1a20', B: '#f0e6d0', b: '#c8b8a0' }, rows: ['................', '................', '..ooooooooooooo.', '..oLLoLLoLLoLLo.', '..oRRoRRoRRoRRo.', '..oRRoRRoRRoRRo.', '..oDDoDDoDDoDDo.', '.ooRRRRRRRRRRRo.', '.oLLLLoRRRRRRRo.', '.oRRRRoRRRRRRRo.', '..ooooRRRRRRRRo.', '...oRRRRRRRRRDo.', '...oDDDDDDDDDDo.', '...oBBBBBBBBBBo.', '...oBbBbBbBbBbo.', '...oooooooooooo.'] },
+  M: { pal: { o: '#0b0d14', U: '#1e3f8a', B: '#3a78e0', c: '#7ff6ff', w: '#ffffff', P: '#9aa3b2' }, rows: ['................', '....P.P.P.P.....', '....P.P.P.P.....', '..oooooooooooo..', 'PPoUUUUUUUUUUoPP', '..oUBBBBBBBBUo..', 'PPoUBccccccBUoPP', '..oUBcwwwwcBUo..', 'PPoUBcwwwwcBUoPP', '..oUBccccccBUo..', 'PPoUBBBBBBBBUoPP', '..oUUUUUUUUUUo..', '..oooooooooooo..', '....P.P.P.P.....', '....P.P.P.P.....', '................'] },
+  C: { pal: { o: '#0b0d14', O: '#ff9a3c', F: '#c0641a', f: '#ffd0a0' }, rows: ['......oooo......', '......ofOo......', '..oo..ofOo..oo..', '.ofOooOOOOooOOo.', '.ofOOOOOOOOOOOo.', '..ofOOooooOOOo..', 'ooOOOo....oOOOoo', 'ofOOOo....oOOFFo', 'oOOOOo....oOFFFo', 'ooOOOo....oFFFoo', '..oOOFooooFFFo..', '.oOFFFFFFFFFFFo.', '.oFFooFFFFooFFo.', '..oo..oFFo..oo..', '......oFFo......', '......oooo......'] },
+  K: { pal: { o: '#0b0d14', K: '#ff7ac8', k: '#ffd0ea', D: '#c0407a', w: '#ffffff' }, rows: ['................', '..oooo....oooo..', '.oKKKKo..oKKKKo.', 'oKkKKKKooKKKKKKo', 'oKkKKKKwwKKKKKKo', 'oKKKKKKwwKKKKKKo', 'oKKKKwwwwwwKKKKo', 'oKKKKwwwwwwKKKKo', '.oKKKKKwwKKKKKo.', '.oKKKKKwwKKKKKo.', '..oKKKKKKKKKKo..', '...oKKKKKKKKo...', '....oDKKKKDo....', '.....oDKKDo.....', '......oDDo......', '.......oo.......'] },
+  T: { pal: { o: '#0b0d14', N: '#8a4ad0', n: '#c08af0', D: '#4a2a6a', Y: '#ffe27a', G: '#f2b52e' }, rows: ['......oooo......', '.....oNNNNo.....', '......oGGo......', '.....oNNNNo.....', '....oNnNNNNo....', '...oNnNNNNNNo...', '..oNnNNYYNNNNo..', '.oNnNYGGYNNNNNo.', '.oNNNYGGYNNNNNo.', '.oNNNNYYNNNNNNo.', '.oNNNNNNNNNNNNo.', '.oNNNNNNNNNNNDo.', '..oNNNNNNNNNDo..', '...oDDDDDDDDo...', '....oooooooo....', '................'] }
+};
+function classIcon(k, cls) { var c = CLASS_ICONS[k]; return c ? pixSvg('cls:' + k, c.rows, c.pal, 'cico' + (cls ? ' ' + cls : '')) : ''; }
 var TIER = { e: ['Easy', 10], g: ['Goofy', 15], m: ['Medium', 25], h: ['Hard', 50], s: ['Wildcard', 30], x: ['Epic', 100], a: ['Anchor', 20] };
 var GOLD = { e: 10, g: 15, m: 20, s: 25, h: 40, x: 60, a: 20 };
 var REROLL_COST = 15;
@@ -1462,6 +1472,33 @@ function silhouette(key, src, col) {
   g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
   return (_spr[k] = c);
 }
+/* update 24: HD sprites made from Wave's painted art (js/art_hd.js). Classic art stays as the fallback. */
+var HD = window.WQ_HD || null, HDIMG = {}, _blank = null;
+function hdOn() { return !!HD && !(S && S.classicArt); }
+function blankSprite() { if (!_blank) { _blank = document.createElement('canvas'); _blank.width = 64; _blank.height = 64; } return _blank; }
+function hdKnightKey() {
+  if (!S || !S.armor || !S.armor.eq) return 'base'; var n = {};
+  ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) { var k = aSet(id); n[k] = (n[k] || 0) + 1; } });
+  var best = 'base', bn = 2; Object.keys(n).forEach(function (k) { if (n[k] > bn && HD.knight[k]) { best = k; bn = n[k]; } }); return best;
+}
+function hdOf(b) {
+  if (!hdOn() || !b) return null; var id = b.id || '', m;
+  if (HD.boss[id]) return { s: HD.boss[id] };
+  if ((m = /^wb:(\d+)/.exec(id))) return HD.wboss[+m[1] - 1] ? { s: HD.wboss[+m[1] - 1] } : null;
+  if ((m = /^e:([a-z]+)(?::([a-z]+))?/.exec(id)) && HD.foe[m[1]]) return { s: HD.foe[m[1]], elite: m[2] };
+  return null;
+}
+function tintPal(pal, col, f) { var p = {}; Object.keys(pal).forEach(function (k) { p[k] = k === 'o' ? pal[k] : mixHex(pal[k], col, f); }); return p; }
+function hdScene(wi, mode) {
+  var k = wi + ':' + (mode === 'day' || mode === 'guard' ? 'day' : 'night'), src = HD.scene[k]; if (!src) return null;
+  var im = HDIMG[k]; if (!im) { im = HDIMG[k] = new Image(); im.src = src; }
+  if (!im.complete || !im.naturalWidth) return null;
+  var key = 'hd:' + wi + ':' + mode; if (SCENE_CACHE[key]) return SCENE_CACHE[key];
+  var cv = document.createElement('canvas'); cv.width = 320; cv.height = 128; var g = cv.getContext('2d'); g.drawImage(im, 0, 0, 320, 128);
+  g.fillStyle = 'rgba(10,14,28,0.16)'; g.fillRect(0, 0, 320, 128); // a touch darker so the fighters pop
+  if (mode === 'guard' || mode === 'boss') { g.globalCompositeOperation = 'multiply'; g.fillStyle = mode === 'guard' ? '#f0a070' : '#c04050'; g.fillRect(0, 0, 320, 128); g.globalCompositeOperation = 'source-over'; }
+  return (SCENE_CACHE[key] = cv);
+}
 function knightTier(L) { return L >= 16 ? 2 : L >= 8 ? 1 : 0; }
 function mixHex(h, t, f) { var a = [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }), b = [1, 3, 5].map(function (i) { return parseInt(t.substr(i, 2), 16); }); return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * f).toString(16)).slice(-2); }).join(''); }
 function ramp4(base) { return [mixHex(base, '#000000', 0.38), base, mixHex(base, '#ffffff', 0.28), mixHex(base, '#ffffff', 0.6)]; }
@@ -1491,12 +1528,12 @@ function knightColor(L, mt) {
   return (R4[m] || KR[m] || steel)[i];
 }
 function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? aSet(id) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : ''); }
-function knightSprite(L) { var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
-function bossSprite(b) { return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
+function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(), hs = HD.knight[hk]; return sprite('hdk:' + hk, hs.rows, hs.pal, true); } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
+function bossSprite(b) { var h = hdOf(b); if (h) return sprite('hd:' + b.id, h.s.rows, h.elite && ELITES[h.elite] ? tintPal(h.s.pal, ELITES[h.elite].pal.b, 0.35) : h.s.pal, true); return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
 function eyesOnly(rows) { return rows.map(function (r) { return r.replace(/[^e]/g, '.'); }); }
-function bossEyes(b, fr) { if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
-function bossSprite2(b) { return sprite('b2:' + b.id, b.art2, palFromMap(b.map, b.pal), true); }
-function knightEyes(L) { return sprite('ke64' + (L >= 10 ? 'g' : '') + (L >= 5 ? 'c' : ''), eyesOnly(knightVariant(L).rows), { e: L >= 10 ? '#5df2ff' : '#9fe7ff' }, true); }
+function bossEyes(b, fr) { if (hdOf(b)) return blankSprite(); if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
+function bossSprite2(b) { if (hdOf(b)) return bossSprite(b); return sprite('b2:' + b.id, b.art2, palFromMap(b.map, b.pal), true); }
+function knightEyes(L) { if (hdOn()) return blankSprite(); return sprite('ke64' + (L >= 10 ? 'g' : '') + (L >= 5 ? 'c' : ''), eyesOnly(knightVariant(L).rows), { e: L >= 10 ? '#5df2ff' : '#9fe7ff' }, true); }
 var RCOL = { F: '#ffd54a', B: '#ff3b3b', M: '#4da3ff', C: '#ff9a3c', K: '#ff7ac8', T: '#ffc933' };
 
 function tone(f0, f1, dur, type, vol, delay) {
@@ -1895,10 +1932,11 @@ function pixSvg(key, rows, pal, cls) {
   var k = key + '|' + (cls || ''); if (_pix[k]) return _pix[k];
   var by = {};
   rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var c = pal[r[x]]; if (r[x] === '.' || !c) continue; (by[c] = by[c] || []).push('<rect x="' + x + '" y="' + y + '" width="1" height="1"/>'); } });
-  return (_pix[k] = '<svg class="' + (cls || '') + '" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' + Object.keys(by).map(function (c) { return '<g fill="' + c + '">' + by[c].join('') + '</g>'; }).join('') + '</svg>');
+  return (_pix[k] = '<svg class="' + (cls || '') + '" viewBox="0 0 ' + rows[0].length + ' ' + rows.length + '" shape-rendering="crispEdges" aria-hidden="true">' + Object.keys(by).map(function (c) { return '<g fill="' + c + '">' + by[c].join('') + '</g>'; }).join('') + '</svg>');
 }
 function relicIcon(r, cls) {
   if (!r) return icon('gem', cls);
+  if (hdOn() && HD.relic[r.id]) return pixSvg('hdr:' + r.id, HD.relic[r.id].rows, HD.relic[r.id].pal, cls);
   var rows = RELIC_ICONS[r.id]; if (!rows) return icon(r.shape, cls);
   return pixSvg('r:' + r.id, rows, Object.assign({ o: '#1a1420' }, ICON_PAL), cls);
 }
@@ -2091,6 +2129,7 @@ function sceneHx(a, b, f) {
   return '#' + pa.map(function (v, i) { return ('0' + Math.round(v + (pb[i] - v) * f).toString(16)).slice(-2); }).join('');
 }
 function paintScene(wi, mode) {
+  if (hdOn()) { var hsc = hdScene(wi, mode); if (hsc) return hsc; }
   var key = wi + ':' + mode; if (SCENE_CACHE[key]) return SCENE_CACHE[key];
   var W = 320, H = 128, F = 116, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   var g = cv.getContext('2d'), night = mode === 'night';
@@ -2783,7 +2822,9 @@ function upSkill(k) { var l = skillLv(k); if (!l || l >= 5) return; var c = skCo
 var armTab = 'w', wFilt = 'all', aFilt = 'all', aSlotF = 'helmet';
 function weapCanvas(id, big) { return '<canvas class="wcv' + (big ? ' big' : '') + '" width="16" height="44" data-weap="' + id + '" aria-hidden="true"></canvas>'; }
 function weaponSprite(id) {
-  var w = WBY[id], a = WEAP_ART[w.type], tc = WTIER[w.tier].col, ec = RCOL[w.el] || '#ff8a2b', p = { o: '#0b0d14', e: ec };
+  var w = WBY[id];
+  if (hdOn() && HD.weap[w.type] && HD.weap[w.type][w.tier]) { var hw = HD.weap[w.type][w.tier]; return sprite('hdw:' + w.type + ':' + w.tier, hw.rows, hw.pal, true); }
+  var a = WEAP_ART[w.type], tc = WTIER[w.tier].col, ec = RCOL[w.el] || '#ff8a2b', p = { o: '#0b0d14', e: ec };
   Object.keys(a.map).forEach(function (ch) { var m = a.map[ch][0], t = +a.map[ch][1]; p[ch] = m === 'blade' ? ramp4(tc)[t] : m === 'gem' ? ramp4(ec)[t] : (KR[m] || KR.gold)[t]; });
   return sprite('w64:' + id, a.rows, p, true);
 }
@@ -3327,7 +3368,7 @@ function viewBounties() {
   var bs = ensureBounty(), set = bountySet(bs.p), night = isNight();
   var cards = set.map(function (q) {
     var done = bs.done.indexOf(q.id) >= 0;
-    return '<div class="q r-' + R[q.realm].cls + (done ? ' done' : '') + '" style="--rc:var(--' + R[q.realm].cls + ')"><div class="q-top"><span class="chip realm">' + R[q.realm].klass + ' · ' + R[q.realm].name + '</span><span class="chip t-e">Bounty</span><span class="mins">' + q.mins + ' min</span></div>' +
+    return '<div class="q r-' + R[q.realm].cls + (done ? ' done' : '') + '" style="--rc:var(--' + R[q.realm].cls + ')"><div class="q-top"><span class="chip realm">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span><span class="chip t-e">Bounty</span><span class="mins">' + q.mins + ' min</span></div>' +
       '<p class="q-text">' + esc(q.text) + '</p><div class="q-foot"><span class="xp">+25 G · +2 silver · +10% speed 1h</span><div class="acts">' + (done ? '<span class="stamp">DONE</span>' : '<button class="btn goldbtn" data-act="bounty" data-id="' + q.id + '">' + goldSvg() + 'Claim</button>') + '</div></div></div>';
   }).join('');
   var realmOpts = Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].klass + ' · ' + R[k].name + '</option>'; }).join('');
@@ -3475,7 +3516,7 @@ function questCard(q, i, day) {
   if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
   var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
   return '<article class="q r-' + rc + (done ? ' done' : '') + '" data-qid="' + esc(q.id) + '">' +
-    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
+    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
     '<p class="q-text">' + esc(q.text) + '</p>' + (q.why ? '<p class="q-why">' + esc(q.why) + '</p>' : '') + extra +
     (micro && !done ? microHtml(q, day, P) : '') + (q.id === 'scripture' && !done ? verseHtml(swordNow) : '') +
     '<div class="q-foot"><span class="xp">+' + xp + ' XP</span>' +
@@ -3555,7 +3596,7 @@ function counterText(boss) {
   var c = boss.counter;
   return c.heal ? 'regenerates ' + c.heal + ' phase' + (c.heal > 1 ? 's' : '') + ' (or drains ' + c.drain + ' G if there is nothing to heal)' : 'drains ' + c.drain + ' G';
 }
-function realmChip(r) { return '<span class="chip realm r-' + R[r].cls + '" style="--rc:var(--' + R[r].cls + ')">' + R[r].klass + ' · ' + R[r].name + '</span>'; }
+function realmChip(r) { return '<span class="chip realm r-' + R[r].cls + '" style="--rc:var(--' + R[r].cls + ')">' + classIcon(r) + R[r].klass + ' · ' + R[r].name + '</span>'; }
 function viewBoss() {
   var b = ensureBoss(), boss = bossOf(b), wk = mondayOf(todayStr()), li = levelInfo(S.xp);
   var left = Math.max(0, Math.round((parse(addDays(wk, 7)) - parse(todayStr())) / 86400000));
@@ -3624,7 +3665,7 @@ function relicCard(r) {
   return h + '</div>';
 }
 function filterBar(act, cur) {
-  return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+  return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + (x[0] !== 'all' ? classIcon(x[0]) : '') + x[1] + '</button>'; }).join('') + '</div>';
 }
 function armorLife(id) {
   if (isAog(id)) return '';
@@ -3755,6 +3796,7 @@ function viewStats() {
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
     '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
     restorePanel() + safePanel(cloudPanel) + savePanel() +
+    (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
     '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
     '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
     '<div class="vrow"><button class="btn ghost small" data-act="music" aria-pressed="' + !!S.musicOn + '">Music: ' + (S.musicOn ? 'on' : 'off') + '</button><label for="volMusic">Music volume<input type="range" id="volMusic" min="0" max="100" value="' + Math.round(S.vol.music * 100) + '"></label></div>' +
@@ -3950,6 +3992,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'bkload') bkLoad();
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
+  else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }
   else if (act === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) musicStart(); else musicStop(); persist(); render(); }
   else if (act === 'reset1') { b.setAttribute('data-act', 'reset2'); b.textContent = 'Tap again to erase all progress'; b.className = 'btn danger small'; }
   else if (act === 'reset2') { S = newState(); S.resetAt = Date.now(); persist(); location.hash = '#today'; render(); toast('Fresh start. Good luck, Wave.'); }
