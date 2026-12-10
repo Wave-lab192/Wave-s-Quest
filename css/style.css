@@ -640,3 +640,13 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .seg .rdot { top: -5px; right: -5px; width: 10px; min-width: 10px; height: 10px; padding: 0; }
 .wcard, .skcard, .panel.trial { position: relative; }
 .rdot.idot { top: -6px; right: -6px; left: auto; width: 12px; min-width: 12px; height: 12px; padding: 0; }
+/* update 35: Mini games */
+.mg-list { display: grid; gap: 10px; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.mg-card { display: flex; gap: 12px; align-items: flex-start; border: 2px solid var(--line); background: var(--panel2); padding: 10px; }
+.mg-card > div:last-child { display: grid; gap: 6px; justify-items: start; }
+.mg-card.soon { opacity: .55; }
+.mg-ic { font-size: 30px; line-height: 1; }
+.mg-stage { margin-top: 10px; border: 3px solid var(--line); box-shadow: 3px 3px 0 var(--shadow); background: #86b04e; }
+.mg-stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: manipulation; cursor: pointer; }
+.mg-verse { font-size: 13px; color: var(--muted); font-style: italic; margin: 8px 0; }
+.mg-stage { max-width: 760px; margin-inline: auto; }

@@ -3681,7 +3681,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'games', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -3712,7 +3712,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['games', 'Games', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -4068,12 +4068,193 @@ function viewSettings() {
     '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
     '<section class="panel danger"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>';
 }
+/* update 35: Mini games tab. A shelf of small, calm games (MINIGAMES). The first is The Lost Sheep (Luke 15):
+   sheep wander off one by one, tap a lost one and the Shepherd walks out, lifts it onto his shoulders and
+   carries it home. Just for fun, no rewards; S.mini keeps the counts. Add a new game: push to MINIGAMES,
+   give it a view and a loop, and route it in viewGames(). */
+var MINIGAMES = [
+  { id: 'sheep', name: 'The Lost Sheep', icon: '🐑', what: 'Sheep keep wandering off. Tap one and the Shepherd brings it home. A calm game for work breaks.', verse: 'Rejoice with me; for I have found my sheep which was lost. (Luke 15:6)' },
+  { id: 'manna', name: 'Manna Morning', icon: '🍞', soon: true, what: 'Catch the manna before the sun melts it. Coming in a later update.' },
+  { id: 'sling', name: 'David’s Sling', icon: '🪨', soon: true, what: 'Swing, aim, release. Coming in a later update.' }
+];
+var mgOpen = null;
+function ensureMini() { if (!S.mini) S.mini = { sheep: 0, day: '', today: 0 }; if (S.mini.day !== todayStr()) { S.mini.day = todayStr(); S.mini.today = 0; } return S.mini; }
+function viewGames() {
+  var m = ensureMini();
+  if (mgOpen === 'sheep') {
+    var g = MINIGAMES[0];
+    return '<section class="panel mg"><div class="sec-head"><h2>' + g.icon + ' ' + esc(g.name) + '</h2><span class="sub">Found today <b id="mg-today">' + m.today + '</b> · all time <b id="mg-all">' + m.sheep + '</b></span></div>' +
+      '<div class="mg-stage"><canvas id="mg-sheep" width="' + SG.W + '" height="' + SG.H + '" aria-label="The Lost Sheep field. Tap a lost sheep to bring it home."></canvas></div>' +
+      '<p class="sub mg-verse">“' + esc(g.verse) + '”</p><div class="acts"><button class="btn ghost small" data-act="mgclose">← All games</button></div></section>';
+  }
+  return '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small, calm games for a break. More are on the way.</span></div><div class="mg-list">' +
+    MINIGAMES.map(function (g) {
+      return '<div class="mg-card' + (g.soon ? ' soon' : '') + '"><div class="mg-ic">' + g.icon + '</div><div><div class="wn">' + esc(g.name) + '</div><div class="sub" style="font-size:13px">' + esc(g.what) + '</div>' +
+        (g.soon ? '<span class="stamp">SOON</span>' : '<button class="btn small" data-act="mgopen" data-id="' + g.id + '">Play</button>' + (g.id === 'sheep' && m.sheep ? ' <span class="sub" style="font-size:12px">' + m.sheep + ' sheep found</span>' : '')) + '</div></div>';
+    }).join('') + '</div></section>';
+}
+
+/* The Lost Sheep. The field is 320 x 240 art pixels, scaled up crisp. Sheep and Shepherd are tiny pixel maps. */
+var SG = { W: 320, H: 240, pen: { l: 96, r: 224, t: 150, b: 228 }, gate: 160, raf: 0, last: 0, bg: null, sheep: null, sh: null, next: 3, t: 0 };
+var SHEEP_BODY = ['..wwwwwww..', '.wwwwwwwwww', 'swwwwwwwwww', 'swwwwwwwwww', 'swwwwwwwwws', '.sswwwwwwss', '...ssssss..'];
+var SHEEP_HEAD = ['.ww..', 'kkkk.', 'kkkek', '.kkk.'];
+var SHEP = ['...hhhh...', '..hhhhhh..', '..hffffh..', '..hfefeh..', '..hffffh..', '..hbffbh..', '...bbbb...', '..rwwwwr..', '.wwrwwwww.', '.wwwrwwww.', '.wwwwrwww.', '.fwwwwrwf.', '..wwwwww..', '..wwwwww..', '..wwwwww..', '..swwwws..'];
+var SG_PAL = { w: '#f6f2e6', s: '#cfc6b0', k: '#4a3b34', e: '#111', h: '#6b4226', f: '#e8b98f', b: '#5a3620', r: '#b8323a' };
+function sgMap(ctx, map, x, y, flip, pal) {
+  for (var r = 0; r < map.length; r++) for (var c = 0; c < map[r].length; c++) {
+    var ch = map[r][c]; if (ch === '.') continue;
+    ctx.fillStyle = (pal || SG_PAL)[ch]; ctx.fillRect(flip ? x + map[r].length - 1 - c : x + c, y + r, 1, 1);
+  }
+}
+function sgRand(a, b) { return a + Math.random() * (b - a); }
+function sgPenSpot() { var p = SG.pen; return { x: sgRand(p.l + 10, p.r - 10), y: sgRand(p.t + 12, p.b - 6) }; }
+function sgFieldSpot() { return { x: sgRand(14, SG.W - 14), y: sgRand(26, SG.pen.t - 14) }; }
+function sgInit() {
+  SG.sheep = []; for (var i = 0; i < 12; i++) { var p = sgPenSpot(); SG.sheep.push({ x: p.x, y: p.y, st: 'pen', tx: p.x, ty: p.y, wait: sgRand(0, 3), dir: Math.random() < 0.5 ? -1 : 1, sp: 7, step: 0, graze: false, bub: '', bubT: 0, hop: 0, path: [] }); }
+  SG.sh = { x: SG.gate, y: SG.pen.t - 10, dir: 1, step: 0, q: [], carry: null, path: [], busy: false };
+  SG.next = 3;
+}
+function sgBackground() {
+  var c = document.createElement('canvas'); c.width = SG.W; c.height = SG.H; var g = c.getContext('2d'), i, x, y;
+  var seed = 7; var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.fillStyle = '#86b04e'; g.fillRect(0, 0, SG.W, SG.H);
+  for (i = 0; i < 70; i++) { g.fillStyle = rnd() < 0.5 ? '#7aa545' : '#93bb58'; x = rnd() * SG.W; y = rnd() * SG.H; g.fillRect(x | 0, y | 0, 10 + rnd() * 26 | 0, 4 + rnd() * 8 | 0); }
+  // winding dirt path from the gate to the top
+  for (y = SG.pen.t; y >= -4; y -= 1) { x = SG.gate + Math.sin(y / 26) * 18 * (1 - y / SG.pen.t) ; g.fillStyle = '#b8935c'; g.fillRect(x - 7 | 0, y, 14, 1); g.fillStyle = '#c9a56d'; g.fillRect(x - 5 | 0, y, 10, 1); }
+  for (i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.6 ? '#5f8c37' : '#a7c96a'; x = rnd() * SG.W | 0; y = rnd() * SG.H | 0; g.fillRect(x, y, 1, 2); g.fillRect(x + 1, y + 1, 1, 1); }
+  var fl = ['#f4d03f', '#fff', '#8fb3ff', '#f7a8c4'];
+  for (i = 0; i < 70; i++) { x = rnd() * SG.W | 0; y = rnd() * SG.H | 0; g.fillStyle = fl[i % 4]; g.fillRect(x, y, 2, 1); g.fillRect(x, y - 1, 1, 1); g.fillRect(x + 1, y + 1, 1, 1); }
+  [[30, 40], [250, 70], [60, 120], [290, 150], [20, 200]].forEach(function (r) { g.fillStyle = '#8b8f8c'; g.fillRect(r[0], r[1], 9, 5); g.fillStyle = '#a9ada9'; g.fillRect(r[0] + 1, r[1], 6, 2); g.fillStyle = '#5c6260'; g.fillRect(r[0], r[1] + 4, 9, 1); });
+  [[0, 90], [300, 30], [0, 170], [300, 120], [40, 230], [280, 225]].forEach(function (b) { for (var k = 0; k < 9; k++) { g.fillStyle = k % 3 ? '#4f7f33' : '#3f6a29'; g.beginPath(); g.arc(b[0] + rnd() * 20, b[1] + rnd() * 12, 5 + rnd() * 5, 0, 6.3); g.fill(); } });
+  // pen floor: trodden dirt and hay
+  var p = SG.pen; g.fillStyle = '#a98a55'; g.fillRect(p.l, p.t, p.r - p.l, p.b - p.t);
+  for (i = 0; i < 160; i++) { g.fillStyle = rnd() < 0.5 ? '#9b7d4b' : '#b99a62'; g.fillRect(p.l + rnd() * (p.r - p.l) | 0, p.t + rnd() * (p.b - p.t) | 0, 2, 1); }
+  for (i = 0; i < 5; i++) { x = p.l + 8 + rnd() * (p.r - p.l - 30); y = p.t + 10 + rnd() * (p.b - p.t - 20); for (var h = 0; h < 30; h++) { g.fillStyle = rnd() < 0.5 ? '#e2c472' : '#cfae58'; g.fillRect(x + rnd() * 22 | 0, y + rnd() * 8 | 0, 3, 1); } }
+  // back and side fences (the front rail is drawn over the sheep each frame)
+  sgRail(g, p.l, p.t, SG.gate - 10); sgRail(g, SG.gate + 10, p.t, p.r);
+  for (y = p.t; y <= p.b; y += 13) { sgPost(g, p.l, y); sgPost(g, p.r, y); }
+  g.fillStyle = '#6e4a2a'; g.fillRect(p.l, p.t, 2, p.b - p.t); g.fillRect(p.r, p.t, 2, p.b - p.t);
+  // open gate leaves
+  g.fillStyle = '#7a5230'; for (i = 0; i < 9; i++) { g.fillRect(SG.gate - 10 - i, p.t - 2 - i, 2, 2); g.fillRect(SG.gate + 9 + i, p.t - 2 - i, 2, 2); g.fillRect(SG.gate - 10 - i, p.t + 3 - i, 2, 2); g.fillRect(SG.gate + 9 + i, p.t + 3 - i, 2, 2); }
+  return c;
+}
+function sgRail(g, x0, y, x1) { g.fillStyle = '#7a5230'; g.fillRect(x0, y - 4, x1 - x0, 2); g.fillRect(x0, y, x1 - x0, 2); g.fillStyle = '#9a6c40'; g.fillRect(x0, y - 4, x1 - x0, 1); g.fillRect(x0, y, x1 - x0, 1); for (var x = x0; x <= x1; x += 16) sgPost(g, Math.min(x, x1 - 3), y); sgPost(g, x1 - 3, y); }
+function sgPost(g, x, y) { g.fillStyle = '#5e3d20'; g.fillRect(x, y - 7, 3, 9); g.fillStyle = '#8a5d34'; g.fillRect(x, y - 7, 3, 1); }
+function sgBaa(lo) { if (!S.sound) return; tone(lo ? 330 : 420, lo ? 260 : 340, 0.22, 'sawtooth', 0.018); tone(lo ? 335 : 425, lo ? 270 : 350, 0.2, 'triangle', 0.02, 0.05); }
+function sgSay(s, b, t) { s.bub = b; s.bubT = t || 1.4; }
+function sgGo(o, x, y, dt, sp) {
+  var dx = x - o.x, dy = y - o.y, d = Math.sqrt(dx * dx + dy * dy); if (d < 0.6) { o.x = x; o.y = y; return true; }
+  var m = Math.min(d, sp * dt); o.x += dx / d * m; o.y += dy / d * m; if (Math.abs(dx) > 0.3) o.dir = dx < 0 ? -1 : 1; o.step += dt * sp / 3; return false;
+}
+function sgStray() {
+  var lost = SG.sheep.filter(function (s) { return s.st !== 'pen'; }).length; if (lost >= 4) return;
+  var pen = SG.sheep.filter(function (s) { return s.st === 'pen'; }); if (pen.length < 3) return;
+  var lead = pen[Math.random() * pen.length | 0], p = SG.pen;
+  var go = function (s, d) { s.st = 'leave'; s.wait = d; s.graze = false; s.hop = 0.4; sgSay(s, '!', 1); s.path = [{ x: SG.gate + sgRand(-3, 3), y: p.t + 8 }, { x: SG.gate + sgRand(-3, 3), y: p.t - 12 }]; };
+  go(lead, 0.9);
+  if (Math.random() < 0.25 && lost < 3) { var f = pen.filter(function (s) { return s !== lead; })[0]; if (f) { go(f, 1.8); f.follow = lead; } }
+  sgBaa(false);
+}
+function sgTap(px, py) {
+  var best = null, bd = 13;
+  SG.sheep.forEach(function (s) { var d = Math.hypot(s.x - px, s.y - 5 - py); if (d < bd) { bd = d; best = s; } });
+  if (!best) return;
+  if (best.st === 'pen') { sgSay(best, '♥', 1); best.hop = 0.3; sgBaa(true); return; }
+  if (best.st === 'astray' || best.st === 'leave') { if (SG.sh.q.indexOf(best) < 0 && SG.sh.carry !== best) { SG.sh.q.push(best); best.picked = true; best.st = 'astray'; best.path = []; best.wait = 99; sgSay(best, '?', 2); } }
+}
+function sgUpdate(dt) {
+  SG.t += dt; SG.next -= dt; if (SG.next <= 0) { sgStray(); SG.next = sgRand(7, 15); }
+  var p = SG.pen;
+  SG.sheep.forEach(function (s) {
+    if (s.bubT > 0) s.bubT -= dt; if (s.hop > 0) s.hop -= dt;
+    if (s.st === 'carried') return;
+    if (s.wait > 0) { s.wait -= dt; return; }
+    if (s.st === 'pen') {
+      if (sgGo(s, s.tx, s.ty, dt, 6)) { s.graze = Math.random() < 0.6; s.wait = sgRand(1.5, 5); var n = sgPenSpot(); s.tx = n.x; s.ty = n.y; }
+      else s.graze = false;
+    } else if (s.st === 'leave') {
+      if (sgGo(s, s.path[0].x, s.path[0].y, dt, 9)) { s.path.shift(); if (!s.path.length) { s.st = 'astray'; s.wait = 0.3; var t = sgFieldSpot(); s.tx = t.x; s.ty = t.y; s.sp = 8; } }
+    } else if (s.st === 'astray' && !s.picked) {
+      var tx = s.tx, ty = s.ty;
+      if (s.follow && s.follow.st === 'astray' && !s.follow.picked) { tx = s.follow.x - s.follow.dir * 12; ty = s.follow.y + 4; }
+      else s.follow = null;
+      if (sgGo(s, tx, ty, dt, s.sp)) {
+        if (s.follow) { s.wait = 0.4; return; }
+        var r = Math.random(); s.graze = r < 0.45; s.wait = s.graze ? sgRand(2, 5) : sgRand(0.4, 1.5);
+        if (r > 0.85) { s.hop = 0.35; sgSay(s, Math.random() < 0.5 ? '♪' : '?', 1.2); }
+        var t2 = sgFieldSpot(); if (Math.random() < 0.6) { t2.x = s.x + sgRand(-50, 50); t2.y = s.y + sgRand(-30, 30); t2.x = Math.max(12, Math.min(SG.W - 12, t2.x)); t2.y = Math.max(24, Math.min(p.t - 14, t2.y)); }
+        s.tx = t2.x; s.ty = t2.y; s.sp = Math.random() < 0.2 ? 15 : sgRand(6, 9);
+      } else s.graze = false;
+    }
+  });
+  // the Shepherd
+  var h = SG.sh, sp = 30;
+  if (h.carry) {
+    if (sgGo(h, h.path[0].x, h.path[0].y, dt, sp * 0.85)) { h.path.shift(); if (!h.path.length) {
+      var s = h.carry; h.carry = null; s.st = 'pen'; s.picked = false; s.x = h.x; s.y = h.y + 4; s.graze = false; var n = sgPenSpot(); s.tx = n.x; s.ty = n.y; s.wait = 0.6; s.hop = 0.4; sgSay(s, '♥', 1.6); sgBaa(true);
+      var m = ensureMini(); m.sheep++; m.today++; persist(); var a = $('#mg-today'), b = $('#mg-all'); if (a) a.textContent = m.today; if (b) b.textContent = m.sheep;
+      h.path = [{ x: SG.gate, y: p.t - 10 }];
+    } }
+  } else if (h.q.length) {
+    var tg = h.q[0];
+    if (sgGo(h, tg.x - tg.dir * 3, tg.y + 1, dt, sp)) { h.q.shift(); tg.st = 'carried'; tg.bub = ''; h.carry = tg; h.path = [{ x: SG.gate, y: p.t - 12 }, { x: SG.gate, y: p.t + 12 }]; sgBaa(false); }
+  } else if (h.path.length) { if (sgGo(h, h.path[0].x, h.path[0].y, dt, sp)) h.path.shift(); }
+  else { h.step = 0; h.dir = 1; }
+}
+function sgSheep(g, s, t) {
+  var x = Math.round(s.x) - 6, y = Math.round(s.y) - 9 - (s.hop > 0 ? Math.round(Math.sin(s.hop * 9) * 2 + 1) : 0), f = s.dir < 0;
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + 1, Math.round(s.y), 11, 2);
+  var w = Math.floor(s.step * 2) % 2, legs = w ? [1, 4, 6, 9] : [2, 3, 7, 8];
+  g.fillStyle = '#3a2e28'; legs.forEach(function (lx) { g.fillRect(f ? x + 12 - lx : x + lx, y + 7, 1, 2); });
+  sgMap(g, SHEEP_BODY, f ? x + 2 : x, y, f);
+  var hy = s.graze ? 4 : 1, hx = f ? x - 1 : x + 9;
+  sgMap(g, SHEEP_HEAD, hx, y + hy, f);
+  if (s.picked && s.st !== 'carried') { g.fillStyle = '#ffd34d'; g.fillRect(Math.round(s.x) - 1, y - 6 + (Math.floor(t * 3) % 2), 3, 3); }
+  if (s.bubT > 0 && s.bub) sgBubble(g, Math.round(s.x), y - 3, s.bub);
+}
+function sgBubble(g, x, y, ch) {
+  g.fillStyle = '#fff'; g.fillRect(x - 4, y - 9, 9, 8); g.fillRect(x - 1, y - 1, 2, 2); g.fillStyle = '#2b2b2b'; g.fillRect(x - 4, y - 10, 9, 1); g.fillRect(x - 5, y - 9, 1, 8); g.fillRect(x + 5, y - 9, 1, 8); g.fillRect(x - 4, y - 1, 3, 1); g.fillRect(x + 1, y - 1, 4, 1);
+  g.fillStyle = ch === '♥' ? '#e8323c' : ch === '!' ? '#e8323c' : '#2b2b2b'; g.font = 'bold 7px monospace'; g.textAlign = 'center'; g.fillText(ch, x + 0.5, y - 2);
+}
+function sgShepherd(g, h, t) {
+  var x = Math.round(h.x) - 5, moving = h.step > 0 && (h.q.length || h.carry || h.path.length), bob = moving ? Math.floor(h.step * 2) % 2 : 0, y = Math.round(h.y) - 18 - bob, f = h.dir < 0;
+  var gl = g.createRadialGradient(x + 5, y + 6, 1, x + 5, y + 6, 16); gl.addColorStop(0, 'rgba(255,236,150,.55)'); gl.addColorStop(1, 'rgba(255,236,150,0)'); g.fillStyle = gl; g.fillRect(x - 12, y - 10, 34, 34);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 1, Math.round(h.y) - 1, 9, 2);
+  if (h.carry) sgSheep(g, { x: h.x, y: y + 9, dir: h.dir, step: 0, graze: false, hop: 0 }, t); // across the shoulders, behind the head
+  sgMap(g, SHEP, x, y, f);
+  g.fillStyle = '#6b4a2b'; var w = Math.floor(h.step * 2) % 2; g.fillRect(x + (moving && w ? 2 : 3), y + 16 + bob, 2, 2); g.fillRect(x + (moving && !w ? 6 : 5), y + 16 + bob, 2, 2);
+  var sx = f ? x - 2 : x + 11; g.fillStyle = '#7a4f28'; g.fillRect(sx, y + 1, 1, 18); g.fillRect(f ? sx - 1 : sx + 1, y, 1, 1); g.fillRect(f ? sx - 2 : sx + 2, y + 1, 1, 2);
+}
+function sgDraw() {
+  var cv = document.getElementById('mg-sheep'); if (!cv) return false;
+  var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (!SG.bg) SG.bg = sgBackground(); g.drawImage(SG.bg, 0, 0);
+  var list = SG.sheep.filter(function (s) { return s.st !== 'carried'; }).map(function (s) { return { y: s.y, d: function () { sgSheep(g, s, SG.t); } }; });
+  list.push({ y: SG.sh.y, d: function () { sgShepherd(g, SG.sh, SG.t); } });
+  list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
+  var p = SG.pen; sgRail(g, p.l, p.b, p.r + 2);
+  return true;
+}
+function sgFrame(now) {
+  SG.raf = 0; if (tab !== 'games' || mgOpen !== 'sheep' || document.hidden) return;
+  var dt = Math.min(0.05, (now - SG.last) / 1000); SG.last = now;
+  sgUpdate(dt); if (!sgDraw()) return;
+  SG.raf = requestAnimationFrame(sgFrame);
+}
+function sgStart() {
+  if (!SG.sheep) sgInit();
+  var cv = document.getElementById('mg-sheep'); if (!cv) return;
+  if (!cv.dataset.on) { cv.dataset.on = 1; cv.addEventListener('pointerdown', function (e) { var r = cv.getBoundingClientRect(); sgTap((e.clientX - r.left) * SG.W / r.width, (e.clientY - r.top) * SG.H / r.height); }); }
+  sgDraw(); if (!SG.raf) { SG.last = performance.now(); SG.raf = requestAnimationFrame(sgFrame); }
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen === 'sheep') sgStart(); });
+
 function render() {
   stopArena(); route(); ensureIdle(); renderHud();
-  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : viewToday();
+  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
-  initArena(); if (tab === 'stats') drawTrophies(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen === 'sheep') sgStart(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
 }
 
 /* equip pickers */
@@ -4330,6 +4511,8 @@ document.addEventListener('click', function (e) {
   else if (act === 'quote') { quoteShift++; render(); }
   else if (act === 'wup') upWeapon(b.getAttribute('data-id'));
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
+  else if (act === 'mgopen') { mgOpen = b.getAttribute('data-id'); render(); }
+  else if (act === 'mgclose') { mgOpen = null; render(); }
   else if (act === 'armtab') { armTab = b.getAttribute('data-t'); render(); }
   else if (act === 'wf') { wFilt = b.getAttribute('data-v'); render(); }
   else if (act === 'af') { aFilt = b.getAttribute('data-v'); render(); }
