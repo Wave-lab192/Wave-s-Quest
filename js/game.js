@@ -4073,9 +4073,8 @@ function viewSettings() {
    and a spinning skill-check for David's Sling with Easy / Medium / Hard. */
 var MINIGAMES = [
   { id: 'sheep', name: 'The Lost Sheep', icon: '🐑', what: 'Sheep keep wandering off. Tap one once it slips past the Shepherd and he brings it home.', verse: 'Rejoice with me; for I have found my sheep which was lost. (Luke 15:6)' },
-  { id: 'manna', name: 'Manna Morning', icon: '🍞', what: 'Gather manna before the sun melts it. Chain catches, grab golden manna, skip the wormy ones.', verse: 'They gathered it every morning: and when the sun waxed hot, it melted. (Exodus 16:21)' },
+  { id: 'vine', name: 'The True Vine', icon: '🍇', what: 'Tend the vine: harvest ripe grapes, prune withered branches, graft loose ones back.', verse: 'I am the vine, ye are the branches: He that abideth in me, and I in him, the same bringeth forth much fruit. (John 15:5)' },
   { id: 'sling', name: 'David’s Sling', icon: '🪨', what: 'Stop the spinning needle in the green. Two green stones fell the giant.', verse: 'Thou comest to me with a sword... but I come to thee in the name of the LORD of hosts. (1 Samuel 17:45)' },
-  { id: 'ark', name: 'Two by Two', icon: '🚢', soon: true, what: 'Lead the animals into the Ark in pairs. Coming in a later update.' }
 ];
 var mgOpen = null;
 function ensureMini() { if (!S.mini) S.mini = { sheep: 0, day: '', today: 0 }; if (S.mini.day !== todayStr()) { S.mini.day = todayStr(); S.mini.today = 0; S.mini.rx = 0; S.mini.rg = 0; } return S.mini; }
@@ -4097,19 +4096,19 @@ function viewGames() {
   }
   return '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small games for a break. Each pays a tiny bit of XP and Gold, up to ' + MG_CAP.xp + ' XP and ' + MG_CAP.g + ' G a day.</span></div><div class="mg-list">' +
     MINIGAMES.map(function (g) {
-      var note = g.id === 'sheep' && m.sheep ? m.sheep + ' sheep found' : g.id === 'manna' && m.mannaBest ? 'Best ' + m.mannaBest : g.id === 'sling' && (m.gE || m.gM || m.gH) ? ((m.gE || 0) + (m.gM || 0) + (m.gH || 0)) + ' giants felled' : '';
+      var note = g.id === 'sheep' && m.sheep ? m.sheep + ' sheep found' : g.id === 'vine' && m.vineBest ? 'Best ' + m.vineBest + ' clusters' : g.id === 'sling' && (m.gE || m.gM || m.gH) ? ((m.gE || 0) + (m.gM || 0) + (m.gH || 0)) + ' giants felled' : '';
       return '<div class="mg-card' + (g.soon ? ' soon' : '') + '"><div class="mg-ic">' + g.icon + '</div><div><div class="wn">' + esc(g.name) + '</div><div class="sub" style="font-size:13px">' + esc(g.what) + '</div>' +
         (g.soon ? '<span class="stamp">SOON</span>' : '<button class="btn small" data-act="mgopen" data-id="' + g.id + '">Play</button>' + (note ? ' <span class="sub" style="font-size:12px">' + note + '</span>' : '')) + '</div></div>';
     }).join('') + '</div></section>';
 }
 var SL_DIFF = {
-  e: { name: 'Easy', stones: 5, spd: 0.45, zones: 1, gw: 0.95, pad: 0.4, xp: 2 },
-  m: { name: 'Medium', stones: 3, spd: 0.95, zones: 1, gw: 0.38, pad: 0.22, xp: 4 },
-  h: { name: 'Hard', stones: 3, spd: 1.05, zones: 3, gw: 0.17, pad: 0.1, xp: 6, bounce: true }
+  e: { name: 'Easy', stones: 5, spd: 0.4, zones: 1, gw: 0.95, pad: 0.4, xp: 2 },
+  m: { name: 'Medium', stones: 3, spd: 0.6, zones: 1, gw: 0.58, pad: 0.26, xp: 4 },
+  h: { name: 'Hard', stones: 3, spd: 0.72, zones: 3, gw: 0.32, pad: 0.14, xp: 6, bounce: true }
 };
 var MGI = {
   sheep: { w: 320, h: 240, label: 'The Lost Sheep field. Tap a lost sheep once it has passed the Shepherd.', stats: function (m) { return 'Found today <b id="mg-today">' + m.today + '</b> · all time <b id="mg-all">' + m.sheep + '</b>'; }, start: function () { sgStart(); } },
-  manna: { w: 320, h: 240, label: 'Manna Morning. Tap or drag to move the gatherer.', stats: function (m) { return 'Best <b>' + (m.mannaBest || 0) + '</b> points · <b>' + (m.manna || 0) + '</b> manna gathered'; }, start: function () { mnStart(); } },
+  vine: { w: 320, h: 240, label: 'The True Vine. Tap ripe grapes, tap withered branches to prune, drag loose branches back to the trunk.', stats: function (m) { return 'Best <b>' + (m.vineBest || 0) + '</b> clusters · <b>' + (m.grapes || 0) + '</b> harvested'; }, start: function () { vnStart(); } },
   sling: { w: 320, h: 240, label: 'David’s Sling. Press SLING when the spinning needle is in the green.', stats: function (m) { return 'Giants felled: Easy <b>' + (m.gE || 0) + '</b> · Medium <b>' + (m.gM || 0) + '</b> · Hard <b>' + (m.gH || 0) + '</b>'; },
     top: function () { var d = slDiff(); return '<div class="mg-diff" role="group" aria-label="Difficulty">' + ['e', 'm', 'h'].map(function (k) { var D = SL_DIFF[k]; return '<button class="btn small' + (d === k ? '' : ' ghost') + '" data-act="slingdiff" data-d="' + k + '">' + D.name + '<small>' + D.stones + ' stones' + (k === 'h' ? ' · 3 tiny zones' : '') + '</small></button>'; }).join('') + '</div>'; },
     controls: function () { return '<button class="mg-big" data-act="slingthrow" aria-label="Release the sling">🪨 SLING!</button>'; }, start: function () { slStart(); } }
@@ -4120,6 +4119,7 @@ function mgBind(id, fn) {
   var at = function (e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   cv.addEventListener('pointerdown', function (e) { var p = at(e); fn('down', p[0], p[1]); });
   cv.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') { var p = at(e); fn('move', p[0], p[1]); } });
+  var up = function (e) { var p = at(e); fn('up', p[0], p[1]); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   return cv;
 }
 function mgText(g, s, x, y, col, size) { g.font = 'bold ' + (size || 10) + 'px monospace'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(s, x + 1, y + 1); g.fillStyle = col || '#fff'; g.fillText(s, x, y); }
@@ -4327,7 +4327,7 @@ function sgDraw() {
 }
 function sgFrame(now) {
   SG.raf = 0; if (tab !== 'games' || mgOpen !== 'sheep' || document.hidden) return;
-  var dt = Math.min(0.05, (now - SG.last) / 1000); SG.last = now;
+  var dt = Math.max(0, Math.min(0.05, (now - SG.last) / 1000)); SG.last = now;
   sgUpdate(dt); if (!sgDraw()) return;
   SG.raf = requestAnimationFrame(sgFrame);
 }
@@ -4337,108 +4337,149 @@ function sgStart() {
   sgDraw(); if (!SG.raf) { SG.last = performance.now(); SG.raf = requestAnimationFrame(sgFrame); }
 }
 
-/* Manna Morning (Exodus 16). Walk the gatherer under falling manna. Catching it in the air builds a combo
-   (up to x5); manna picked off the sand scores 1. Golden manna is worth 5 x combo. Wormy manna (16:20)
-   costs 3 and breaks the combo, so dodge it. Quail run across the camp now and then (16:13) for +3 each.
-   The sun climbs for 60 seconds; manna on the ground melts faster as it gets hot, and a melt breaks the
-   combo too. Stars at 40 / 80 / 130 points. */
-var MN = { W: 320, H: 240, raf: 0, last: 0, st: 'ready', bg: null, len: 60, stars: [40, 80, 130] };
-function mnReset() { MN.st = 'play'; MN.t = 0; MN.heat = 0; MN.score = 0; MN.got = 0; MN.combo = 0; MN.chain = 0; MN.fl = []; MN.fx = []; MN.qu = []; MN.next = 0.4; MN.quail = sgRand(12, 22); MN.shake = 0; MN.boy = { x: 160, y: 200, tx: 160, ty: 200, dir: 1, step: 0, yuck: 0 }; }
-function mnMult() { return 1 + Math.min(4, Math.floor(MN.chain / 3)); }
-function mnBackground() {
-  var c = document.createElement('canvas'); c.width = MN.W; c.height = MN.H; var g = c.getContext('2d'), i, x, y, seed = 11, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  g.fillStyle = '#9c7b5b'; for (x = 0; x < MN.W; x++) { y = 62 + Math.sin(x / 40) * 6 + Math.sin(x / 13) * 2; g.fillRect(x, y, 1, 80 - y); }
-  g.fillStyle = '#d8b57c'; g.fillRect(0, 78, MN.W, MN.H - 78);
-  for (i = 0; i < 500; i++) { g.fillStyle = rnd() < 0.5 ? '#cfa96f' : '#e3c48d'; g.fillRect(rnd() * MN.W | 0, 78 + rnd() * (MN.H - 78) | 0, 2 + rnd() * 5 | 0, 1); }
-  [[18, 64], [62, 70], [236, 66], [282, 70]].forEach(function (t) { g.fillStyle = '#cdbd95'; g.beginPath(); g.moveTo(t[0], t[1] + 14); g.lineTo(t[0] + 12, t[1]); g.lineTo(t[0] + 26, t[1] + 14); g.fill(); g.fillStyle = '#a8946c'; g.fillRect(t[0] + 11, t[1] + 6, 3, 8); });
-  [[30, 200], [270, 150], [80, 120], [210, 215]].forEach(function (r) { g.fillStyle = '#9a8f85'; g.fillRect(r[0], r[1], 12, 6); g.fillStyle = '#b9aea2'; g.fillRect(r[0] + 2, r[1], 7, 2); });
-  [[6, 150], [300, 200], [250, 100], [10, 230]].forEach(function (b) { for (var k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#6f7f3e' : '#596a31'; g.fillRect(b[0] + rnd() * 12 | 0, b[1] + rnd() * 8 | 0, 4, 3); } });
+/* The True Vine (John 15). Golden sap rises from the trunk into the connected branches and ripens their
+   grapes. Tap ripe clusters to harvest. Now and then a branch withers (drains the vine's vigor until you
+   tap it to prune it; a new shoot grows back) or works loose and drifts away (drag it back to the trunk to
+   graft it, or it is lost). 90-second rounds; stars at 20 / 30 / 40 fruit; the round ends early if vigor
+   runs out. */
+var VN = { W: 320, H: 240, raf: 0, last: 0, st: 'ready', bg: null, len: 90, stars: [20, 30, 40], tx: 160 };
+var VN_SLOTS = [ // where branches leave the trunk: y on the trunk, side, angle up from flat, length
+  [196, -1, 0.35, 92], [172, -1, 0.75, 86], [150, -1, 1.15, 70], [128, -1, 1.45, 46],
+  [186, 1, 0.3, 96], [162, 1, 0.7, 88], [140, 1, 1.1, 72], [122, 1, 1.4, 50]
+];
+function vnBase(i) { var sl = VN_SLOTS[i], y = sl[0]; return { x: VN.tx + sl[1] * (3 + (230 - y) * -0.02 + 5), y: y }; }
+function vnPts(b) { // a gently curving branch from its base to its tip
+  var sl = VN_SLOTS[b.i], o = vnBase(b.i), L = sl[3] * b.grow, a = sl[2], dx = sl[1] * Math.cos(a) * L, dy = -Math.sin(a) * L, pts = [];
+  for (var k = 0; k <= 12; k++) { var t = k / 12, sag = Math.sin(t * Math.PI) * 8 * sl[1] * (a < 1 ? -0.6 : 0.5); pts.push({ x: o.x + b.ox + dx * t + (a < 1 ? 0 : sag), y: o.y + b.oy + dy * t + (a < 1 ? -sag * sl[1] * 0.6 : 0) }); }
+  return pts;
+}
+function vnAt(b, t) { t = Math.max(0, Math.min(1, t || 0)); var p = vnPts(b), f = t * 12, k = Math.min(11, Math.floor(f)), r = f - k; return { x: p[k].x + (p[k + 1].x - p[k].x) * r, y: p[k].y + (p[k + 1].y - p[k].y) * r }; }
+function vnNew(i, grown) { return { i: i, st: 'ok', grow: grown ? 1 : 0.05, ox: 0, oy: 0, vx: 0, vy: 0, drift: 0, cl: [{ t: 0.55, r: grown ? Math.random() * 0.7 : 0 }, { t: 0.92, r: grown ? Math.random() * 0.7 : 0 }], wt: 0 }; }
+function vnReset() { VN.st = 'play'; VN.t = 0; VN.fruit = 0; VN.vig = 1; VN.next = 5; VN.fx = []; VN.drag = null; VN.br = VN_SLOTS.map(function (s, i) { return i === 3 || i === 7 ? null : vnNew(i, true); }); VN.regrow = {}; }
+function vnPop(x, y, s, c) { VN.fx.push({ x: x, y: y, t: 1, s: s, c: c || '#fff6b0' }); }
+function vnEvent() {
+  var ok = VN.br.filter(function (b) { return b && b.st === 'ok' && b.grow >= 1 && b !== (VN.drag && VN.drag.b); }); if (!ok.length) return;
+  var b = ok[Math.random() * ok.length | 0];
+  if (Math.random() < 0.6) { b.st = 'dry'; b.wt = 0; vnPop(vnAt(b, 0.6).x, vnAt(b, 0.6).y - 8, 'WITHERING', '#d8b48a'); }
+  else { b.st = 'loose'; b.drift = 0; var sl = VN_SLOTS[b.i]; b.vx = sl[1] * sgRand(5, 8); b.vy = sgRand(-3, 4); vnPop(vnAt(b, 0.3).x, vnAt(b, 0.3).y - 8, 'COMING LOOSE!', '#9fe07a'); }
+  if (S.sound) tone(300, 220, 0.15, 'triangle', 0.03);
+}
+function vnUpdate(dt) {
+  if (VN.st !== 'play') return;
+  VN.t += dt; VN.fx = VN.fx.filter(function (e) { e.t -= dt; e.y -= 12 * dt; return e.t > 0; });
+  VN.next -= dt; if (VN.next <= 0) { vnEvent(); VN.next = sgRand(3.5, 6.5) * (1 - Math.min(0.4, VN.t / VN.len * 0.4)); }
+  var dry = 0;
+  VN.br.forEach(function (b, i) {
+    if (!b) { VN.regrow[i] = (VN.regrow[i] || 0) + dt; if (VN.regrow[i] > 3) { VN.br[i] = vnNew(i, false); VN.regrow[i] = 0; } return; }
+    if (b.grow < 1) b.grow = Math.min(1, b.grow + dt / 4);
+    if (b.st === 'ok') { var sap = b.grow >= 1 ? 1 : 0.3; b.cl.forEach(function (c) { if (c.r < 1) c.r = Math.min(1, c.r + dt * sap / sgRand(5, 7)); }); }
+    else if (b.st === 'dry') { dry++; b.wt += dt; b.cl.forEach(function (c) { c.r = Math.max(0, c.r - dt * 0.3); }); }
+    else if (b.st === 'loose') {
+      if (!VN.drag || VN.drag.b !== b) { b.drift += dt; b.ox += b.vx * dt; b.oy += b.vy * dt + Math.sin(VN.t * 2 + i) * 2 * dt; }
+      b.cl.forEach(function (c) { c.r = Math.max(0, c.r - dt * 0.12); });
+      if (b.drift > 9) { var p = vnAt(b, 0.5); vnPop(p.x, p.y, 'LOST', '#ffb0a0'); VN.br[i] = null; }
+    }
+  });
+  VN.vig = Math.max(0, Math.min(1, VN.vig + (dry ? -0.035 * dry : 0.01) * dt));
+  if (VN.vig <= 0 || VN.t >= VN.len) vnEnd();
+}
+function vnStarsFor(n) { return VN.stars.filter(function (s) { return n >= s; }).length; }
+function vnEnd() {
+  VN.st = 'done'; VN.endT = performance.now(); VN.drag = null; var m = ensureMini(), st = vnStarsFor(VN.fruit);
+  m.grapes = (m.grapes || 0) + VN.fruit; VN.best = VN.fruit > (m.vineBest || 0); if (VN.best) m.vineBest = VN.fruit;
+  VN.rw = mgReward(st * 2, st * 3, 'F'); persist();
+  if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.04); tone(780, 1040, 0.22, 'triangle', 0.04, 0.15); }
+  var el = document.querySelector('.mg .sec-head .sub'); if (el) el.innerHTML = MGI.vine.stats(m);
+}
+function vnSegDist(b, x, y) { var p = vnPts(b), best = 99; for (var k = 0; k < 12; k++) { var a = p[k], c = p[k + 1], vx = c.x - a.x, vy = c.y - a.y, l = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / l)); best = Math.min(best, Math.hypot(a.x + vx * t - x, a.y + vy * t - y)); } return best; }
+function vnInput(k, x, y) {
+  if (VN.st === 'ready') { if (k === 'down') vnReset(); return; }
+  if (VN.st === 'done') { if (k === 'down' && performance.now() - VN.endT > 900) vnReset(); return; }
+  if (k === 'down') {
+    // ripe grapes first, then a dry branch to prune, then a loose branch to drag
+    var hit = null; VN.br.forEach(function (b) { if (!b || b.st !== 'ok') return; b.cl.forEach(function (c) { if (c.r >= 1) { var p = vnAt(b, c.t); if (Math.hypot(p.x - x, p.y + 7 - y) < 10) hit = { b: b, c: c, p: p }; } }); });
+    if (hit) { hit.c.r = 0; VN.fruit++; vnPop(hit.p.x, hit.p.y, '+1', '#e2b0ff'); if (S.sound) tone(800 + VN.fruit * 10, 1300, 0.08, 'triangle', 0.035); return; }
+    var dry = VN.br.filter(function (b) { return b && b.st === 'dry' && vnSegDist(b, x, y) < 9; })[0];
+    if (dry) { var pp = vnAt(dry, 0.5); VN.br[dry.i] = null; VN.regrow[dry.i] = 0; vnPop(pp.x, pp.y, 'PRUNED ✂', '#fff'); VN.snip = { x: pp.x, y: pp.y, t: 0.5 }; if (S.sound) { noise(0.06, 0.06, 0, 5000); tone(1200, 600, 0.06, 'square', 0.03); } return; }
+    var lo = VN.br.filter(function (b) { return b && b.st === 'loose' && vnSegDist(b, x, y) < 12; })[0];
+    if (lo) VN.drag = { b: lo, x: x, y: y };
+  } else if (k === 'move' && VN.drag) { var d = VN.drag; d.b.ox += x - d.x; d.b.oy += y - d.y; d.x = x; d.y = y; }
+  else if (k === 'up' && VN.drag) {
+    var b = VN.drag.b; VN.drag = null;
+    if (Math.hypot(b.ox, b.oy) < 16) { b.ox = 0; b.oy = 0; b.st = 'ok'; b.drift = 0; var q = vnBase(b.i); vnPop(q.x, q.y - 6, 'GRAFTED!', '#9fe07a'); if (S.sound) { tone(600, 900, 0.1, 'triangle', 0.04); tone(900, 1200, 0.12, 'triangle', 0.04, 0.08); } }
+  }
+}
+function vnBackground() {
+  var c = document.createElement('canvas'); c.width = VN.W; c.height = VN.H; var g = c.getContext('2d'), i, x, y, seed = 31, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  g.fillStyle = '#7fa44a'; g.fillRect(0, 0, VN.W, VN.H);
+  // soil terraces with furrows, held up by dry-stone walls
+  [[34, 40], [96, 52], [168, 44]].forEach(function (tr) {
+    g.fillStyle = '#8a5f3a'; g.fillRect(0, tr[0], VN.W, tr[1]);
+    for (y = tr[0] + 4; y < tr[0] + tr[1] - 4; y += 6) { g.fillStyle = '#76502f'; g.fillRect(0, y, VN.W, 2); g.fillStyle = '#9a6d45'; g.fillRect(0, y + 2, VN.W, 1); }
+    for (i = 0; i < 30; i++) { g.fillStyle = '#5f8f35'; x = rnd() * VN.W | 0; g.fillRect(x, tr[0] + 3 + (rnd() * (tr[1] - 6) | 0), 2, 2); }
+    var wy = tr[0] + tr[1]; for (x = -6; x < VN.W; x += 12) { var o = (Math.floor(x / 12) % 2) * 6; g.fillStyle = '#8f8a82'; g.fillRect(x + o, wy, 11, 5); g.fillStyle = '#b3aea5'; g.fillRect(x + o, wy, 11, 1); g.fillStyle = '#6c675f'; g.fillRect(x + o + 10, wy, 1, 5); g.fillStyle = '#9d988f'; g.fillRect(x + 6 - o, wy + 5, 11, 4); g.fillStyle = '#6c675f'; g.fillRect(x + 6 - o, wy + 8, 11, 1); }
+  });
+  for (i = 0; i < 160; i++) { g.fillStyle = rnd() < 0.5 ? '#6d9440' : '#95b85c'; x = rnd() * VN.W | 0; y = rnd() * VN.H | 0; if ((y > 34 && y < 83) || (y > 96 && y < 157) || (y > 168 && y < 221)) continue; g.fillRect(x, y, 1, 2); }
+  var fl = ['#f4d03f', '#fff', '#8fb3ff', '#f7a8c4']; for (i = 0; i < 30; i++) { x = rnd() * VN.W | 0; y = [rnd() * 30, 86 + rnd() * 8, 160 + rnd() * 6, 226 + rnd() * 12][i % 4] | 0; g.fillStyle = fl[i % 4]; g.fillRect(x, y, 2, 1); }
+  // the old root stock
+  g.fillStyle = '#4a3220'; for (i = 0; i < 7; i++) { var a = Math.PI * (0.05 + i * 0.15), l = 14 + rnd() * 12; for (var k = 0; k < l; k++) g.fillRect(VN.tx + Math.cos(a) * k * (i % 2 ? 1 : -1) | 0, 228 + Math.sin(a) * k * 0.25 | 0, 2, 2); }
   return c;
 }
-function mnPop(x, y, s, c) { MN.fx.push({ x: x, y: y, t: 0.9, s: s, c: c || '#fff6b0' }); }
-function mnBreak(x, y, why) { if (MN.chain >= 3) mnPop(x, y - 10, why, '#ffb0a0'); MN.chain = 0; }
-function mnUpdate(dt) {
-  if (MN.st !== 'play') return;
-  MN.t += dt; MN.heat = Math.min(1, MN.t / MN.len); if (MN.shake > 0) MN.shake -= dt;
-  var b = MN.boy; if (b.yuck > 0) b.yuck -= dt; if (sgGo(b, b.tx, b.ty, dt, b.yuck > 0 ? 40 : 72)) b.step = 0;
-  MN.next -= dt;
-  if (MN.next <= 0 && MN.heat < 0.97) {
-    MN.next = sgRand(0.3, 0.7) * (1 - MN.heat * 0.3); var r = Math.random(), kind = r < 0.08 ? 'gold' : (r < 0.2 && MN.heat > 0.2) ? 'worm' : 'm';
-    MN.fl.push({ k: kind, x: sgRand(12, MN.W - 12), y: -4, vy: kind === 'gold' ? sgRand(34, 42) : sgRand(17, 28), land: sgRand(100, 230), sway: Math.random() * 6, on: false, life: 0, melt: 0 });
+function vnLine(g, a, b, w, col) { var n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y))); g.fillStyle = col; for (var k = 0; k <= n; k++) g.fillRect(Math.round(a.x + (b.x - a.x) * k / n - w / 2), Math.round(a.y + (b.y - a.y) * k / n - w / 2), w, w); }
+function vnGrapes(g, x, y, r, dead) {
+  x = Math.round(x); y = Math.round(y);
+  var rows = r < 0.35 ? [2, 1] : r < 0.7 ? [3, 2, 1] : [4, 3, 3, 2, 1], col = dead ? '#6b5a4a' : r >= 1 ? '#6a2f8f' : r > 0.6 ? '#8a5aa8' : '#8fbf5a', hi = dead ? '#7d6b5a' : r >= 1 ? '#b37be0' : r > 0.6 ? '#b28ad0' : '#bfe08a';
+  g.fillStyle = '#4f7a2a'; g.fillRect(x, y, 1, 2);
+  rows.forEach(function (n, j) { for (var k = 0; k < n; k++) { var gx = x - n + 1 + k * 2, gy = y + 2 + j * 2; g.fillStyle = col; g.fillRect(gx, gy, 2, 2); g.fillStyle = hi; g.fillRect(gx, gy, 1, 1); } });
+  if (r >= 1 && !dead && Math.floor(VN.t * 4 + x) % 4 === 0) { g.fillStyle = '#fff7b0'; g.fillRect(x + 4, y + 1, 1, 1); g.fillRect(x - 4, y + 5, 1, 1); }
+}
+function vnBranch(g, b) {
+  var p = vnPts(b), st = b.st, wood = st === 'dry' ? '#5a4a3c' : st === 'loose' ? '#7a5a34' : '#6b4524', glow = VN.drag && VN.drag.b === b;
+  if (st === 'loose') { g.globalAlpha = 0.85 + 0.15 * Math.sin(VN.t * 6); }
+  for (var k = 0; k < 12; k++) vnLine(g, p[k], p[k + 1], k < 3 ? 4 : k < 7 ? 3 : 2, wood);
+  if (st !== 'dry') for (var k2 = 0; k2 < 12; k2 += 3) { g.fillStyle = st === 'loose' ? '#9a7a4a' : '#8a5f34'; g.fillRect(Math.round(p[k2].x), Math.round(p[k2].y) - 1, 1, 1); }
+  if (st === 'ok' && b.grow >= 1) { var ph = (VN.t * 0.8 + b.i * 0.13) % 1, q = vnAt(b, ph); g.fillStyle = 'rgba(255,214,90,.9)'; g.fillRect(Math.round(q.x), Math.round(q.y) - 1, 2, 1); }
+  if (st === 'dry') { // bare twigs and a couple of dead leaves
+    [0.35, 0.6, 0.85].forEach(function (t, j) { var q = vnAt(b, t); vnLine(g, q, { x: q.x + (j % 2 ? 5 : -4), y: q.y - 6 }, 1, '#4a3c30'); });
+    var d = vnAt(b, 0.7); g.fillStyle = '#9a6a3a'; g.fillRect(Math.round(d.x) + 2, Math.round(d.y) + 2, 2, 2);
+  } else {
+    [0.18, 0.3, 0.42, 0.66, 0.78, 0.88, 1].forEach(function (t, j) { // grape leaves: five-lobed, alternating sides
+      if (t > b.grow + 0.02 && b.grow < 1) return; var q = vnAt(b, Math.min(t, 1)), s = j % 2 ? 1 : -1, x = Math.round(q.x) + s * 2, y = Math.round(q.y) - (j % 2 ? 5 : 2), lc = st === 'loose' ? '#8fae5a' : '#3f8f32', lm = st === 'loose' ? '#a3bf72' : '#58a83e', lh = st === 'loose' ? '#c2d69a' : '#86cf5e';
+      g.fillStyle = lc; g.fillRect(x - 3, y - 1, 7, 3); g.fillRect(x - 2, y - 3, 5, 2); g.fillRect(x - 1, y + 2, 3, 1); g.fillRect(x - 4, y - 2, 1, 1); g.fillRect(x + 4, y - 2, 1, 1); g.fillRect(x, y - 4, 1, 1);
+      g.fillStyle = lm; g.fillRect(x - 2, y - 2, 5, 3); g.fillStyle = lh; g.fillRect(x - 1, y - 2, 2, 1); g.fillRect(x, y - 1, 1, 2); g.fillStyle = '#2f6d26'; g.fillRect(x, y + 1, 1, 1);
+    });
+    if (b.grow >= 1) b.cl.forEach(function (c) { var q = vnAt(b, c.t); vnGrapes(g, q.x, q.y, c.r, st !== 'ok' && c.r < 0.3); });
   }
-  MN.quail -= dt; if (MN.quail <= 0) { MN.quail = sgRand(16, 26); var dir = Math.random() < 0.5 ? 1 : -1, qy = sgRand(120, 220); for (var i = 0; i < 3 + (Math.random() * 3 | 0); i++) MN.qu.push({ x: dir > 0 ? -10 - i * 14 : MN.W + 10 + i * 14, y: qy + sgRand(-8, 8), dir: dir, sp: sgRand(38, 48), hop: Math.random() * 6 }); }
-  MN.qu = MN.qu.filter(function (q) { q.x += q.dir * q.sp * dt; q.hop += dt * 12; if (Math.hypot(q.x - b.x, q.y - b.y + 4) < 14) { MN.score += 3; mnPop(q.x, q.y - 10, 'QUAIL +3', '#ffd38a'); if (S.sound) tone(700, 1100, 0.1, 'square', 0.03); return false; } return q.x > -60 && q.x < MN.W + 60; });
-  MN.fl = MN.fl.filter(function (f) {
-    if (!f.on) { f.y += f.vy * dt; f.x += Math.sin(MN.t * 2 + f.sway) * 6 * dt; if (f.y >= f.land) { f.on = true; f.life = (f.k === 'worm' ? 4 : 9) * (1 - MN.heat * 0.7); } }
-    else if (f.melt) { f.melt += dt; if (f.melt > 1.2) return false; return true; }
-    else { f.life -= dt * (1 + MN.heat); if (f.life <= 0) { f.melt = 0.01; if (f.k !== 'worm') mnBreak(f.x, f.y, 'MELTED'); } }
-    var air = !f.on, near = f.on ? Math.hypot(f.x - b.x, f.y - b.y + 4) < 15 : Math.abs(f.x - b.x) < 13 && f.y > b.y - 26 && f.y < b.y - 6;
-    if (!near || f.melt) return true;
-    if (f.k === 'worm') { MN.score = Math.max(0, MN.score - 3); mnBreak(f.x, f.y, 'COMBO LOST'); mnPop(f.x, f.y - 4, 'YUCK! -3', '#9fe07a'); b.yuck = 0.8; MN.shake = 0.25; if (S.sound) tone(180, 90, 0.25, 'sawtooth', 0.04); return false; }
-    var pts;
-    if (air) { MN.chain++; pts = (f.k === 'gold' ? 5 : 1) * mnMult(); } else pts = f.k === 'gold' ? 5 : 1;
-    MN.score += pts; MN.got++; mnPop(f.x, f.y - 4, (f.k === 'gold' ? '★' : '') + '+' + pts + (air && mnMult() > 1 ? ' x' + mnMult() : ''), f.k === 'gold' ? '#ffe066' : '#fff6b0');
-    if (S.sound) tone((air ? 700 : 600) + Math.min(MN.chain, 15) * 60, 1500, 0.08, 'triangle', 0.03);
-    return false;
-  });
-  MN.fx = MN.fx.filter(function (e) { e.t -= dt; e.y -= 14 * dt; return e.t > 0; });
-  if (MN.heat >= 1) mnEnd();
+  if (glow || st === 'loose') { var o = vnBase(b.i); g.strokeStyle = 'rgba(159,224,122,' + (0.4 + 0.3 * Math.sin(VN.t * 5)).toFixed(2) + ')'; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(p[0].x, p[0].y); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(159,224,122,.6)'; g.strokeRect(o.x - 3, o.y - 3, 6, 6); }
+  g.globalAlpha = 1;
 }
-function mnStarsFor(sc) { return MN.stars.filter(function (s) { return sc >= s; }).length; }
-function mnEnd() {
-  MN.st = 'done'; MN.endT = performance.now(); var m = ensureMini(); m.manna = (m.manna || 0) + MN.got; MN.best = MN.score > (m.mannaBest || 0); if (MN.best) m.mannaBest = MN.score;
-  MN.rw = mgReward(Math.min(4, Math.floor(MN.score / 30)), Math.min(6, Math.floor(MN.score / 20)), 'F'); persist();
-  if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.04); tone(780, 1040, 0.22, 'triangle', 0.04, 0.15); }
-  var s = document.querySelector('.mg .sec-head .sub'); if (s) s.innerHTML = MGI.manna.stats(m);
+function vnTrunk(g) {
+  var tx = VN.tx, pulse = 0.35 + 0.25 * Math.sin(VN.t * 3);
+  for (var y = 118; y <= 230; y++) { var w = Math.round(5 + (y - 118) * 0.07 + Math.sin(y / 6) * 1.2), off = Math.round(Math.sin(y / 14) * 3); g.fillStyle = '#5c3b22'; g.fillRect(tx - w + off, y, w * 2, 1); g.fillStyle = '#7a5232'; g.fillRect(tx - w + off + 1, y, Math.max(1, w - 2), 1); g.fillStyle = '#3e2716'; if (y % 7 < 2) g.fillRect(tx - 2 + off + ((y / 7 | 0) % 3) * 2, y, 2, 1); }
+  g.fillStyle = 'rgba(255,210,90,' + pulse.toFixed(2) + ')'; for (var y2 = 120; y2 < 228; y2 += 2) { var o2 = Math.round(Math.sin(y2 / 14) * 3 + Math.sin(y2 / 5) * 2); g.fillRect(tx + o2, y2, 1, 2); }
+  var sp = 230 - ((VN.t * 40) % 112); g.fillStyle = '#ffe9a0'; g.fillRect(tx + Math.round(Math.sin(sp / 14) * 3) - 1, Math.round(sp), 3, 3);
 }
-function mnFlake(g, f) {
-  var x = Math.round(f.x), y = Math.round(f.y);
-  if (f.melt) { var k = f.melt / 1.2; g.fillStyle = f.k === 'worm' ? 'rgba(140,160,90,' + (0.6 - k * 0.5).toFixed(2) + ')' : 'rgba(190,220,235,' + (0.7 - k * 0.5).toFixed(2) + ')'; g.fillRect(x - 4 - k * 2 | 0, y, 9 + k * 4 | 0, 2); g.fillStyle = 'rgba(255,255,255,' + (0.6 - k * 0.5).toFixed(2) + ')'; g.fillRect(x - 1 + Math.round(Math.sin(f.melt * 9)), y - 3 - k * 6 | 0, 1, 2); return; }
-  if (!f.on) { g.fillStyle = f.k === 'gold' ? 'rgba(255,224,102,.6)' : 'rgba(255,255,255,.45)'; g.fillRect(x, y - 6, 1, 4); }
-  else { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x - 3, y + 2, 7, 1); }
-  var warn = f.on && f.life < 2.5 && Math.floor(f.life * 6) % 2;
-  var top = f.k === 'gold' ? '#ffe066' : f.k === 'worm' ? '#c9c79a' : warn ? '#f4e4c4' : '#fffdf3', low = f.k === 'gold' ? '#d9a62b' : f.k === 'worm' ? '#9a9a64' : '#e3d8bf';
-  g.fillStyle = top; g.fillRect(x - 3, y - 1, 7, 3); g.fillRect(x - 2, y - 2, 5, 1); g.fillStyle = low; g.fillRect(x - 3, y + 1, 7, 1);
-  if (f.k === 'worm') { g.fillStyle = '#6fbf4a'; var wx = x - 2 + (Math.floor(MN.t * 4) % 3); g.fillRect(wx, y - 2, 2, 1); g.fillRect(wx + 1, y - 3, 1, 1); }
-  if (f.k === 'gold' || (!f.on && Math.floor(MN.t * 8 + f.sway) % 3 === 0)) { g.fillStyle = '#fff8c0'; g.fillRect(x + 4, y - 3, 1, 1); if (f.k === 'gold') g.fillRect(x - 5, y + 1, 1, 1); }
-}
-function mnDraw() {
-  var cv = mgCanvas('manna'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-  g.save(); if (MN.shake > 0) g.translate(Math.round(Math.sin(MN.t * 70) * 2), 0);
-  var h = MN.st === 'ready' ? 0 : MN.heat || 0, sky = g.createLinearGradient(0, 0, 0, 80);
-  sky.addColorStop(0, h < 0.5 ? '#5d5a8f' : '#7fa7d9'); sky.addColorStop(1, h < 0.3 ? '#e8a07a' : h < 0.7 ? '#f3c98b' : '#f7e3a6'); g.fillStyle = sky; g.fillRect(0, 0, MN.W, 80);
-  var sy = 76 - h * 52; g.fillStyle = 'rgba(255,220,120,.35)'; g.beginPath(); g.arc(250, sy, 18, 0, 6.3); g.fill(); g.fillStyle = h > 0.7 ? '#fff3b0' : '#ffcf5a'; g.beginPath(); g.arc(250, sy, 10, 0, 6.3); g.fill();
-  if (!MN.bg) MN.bg = mnBackground(); g.drawImage(MN.bg, 0, 0);
-  if (h > 0.5) { g.fillStyle = 'rgba(255,200,90,' + ((h - 0.5) * 0.25).toFixed(3) + ')'; g.fillRect(0, 78, MN.W, MN.H - 78); }
-  (MN.fl || []).filter(function (f) { return f.on; }).forEach(function (f) { mnFlake(g, f); });
-  (MN.qu || []).forEach(function (q) { var x = Math.round(q.x), y = Math.round(q.y) - (Math.sin(q.hop) > 0.6 ? 1 : 0), f = q.dir < 0; g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x - 3, Math.round(q.y) + 1, 7, 1); g.fillStyle = '#8a6a44'; g.fillRect(x - 3, y - 3, 7, 4); g.fillStyle = '#b58e5c'; g.fillRect(x - 2, y - 3, 4, 1); g.fillStyle = '#6b4f33'; g.fillRect(f ? x - 5 : x + 3, y - 5, 3, 3); g.fillStyle = '#111'; g.fillRect(f ? x - 5 : x + 5, y - 4, 1, 1); g.fillStyle = '#d9a040'; g.fillRect(f ? x - 6 : x + 6, y - 4, 1, 1); });
-  var b = MN.boy || { x: 160, y: 200, dir: 1, step: 0 };
-  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(Math.round(b.x) - 9, Math.round(b.y) - 1, 18, 3);
-  g.save(); g.translate(Math.round(b.x), Math.round(b.y) - (b.step ? Math.floor(b.step * 2) % 2 : 0) * 2); g.scale(2, 2); // 2x so it reads well on a tablet
-  var bx = -6, by = -16; sgMap(g, BOY, bx, by, b.dir < 0, BOY_PAL);
-  g.fillStyle = '#8a5a2b'; g.fillRect(bx, by + 8, 12, 5); g.fillStyle = '#a8743c'; g.fillRect(bx, by + 8, 12, 1); g.fillRect(bx + 1, by + 10, 10, 1); g.fillStyle = '#6e4520'; g.fillRect(bx + 2, by + 9, 1, 4); g.fillRect(bx + 6, by + 9, 1, 4); g.fillRect(bx + 9, by + 9, 1, 4);
-  var fill = Math.min(5, Math.ceil((MN.got || 0) / 8)); g.fillStyle = '#fffdf3'; for (var i = 0; i < fill; i++) g.fillRect(bx + 1 + i * 2, by + 7, 2, 1);
-  g.restore();
-  (MN.fl || []).filter(function (f) { return !f.on; }).forEach(function (f) { mnFlake(g, f); });
-  (MN.fx || []).forEach(function (e) { mgText(g, e.s, e.x, e.y, e.c, 8); });
-  g.restore();
-  var sc = MN.score || 0, nx = MN.stars.filter(function (s) { return sc < s; })[0] || MN.stars[2];
-  mgBar(g, 8, 10, 110, sc / nx, '#f3d36b', 'SCORE ' + sc + '  ' + '★'.repeat(mnStarsFor(sc)) + '☆'.repeat(3 - mnStarsFor(sc)));
-  mgBar(g, 202, 10, 110, h, h > 0.75 ? '#e8503c' : '#f0943c', 'SUN HEAT ' + Math.round(h * 100) + '%');
-  if (MN.st === 'play' && mnMult() > 1) mgText(g, 'COMBO x' + mnMult(), 160, 30, mnMult() >= 4 ? '#ff9a3c' : '#ffe066', 11);
-  if (MN.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, MN.W, MN.H); mgText(g, 'MANNA MORNING', 160, 78, '#ffe9a8', 16); mgText(g, 'Tap or drag to walk.', 160, 100, '#fff', 8); mgText(g, 'Catch manna in the air to build a COMBO.', 160, 114, '#fff', 8); mgText(g, '★ Golden manna = 5   Quail = 3', 160, 128, '#ffe066', 8); mgText(g, 'Dodge wormy manna! It costs 3.', 160, 142, '#9fe07a', 8); mgText(g, 'Tap to begin!', 160, 166, '#fff', 9); }
-  if (MN.st === 'done') { var st = mnStarsFor(MN.score); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, MN.W, MN.H); mgText(g, 'THE SUN IS UP', 160, 82, '#ffe9a8', 16); mgText(g, '★'.repeat(st) + '☆'.repeat(3 - st), 160, 104, '#ffe066', 16); mgText(g, 'Score ' + MN.score + ' · ' + MN.got + ' manna' + (MN.best ? ' · NEW BEST!' : ''), 160, 124, '#fff', 9); if (MN.rw) mgText(g, MN.rw, 160, 140, '#fff6b0', 9); mgText(g, 'Tap to gather again', 160, 162, '#fff', 8); }
+function vnDraw() {
+  var cv = mgCanvas('vine'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (!VN.bg) VN.bg = vnBackground(); g.drawImage(VN.bg, 0, 0);
+  if (!VN.br) VN.br = VN_SLOTS.map(function (s, i) { return i === 3 || i === 7 ? null : vnNew(i, true); });
+  VN.t = VN.t || 0;
+  vnTrunk(g);
+  VN.br.forEach(function (b) { if (b && b.st !== 'loose') vnBranch(g, b); });
+  VN.br.forEach(function (b) { if (b && b.st === 'loose') vnBranch(g, b); });
+  sgShepherd(g, { x: 122, y: 232, dir: 1, step: 0, q: [], carry: null, path: [] }, VN.t);
+  if (VN.snip && VN.snip.t > 0) { VN.snip.t -= 1 / 60; var s = VN.snip; g.fillStyle = '#d8d8d8'; g.fillRect(Math.round(s.x) - 3, Math.round(s.y) - 3, 2, 2); g.fillRect(Math.round(s.x) + 1, Math.round(s.y) - 3, 2, 2); g.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 2, 2); g.fillStyle = '#b8323a'; g.fillRect(Math.round(s.x) - 4, Math.round(s.y) + 1, 2, 3); g.fillRect(Math.round(s.x) + 2, Math.round(s.y) + 1, 2, 3); }
+  (VN.fx || []).forEach(function (e) { mgText(g, e.s, e.x, e.y, e.c, 8); });
+  var f = VN.fruit || 0, nx = VN.stars.filter(function (s) { return f < s; })[0] || VN.stars[2], left = Math.max(0, Math.ceil(VN.len - (VN.t || 0)));
+  mgBar(g, 8, 10, 110, f / nx, '#a46ad8', 'FRUIT ' + f + ' / ' + nx + '  ' + '★'.repeat(vnStarsFor(f)) + '☆'.repeat(3 - vnStarsFor(f)));
+  var vg = VN.vig == null ? 1 : VN.vig; mgBar(g, 202, 10, 110, vg, vg < 0.35 ? '#e8503c' : '#6fcf4a', 'VINE VIGOR ' + Math.round(vg * 100) + '%');
+  if (VN.st === 'play') mgText(g, Math.floor(left / 60) + ':' + pad(left % 60), 160, 16, left <= 10 ? '#ffb0a0' : '#fff', 9);
+  if (VN.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, VN.W, VN.H); mgText(g, 'THE TRUE VINE', 160, 70, '#e2c4ff', 16); mgText(g, 'Tap ripe purple grapes to harvest.', 160, 94, '#fff', 8); mgText(g, 'Tap WITHERED branches to prune them.', 160, 108, '#d8b48a', 8); mgText(g, 'DRAG loose branches back to the trunk to graft.', 160, 122, '#9fe07a', 8); mgText(g, 'Every branch that beareth fruit, he purgeth it. (John 15:2)', 160, 142, '#ffe9a8', 7); mgText(g, 'Tap to begin!', 160, 164, '#fff', 9); }
+  if (VN.st === 'done') { var st = vnStarsFor(VN.fruit); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, VN.W, VN.H); mgText(g, VN.vig <= 0 ? 'THE VINE GREW FAINT' : 'HARVEST TIME', 160, 78, '#e2c4ff', 16); mgText(g, '★'.repeat(st) + '☆'.repeat(3 - st), 160, 100, '#ffe066', 16); mgText(g, VN.fruit + ' clusters' + (VN.best ? ' · NEW BEST!' : ''), 160, 120, '#fff', 9); if (VN.rw) mgText(g, VN.rw, 160, 136, '#fff6b0', 9); mgText(g, 'I am the vine, ye are the branches. (John 15:5)', 160, 156, '#ffe9a8', 7); mgText(g, 'Tap to tend it again', 160, 174, '#fff', 8); }
   return true;
 }
-function mnFrame(now) { MN.raf = 0; if (tab !== 'games' || mgOpen !== 'manna' || document.hidden) return; var dt = Math.min(0.05, (now - MN.last) / 1000); MN.last = now; mnUpdate(dt); if (!mnDraw()) return; MN.raf = requestAnimationFrame(mnFrame); }
-function mnStart() {
-  mgBind('manna', function (k, x, y) {
-    if (MN.st === 'ready' && k === 'down') { mnReset(); return; }
-    if (MN.st === 'done') { if (k === 'down' && performance.now() - MN.endT > 900) mnReset(); return; }
-    if (MN.st === 'play') { MN.boy.tx = Math.max(8, Math.min(MN.W - 8, x)); MN.boy.ty = Math.max(104, Math.min(MN.H - 2, y + 12)); }
-  });
-  mnDraw(); if (!MN.raf) { MN.last = performance.now(); MN.raf = requestAnimationFrame(mnFrame); }
-}
+function vnFrame(now) { VN.raf = 0; if (tab !== 'games' || mgOpen !== 'vine' || document.hidden) return; var dt = Math.max(0, Math.min(0.05, (now - VN.last) / 1000)); VN.last = now; if (VN.st !== 'play') VN.t = (VN.t || 0) + dt; vnUpdate(dt); if (!vnDraw()) return; VN.raf = requestAnimationFrame(vnFrame); }
+function vnStart() { mgBind('vine', vnInput); vnDraw(); if (!VN.raf) { VN.last = performance.now(); VN.raf = requestAnimationFrame(vnFrame); } }
 
 /* David's Sling (1 Samuel 17). A needle spins around a ring with coloured zones, like a skill check.
    Press SLING with the needle in green for a stone to the forehead; yellow glances off the armor; the
@@ -4449,16 +4490,16 @@ function slDiff() { var d = ensureMini().slingDiff; return SL_DIFF[d] ? d : 'e';
 function slZones() {
   var D = SL_DIFF[SL.d], z = [], tries = 0;
   while (z.length < D.zones && tries++ < 200) { var c = sgRand(0.9, Math.PI * 2 - 0.5); if (z.every(function (o) { return Math.abs(o.c - c) > D.gw + D.pad * 2 + 0.15; })) z.push({ c: c, w: D.gw }); }
-  SL.zones = z; SL.ang = 0; SL.dirn = 1; SL.flip = sgRand(0.5, 1.2);
+  SL.zones = z; SL.ang = 0; SL.dirn = 1; SL.flip = sgRand(1.6, 2.8);
 }
-function slReset() { SL.d = slDiff(); var D = SL_DIFF[SL.d]; SL.st = 'aim'; SL.greens = 0; SL.stones = D.stones; SL.gy = 104; SL.t = 0; SL.stone = null; SL.fx = []; SL.fall = 0; SL.shake = 0; SL.rw = ''; slZones(); }
+function slReset() { SL.d = slDiff(); var D = SL_DIFF[SL.d]; SL.st = 'aim'; SL.greens = 0; SL.stones = D.stones; SL.gy = 104; SL.t = 0; SL.stone = null; SL.frz = null; SL.hold = 0; SL.fx = []; SL.fall = 0; SL.shake = 0; SL.rw = ''; slZones(); }
 function slThrow() {
   if (SL.st === 'ready') { slReset(); return; }
   if (SL.st === 'won' || SL.st === 'lost') { if (performance.now() - SL.endT > 900) slReset(); return; }
-  if (SL.st !== 'aim' || SL.stone || SL.stones <= 0) return;
+  if (SL.st !== 'aim' || SL.stone || SL.frz || SL.stones <= 0) return;
   var D = SL_DIFF[SL.d], q = 0, side = Math.random() < 0.5 ? -1 : 1;
   SL.zones.forEach(function (z) { var d = Math.abs(SL.ang - z.c); if (d <= z.w / 2) q = 2; else if (d <= z.w / 2 + D.pad && q < 1) q = 1; });
-  SL.stones--; SL.stone = { t: 0, q: q, side: side }; SL.lastHit = q;
+  SL.stones--; SL.stone = { t: 0, q: q, side: side }; SL.lastHit = q; SL.frz = { a: SL.ang, q: q };
   if (S.sound) { noise(0.12, 0.05, 0, 3000); tone(500, 900, 0.08, 'triangle', 0.03); }
 }
 function slUpdate(dt) {
@@ -4467,8 +4508,9 @@ function slUpdate(dt) {
   if (SL.st === 'won') { SL.fall = Math.min(1, SL.fall + dt * 1.4); return; }
   if (SL.st !== 'aim') return;
   var D = SL_DIFF[SL.d], T = Math.PI * 2;
+  if (SL.frz && !SL.stone) { SL.hold -= dt; if (SL.hold <= 0) { SL.frz = null; slZones(); } return; } // needle stays frozen so you can see where it stopped
   if (!SL.stone) {
-    if (D.bounce) { SL.flip -= dt; SL.ang += SL.dirn * T * D.spd * dt; if (SL.ang > T - 0.05) { SL.ang = T - 0.05; SL.dirn = -1; } if (SL.ang < 0.05) { SL.ang = 0.05; SL.dirn = 1; } if (SL.flip <= 0) { SL.dirn *= -1; SL.flip = sgRand(0.5, 1.3); } }
+    if (D.bounce) { SL.flip -= dt; SL.ang += SL.dirn * T * D.spd * dt; if (SL.ang > T - 0.05) { SL.ang = T - 0.05; SL.dirn = -1; } if (SL.ang < 0.05) { SL.ang = 0.05; SL.dirn = 1; } if (SL.flip <= 0) { SL.dirn *= -1; SL.flip = sgRand(1.6, 2.8); } }
     else SL.ang = (SL.ang + T * D.spd * dt) % T;
     return;
   }
@@ -4479,13 +4521,13 @@ function slUpdate(dt) {
   else if (s.q === 1) { SL.shake = 0.15; SL.fx.push({ x: 160, y: SL.gy - 44, t: 1, s: 'GLANCING BLOW', c: '#ffd08a' }); if (S.sound) tone(900, 700, 0.12, 'square', 0.03); }
   else { SL.fx.push({ x: 160 + s.side * 44, y: SL.gy - 40, t: 1, s: 'MISSED!', c: '#ffb0a0' }); if (S.sound) tone(300, 200, 0.15, 'sawtooth', 0.02); }
   if (SL.greens >= 2) {
-    SL.st = 'won'; SL.endT = performance.now(); var m = ensureMini(), key = 'g' + SL.d.toUpperCase(); m[key] = (m[key] || 0) + 1; SL.rw = mgReward(D.xp, D.xp, 'B'); persist();
+    SL.st = 'won'; SL.frz = null; SL.endT = performance.now(); var m = ensureMini(), key = 'g' + SL.d.toUpperCase(); m[key] = (m[key] || 0) + 1; SL.rw = mgReward(D.xp, D.xp, 'B'); persist();
     var el = document.querySelector('.mg .sec-head .sub'); if (el) el.innerHTML = MGI.sling.stats(m);
     if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.05); tone(780, 1170, 0.3, 'triangle', 0.05, 0.18); } return;
   }
   SL.gy = Math.min(150, SL.gy + (D.stones > 3 ? 10 : 15));
-  if (SL.stones <= 0) { SL.st = 'lost'; SL.endT = performance.now(); if (S.sound) tone(220, 110, 0.4, 'sawtooth', 0.03); return; }
-  slZones();
+  if (SL.stones <= 0) { SL.st = 'lost'; SL.endT = performance.now(); SL.frz = null; if (S.sound) tone(220, 110, 0.4, 'sawtooth', 0.03); return; }
+  SL.hold = 1.1;
 }
 function slBackground() {
   var c = document.createElement('canvas'); c.width = SL.W; c.height = SL.H; var g = c.getContext('2d'), i, x, seed = 23, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -4510,7 +4552,8 @@ function slRing(g, cx, cy, R) {
     g.strokeStyle = '#4fd34a'; g.beginPath(); g.arc(cx, cy, R, top + z.c - z.w / 2, top + z.c + z.w / 2); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, R + 3, top + z.c - z.w / 2, top + z.c + z.w / 2); g.stroke(); g.lineWidth = 5;
   });
-  if (SL.st === 'aim' && !SL.stone) { var a = top + SL.ang; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6); g.lineTo(cx + Math.cos(a) * (R + 6), cy + Math.sin(a) * (R + 6)); g.stroke(); g.fillStyle = '#e8323c'; g.fillRect(Math.round(cx + Math.cos(a) * (R + 5)) - 1, Math.round(cy + Math.sin(a) * (R + 5)) - 1, 3, 3); }
+  if (SL.frz) { var fa = top + SL.frz.a, fc = SL.frz.q === 2 ? '#7dff6a' : SL.frz.q === 1 ? '#ffd24a' : '#ff6a5a'; g.strokeStyle = fc; g.lineWidth = 3; g.beginPath(); g.moveTo(cx + Math.cos(fa) * 6, cy + Math.sin(fa) * 6); g.lineTo(cx + Math.cos(fa) * (R + 7), cy + Math.sin(fa) * (R + 7)); g.stroke(); g.fillStyle = '#fff'; g.fillRect(Math.round(cx + Math.cos(fa) * (R + 6)) - 1, Math.round(cy + Math.sin(fa) * (R + 6)) - 1, 3, 3); g.lineWidth = 1; mgText(g, SL.frz.q === 2 ? 'GREEN!' : SL.frz.q === 1 ? 'YELLOW' : 'MISS', cx, cy + R + 18, fc, 8); }
+  else if (SL.st === 'aim' && !SL.stone) { var a = top + SL.ang; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6); g.lineTo(cx + Math.cos(a) * (R + 6), cy + Math.sin(a) * (R + 6)); g.stroke(); g.fillStyle = '#e8323c'; g.fillRect(Math.round(cx + Math.cos(a) * (R + 5)) - 1, Math.round(cy + Math.sin(a) * (R + 5)) - 1, 3, 3); }
   g.fillStyle = '#e7d3a8'; g.beginPath(); g.arc(cx, cy, 5, 0, 6.3); g.fill(); g.fillStyle = '#6b4a2b'; g.fillRect(cx - 1, cy - 1, 3, 3);
   g.lineWidth = 1;
 }
@@ -4544,9 +4587,10 @@ function slDraw() {
   if (SL.st === 'lost') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'OUT OF STONES', 160, 96, '#ffb0a0', 16); mgText(g, 'Back to the brook for more. Press SLING.', 160, 118, '#fff', 8); }
   return true;
 }
-function slFrame(now) { SL.raf = 0; if (tab !== 'games' || mgOpen !== 'sling' || document.hidden) return; var dt = Math.min(0.05, (now - SL.last) / 1000); SL.last = now; slUpdate(dt); if (!slDraw()) return; SL.raf = requestAnimationFrame(slFrame); }
+function slFrame(now) { SL.raf = 0; if (tab !== 'games' || mgOpen !== 'sling' || document.hidden) return; var dt = Math.max(0, Math.min(0.05, (now - SL.last) / 1000)); SL.last = now; slUpdate(dt); if (!slDraw()) return; SL.raf = requestAnimationFrame(slFrame); }
 function slStart() { if (SL.st === 'ready') SL.d = slDiff(); mgBind('sling', function (k) { if (k === 'down') slThrow(); }); slDraw(); if (!SL.raf) { SL.last = performance.now(); SL.raf = requestAnimationFrame(slFrame); } }
 function slSetDiff(d) { if (!SL_DIFF[d]) return; ensureMini().slingDiff = d; persist(); SL.st = 'ready'; SL.d = d; SL.zones = []; SL.greens = 0; SL.stones = null; SL.gy = 104; render(); }
+document.addEventListener('pointerdown', function (e) { var bt = e.target.closest && e.target.closest('.mg-big'); if (bt && tab === 'games' && mgOpen === 'sling') { e.preventDefault(); slThrow(); } });
 document.addEventListener('keydown', function (e) { if (tab === 'games' && mgOpen === 'sling' && (e.code === 'Space' || e.key === 'Enter') && !/INPUT|TEXTAREA|BUTTON/.test((e.target || {}).tagName || '')) { e.preventDefault(); slThrow(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); });
 
@@ -4641,7 +4685,7 @@ function juice(rect, gold, xp, big) {
   if (!FX.raf) { FX.last = performance.now(); FX.raf = requestAnimationFrame(fxFrame); }
 }
 function fxFrame(now) {
-  var dt = Math.min(0.05, (now - FX.last) / 1000); FX.last = now; var g = FX.g; g.clearRect(0, 0, innerWidth, innerHeight);
+  var dt = Math.max(0, Math.min(0.05, (now - FX.last) / 1000)); FX.last = now; var g = FX.g; g.clearRect(0, 0, innerWidth, innerHeight);
   FX.parts = FX.parts.filter(function (p) { p.life -= dt; if (p.life <= 0) return false; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = Math.min(1, p.life / p.max * 1.6); g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz); return true; });
   FX.tokens = FX.tokens.filter(function (k) {
     k.t += dt; if (k.t < 0) return true;
@@ -4814,7 +4858,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
   else if (act === 'mgopen') { mgOpen = b.getAttribute('data-id'); render(); }
   else if (act === 'mgclose') { mgOpen = null; render(); }
-  else if (act === 'slingthrow') slThrow();
+  else if (act === 'slingthrow') { if (!e.detail) slThrow(); } // keyboard only; taps fire on pointerdown below
   else if (act === 'slingdiff') slSetDiff(b.getAttribute('data-d'));
   else if (act === 'armtab') { armTab = b.getAttribute('data-t'); render(); }
   else if (act === 'wf') { wFilt = b.getAttribute('data-v'); render(); }
