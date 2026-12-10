@@ -152,7 +152,7 @@ def png_url(rgb_img):
 
 
 def main():
-    HD = {'knight': {}, 'foe': {}, 'boss': {}, 'wboss': [], 'weap': {}, 'relic': {}, 'scene': {}, 'icon': {}}
+    HD = {'knight': {}, 'foe': {}, 'boss': {}, 'wboss': [], 'weap': {}, 'relic': {}, 'scene': {}, 'icon': {}, 'armor': {}}
     # Foes face LEFT (toward the Knight). These ones were painted facing right, so they get mirrored.
     FLIP = {'archer', 'shield', 'idol', 'chariot', 'wyrm', 'fumeimp'}
 
@@ -228,6 +228,41 @@ def main():
             if n:
                 rows, pal = sprite(ic, g[r][c], w=20, h=20, colors=16, bottom=False)
                 HD['icon'][n] = {'rows': rows, 'pal': pal}
+
+    # Armor icons: Wave's three rarity sheets. Each has two class blocks of 5 rows (helmet, breastplate, belt,
+    # boots, shield) x 6 rarities; the last sheet ends with one row of the 5 Armor of God pieces.
+    ARAR = ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic']
+    ASL = ['helmet', 'breastplate', 'belt', 'boots', 'shield']
+    def armor_cells(img, bands, x_min=235):
+        """Find each piece in a row band. Items are separated by plain background; a boot pair is two blobs, so near blobs are merged."""
+        arr = np.asarray(img)[..., :3].astype(int)
+        d = np.abs(arr - np.array([29, 41, 57])).sum(2) > 110; d[:, :x_min] = False
+        out = []
+        for (y0, y1) in bands:
+            lab, n = ndimage.label(ndimage.binary_dilation(d[y0:y1], iterations=6))
+            objs = sorted([(sl[1].start, sl[1].stop) for i, sl in enumerate(ndimage.find_objects(lab)) if (lab[sl] == i + 1).sum() > 1500])
+            merged = []
+            for a, b in objs:
+                if merged and a - merged[-1][1] < 40 and b - merged[-1][0] < 270: merged[-1] = (merged[-1][0], b)
+                else: merged.append((a, b))
+            out.append([(max(0, a - 16), y0 - 8, b + 16, y1 + 8) for a, b in merged])
+        return out
+    for nm, blocks, bands in [('armor_fb', ['F', 'B'], [(221, 420), (420, 635), (650, 747), (770, 955), (962, 1191), (1318, 1511), (1515, 1716), (1737, 1836), (1857, 2033), (2048, 2262)]),
+                              ('armor_mc', ['M', 'C'], [(231, 393), (422, 612), (650, 741), (770, 953), (977, 1174), (1310, 1476), (1505, 1696), (1732, 1827), (1861, 2035), (2064, 2256)]),
+                              ('armor_kt', ['K', 'T', 'aog'], [(227, 382), (395, 552), (575, 668), (688, 839), (849, 1031), (1103, 1278), (1290, 1450), (1468, 1590), (1602, 1743), (1756, 1935), (2016, 2201)])]:
+        img = load(nm); cells = armor_cells(img, bands)
+        for bi, cls in enumerate(blocks):
+            if cls == 'aog':
+                for c, sl in enumerate(ASL):
+                    rows, pal = sprite(img, cells[10][c], w=28, h=28, colors=24, bottom=False)
+                    HD['armor'][sl + ':aog'] = {'rows': rows, 'pal': pal}
+                continue
+            for r, sl in enumerate(ASL):
+                row = cells[bi * 5 + r]
+                assert len(row) == 6, (nm, cls, sl, len(row))
+                for c, rar in enumerate(ARAR):
+                    rows, pal = sprite(img, row[c], w=28, h=28, colors=24, bottom=False)
+                    HD['armor'][sl + ':' + cls + ':' + rar] = {'rows': rows, 'pal': pal}
 
     # Relics: the three new labeled sheets first, then the first sheet for anything left.
     src0 = open(os.path.join(HERE, '..', 'js', 'game.js'), encoding='utf8').read()
@@ -334,6 +369,7 @@ def main():
     sheet('weapons', [HD['weap'][n][t] for n in wnames for t in tiers], 4, 12)
     sheet('relics', list(HD['relic'].values()), 4, 12)
     sheet('icons', list(HD['icon'].values()), 4, 11)
+    sheet('armor', list(HD['armor'].values()), 3, 30)
     print('relics', len(HD['relic']), 'icons', len(HD['icon']), 'weapons', len(HD['weap']), 'knight', len(HD['knight']))
 
 

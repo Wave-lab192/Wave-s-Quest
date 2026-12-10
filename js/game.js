@@ -1578,8 +1578,45 @@ function knightColor(L, mt) {
     cape: L >= 20 ? ['#2a0610', '#5a0f1c', '#7a1426', '#b02a37'] : ['#4a0c16', '#8a1a28', '#b8283a', '#e0505e'], plume: L >= 15 ? ['#0a5a7a', '#1a9ac0', '#38e0ff', '#c0f8ff'] : ['#7a1020', '#c0283a', '#ff4d5e', '#ffb0b8'], cross: KR.gold };
   return (R4[m] || KR[m] || steel)[i];
 }
-function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? aSet(id) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : '') + (hdOn() ? 'hd' + hdKnightKey(L) : ''); }
-function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(L), hs = HD.knight[hk]; return sprite('hdk:' + hk, hs.rows, hs.pal, true); } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
+/* update 28: paper-doll armor. With HD art on and no full class set (3+ pieces) worn, each armor piece you wear
+   is drawn onto the Knight from Wave's armor icons. Where they go is found from the sprite itself (head and feet),
+   so it lines up on every level look, capes included. */
+var _dressAnch = {};
+function rowsBox(rows) { var x0 = 99, y0 = 99, x1 = -1, y1 = -1; rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] !== '.') { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }); return [x0, y0, x1 + 1, y1 + 1]; }
+function dressAnchors(hk, rows) {
+  if (_dressAnch[hk]) return _dressAnch[hk];
+  var top = -1, sx = 0, n = 0, y, x;
+  for (y = 0; y < 12 && top < 0; y++) if (/[^.]/.test(rows[y])) top = y;
+  for (y = top; y <= top + 6; y++) for (x = 0; x < rows[y].length; x++) if (rows[y][x] !== '.') { sx += x; n++; }
+  var cols = []; for (x = 0; x < 64; x++) for (y = 56; y < 64; y++) if (rows[y] && rows[y][x] !== '.') { cols.push(x); break; }
+  var gi = 0, gb = -1; for (var i = 0; i < cols.length - 1; i++) if (cols[i + 1] - cols[i] > gb) { gb = cols[i + 1] - cols[i]; gi = i; }
+  return (_dressAnch[hk] = { dx: Math.round(sx / Math.max(1, n) - 31.5), dy: top, f1: [cols[0], cols[gi]], f2: [cols[gi + 1], cols[cols.length - 1]] });
+}
+var DRESS_Z = { shield: [9, 22, 23, 40], breastplate: [18, 12, 42, 33], belt: [19, 32, 41, 38], helmet: [25, 0, 39, 15] };
+function dressKnight(hk, hs, base) {
+  if (!HD.armor || !S || !S.armor || !S.armor.eq) return base;
+  var ids = ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id && S.armor.own[id] && HD.armor[id] ? id : ''; });
+  if (!ids.join('')) return base;
+  var key = 'dress:' + hk + ':' + ids.join('|'); if (_spr[key]) return _spr[key];
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64; var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(base, 0, 0);
+  var A = dressAnchors(hk, hs.rows);
+  var put = function (id, sx, sy, sw, sh, z, bottom) {
+    var a = HD.armor[id], src = sprite('hda:' + id, a.rows, a.pal, true), w = z[2] - z[0], h = z[3] - z[1], k = Math.min(w / sw, h / sh);
+    var dw = Math.max(1, Math.round(sw * k)), dh = Math.max(1, Math.round(sh * k));
+    g.drawImage(src, sx, sy, sw, sh, z[0] + Math.floor((w - dw) / 2), bottom ? z[3] - dh : z[1] + Math.floor((h - dh) / 2), dw, dh);
+  };
+  ['breastplate', 'belt', 'helmet', 'shield'].forEach(function (sl) {
+    var id = ids[ASLOTS.indexOf(sl)]; if (!id) return; var b = rowsBox(HD.armor[id].rows), z = DRESS_Z[sl];
+    put(id, b[0], b[1], b[2] - b[0], b[3] - b[1], [z[0] + A.dx, z[1] + A.dy, z[2] + A.dx, z[3] + A.dy]);
+  });
+  var bo = ids[ASLOTS.indexOf('boots')];
+  if (bo) { var bb = rowsBox(HD.armor[bo].rows), hw = Math.floor((bb[2] - bb[0]) / 2);
+    put(bo, bb[0], bb[1], hw, bb[3] - bb[1], [A.f1[0] - 1, 48, A.f1[1] + 2, 64], true);
+    put(bo, bb[0] + hw, bb[1], bb[2] - bb[0] - hw, bb[3] - bb[1], [A.f2[0] - 1, 48, A.f2[1] + 2, 64], true); }
+  return (_spr[key] = c);
+}
+function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? (hdOn() ? id + ',' : aSet(id)) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : '') + (hdOn() ? 'hd' + hdKnightKey(L) : ''); }
+function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(L), hs = HD.knight[hk], base = sprite('hdk:' + hk, hs.rows, hs.pal, true); return /^c\d+$|^base$/.test(hk) ? dressKnight(hk, hs, base) : base; } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
 function bossSprite(b) { var h = hdOf(b); if (h) return sprite('hd:' + b.id, h.s.rows, h.elite && ELITES[h.elite] ? tintPal(h.s.pal, ELITES[h.elite].pal.b, 0.35) : h.s.pal, true); return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
 function eyesOnly(rows) { return rows.map(function (r) { return r.replace(/[^e]/g, '.'); }); }
 function bossEyes(b, fr) { if (hdOf(b)) return blankSprite(); if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
@@ -2071,6 +2108,7 @@ function armorStats(id, lvl) {
 }
 function armorIcon(id, cls) {
   var rp = aRamp(id), r = aRar(id), pal = { o: '#1a1420', k: '#1a1420', '1': rp[0], '2': rp[1], '3': rp[2], '4': rp[3], '5': isAog(id) ? '#ffd23d' : WTIER[r].col };
+  if (hdOn() && HD.armor && HD.armor[id]) return pixSvg('hda:' + id, HD.armor[id].rows, HD.armor[id].pal, cls);
   return pixSvg('a:' + id, ARMOR_ICONS[aSlot(id)], pal, cls);
 }
 function ensureArmor() {
