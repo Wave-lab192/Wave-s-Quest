@@ -2767,12 +2767,12 @@ function wShopLock(id) {
 }
 var WDROP = { low: { common: 92, uncommon: 8 }, mid: { common: 70, uncommon: 22, rare: 8 }, high: { common: 30, uncommon: 45, rare: 20, epic: 4.5, legend: 0.5 }, boss: { uncommon: 20, rare: 50, epic: 25, legend: 4.5, mythic: 0.5 } };
 var SKILLS = {
-  F: { name: 'Jericho Shout', req: 20, cd: 20, m: 4.5, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
-  B: { name: 'Samson’s Cleave', req: 20, cd: 9, m: 1.9, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
-  M: { name: 'Elijah’s Fire', req: 20, cd: 14, m: 3, kind: 'active', what: 'Fire from heaven every 14 seconds.' },
-  C: { name: 'Bezalel’s Turret', req: 20, kind: 'passive', what: 'A turret built by the master craftsman: +5% idle damage per level.' },
-  K: { name: 'Good Samaritan', req: 20, kind: 'passive', what: 'Mercy pays forward: +10% relic part and Refiner’s Silver drops per level.' },
-  T: { name: 'Parable of Talents', req: 20, kind: 'passive', what: 'Put it to work: +5% idle Gold per level.' }
+  F: { name: 'Jericho Shout', req: 20, cd: 20, m: 6, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
+  B: { name: 'Samson’s Cleave', req: 20, cd: 9, m: 2.5, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
+  M: { name: 'Elijah’s Fire', req: 20, cd: 14, m: 4, kind: 'active', what: 'Fire from heaven every 14 seconds.' },
+  C: { name: 'Bezalel’s Turret', req: 20, kind: 'passive', what: 'A turret built by the master craftsman: +10% idle damage per level.' },
+  K: { name: 'Good Samaritan', req: 20, kind: 'passive', what: 'Mercy pays forward: +20% relic part and Refiner’s Silver drops per level.' },
+  T: { name: 'Parable of Talents', req: 20, kind: 'passive', what: 'Put it to work: +10% idle Gold per level.' }
 };
 
 function ensureIdle() {
@@ -2798,11 +2798,11 @@ function weaponPower(id) { var w = WBY[id]; return WTIER[w.tier].m * (1 + 0.12 *
 function idleDps() {
   ensureIdle();
   var L = levelInfo(S.xp).level, extra = 0;
-  ['F', 'B', 'M'].forEach(function (k) { var l = skillLv(k); if (l) extra += SKILLS[k].m * (1 + 0.2 * (l - 1)) / SKILLS[k].cd; });
+  ['F', 'B', 'M'].forEach(function (k) { var l = skillLv(k); if (l) extra += SKILLS[k].m * (1 + 0.4 * (l - 1)) / SKILLS[k].cd; });
   var bf = buffs();
-  return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.05 * skillLv('C')) * (1 + bf.idleDmg) * (1 + bf.idleSpd) * (S.idle.speedUntil > Date.now() ? 1.1 : 1) * (1 + extra);
+  return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + bf.idleDmg) * (1 + bf.idleSpd) * (S.idle.speedUntil > Date.now() ? 1.1 : 1) * (1 + extra);
 }
-function goldPerKill(st) { return stageHp(st) * 0.0007 * (1 + 0.05 * skillLv('T')) * (1 + buffs().idleGold); }
+function goldPerKill(st) { return stageHp(st) * 0.0007 * (1 + 0.1 * skillLv('T')) * (1 + buffs().idleGold); }
 function rollFrom(tab) { var tot = 0, k; for (k in tab) tot += tab[k]; var r = Math.random() * tot; for (k in tab) { r -= tab[k]; if (r < 0) return k; } return Object.keys(tab)[0]; }
 function rollWeapon(src) { var tier = rollFrom(WDROP[src]); return rand(WEAPONS.filter(function (w) { return w.tier === tier && w.id !== 'w13' && w.id !== 'w38'; })).id; }
 function giveWeapon(id) {
@@ -2812,7 +2812,7 @@ function giveWeapon(id) {
   S.weapons.bp[id] = 1; return 'Blueprint found: ' + w.name + ' (' + WTIER[w.tier].label + ')';
 }
 function idleKill(st) {
-  var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.1 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
+  var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.2 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
   I.tot.kills++; st.kills++;
   if (!I.kc) I.kc = {}; if (I.etype) I.kc[I.etype] = (I.kc[I.etype] || 0) + 1; if (el) { I.kc['el:' + el] = (I.kc['el:' + el] || 0) + 1; }
   I.gf += goldPerKill(s) * (el ? 3 : 1) * lm; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; st.gold += g; }
@@ -2873,7 +2873,7 @@ function idleBurst(atk, realm, xp) {
   return atk;
 }
 var idleSaveAt = 0, liveSwing = SWING, liveSkill = {}, liveEnemy = ENEMY_EVERY;
-function baseDps() { ensureIdle(); var L = levelInfo(S.xp).level; return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.05 * skillLv('C')) * (1 + buffs().idleDmg); }
+function baseDps() { ensureIdle(); var L = levelInfo(S.xp).level; return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + buffs().idleDmg); }
 function wbDamage(dmg) {
   var I = S.idle; I.ehp = Math.max(1, I.ehp - dmg);
   I.gf += dmg * 0.0007; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; }
@@ -2917,7 +2917,7 @@ function idleTick() {
     var l = skillLv(k); if (!l) return;
     if (liveSkill[k] == null) liveSkill[k] = SKILLS[k].cd * (0.3 + 0.7 * Math.random());
     liveSkill[k] -= gap * spd;
-    if (liveSkill[k] <= 0) { liveSkill[k] = SKILLS[k].cd; found = found.concat(idleHit(d0 * SKILLS[k].m * (1 + 0.2 * (l - 1)), k).weapons); }
+    if (liveSkill[k] <= 0) { liveSkill[k] = SKILLS[k].cd; found = found.concat(idleHit(d0 * SKILLS[k].m * (1 + 0.4 * (l - 1)), k).weapons); }
   });
   var gEl = document.getElementById('hudGold'); if (gEl) gEl.textContent = S.gold + ' G';
   var hb = document.getElementById('hudHpBar'); if (hb) hb.style.width = Math.round(knightHpFrac() * 100) + '%';
@@ -3001,8 +3001,8 @@ function claimBounty(id) {
 /* armory actions */
 function wupCost(l) { return { g: Math.round(40 * Math.pow(1.55, l - 1)), s: l }; }
 function skCost(l) { return 240 * Math.pow(2, l - 1); }
-var SK_GEMS = [0, 2, 4, 7, 10]; // update 31: Gems to go from level l to l + 1
-function skGems(l) { return SK_GEMS[l] || 10; }
+var SK_GEMS = [0, 50, 70, 120, 200]; // update 32: Gems to go from level l to l + 1
+function skGems(l) { return SK_GEMS[l] || 200; }
 function buyWeapon(id) {
   if (!WPRICE[id] || S.weapons.own[id] || wShopLock(id)) return;
   var p = WSHOP[WBY[id].tier].price / 4; if (S.gold < p) return;
