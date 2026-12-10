@@ -1,0 +1,3386 @@
+/* Wave's Quest: game logic. Plain JavaScript, no build step. */
+(function () {
+'use strict';
+
+/* ---------- helpers ---------- */
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var pad = function (n) { return String(n).padStart(2, '0'); };
+var dstr = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+var parse = function (s) { var p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+var addDays = function (s, n) { var d = parse(s); d.setDate(d.getDate() + n); return dstr(d); };
+var todayStr = function () { return dstr(new Date()); };
+var weekdayOf = function (s) { return parse(s).getDay(); };
+var mondayOf = function (s) { return addDays(s, -((weekdayOf(s) + 6) % 7)); };
+var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+var niceDate = function (s) { var d = parse(s); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; };
+var shortDate = function (s) { var d = parse(s); return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3); };
+var reduced = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function hashStr(s) { var h = 1779033703 ^ s.length; for (var i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return function () { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^= h >>> 16) >>> 0; }; }
+function seeded(s) { var a = hashStr(s)(); return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(arr, rng) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+/* ---------- pixel icons ---------- */
+var SHAPES = {
+  heart: ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...', '........'],
+  star: ['...##...', '...##...', '########', '.######.', '..####..', '.##..##.', '.#....#.', '........'],
+  bolt: ['.....##.', '....##..', '...##...', '..#####.', '....##..', '...##...', '..##....', '..#.....'],
+  coin: ['..####..', '.######.', '##.##.##', '##.##.##', '##.##.##', '##.##.##', '.######.', '..####..'],
+  cat: ['#......#', '##....##', '########', '#.####.#', '########', '########', '.######.', '..####..'],
+  gear: ['...##...', '.#.##.#.', '.######.', '##....##', '##....##', '.######.', '.#.##.#.', '...##...'],
+  book: ['.#######', '##.....#', '##.###.#', '##.....#', '##.###.#', '##.....#', '.#######', '..#.....'],
+  key: ['.####...', '##..##..', '#....#..', '##..##..', '.####...', '..##....', '..###...', '..##....'],
+  flame: ['...#....', '...##...', '..###.#.', '.######.', '.######.', '########', '.######.', '..####..'],
+  tool: ['##....##', '###..###', '.######.', '..####..', '...##...', '...##...', '..####..', '..####..'],
+  shield: ['########', '#.####.#', '#.####.#', '#.####.#', '.#.##.#.', '.#.##.#.', '..####..', '...##...'],
+  crown: ['#..##..#', '##.##.##', '########', '########', '.######.', '.######.', '........', '........'],
+  paw: ['.#..#...', '###.###.', '.#..#...', '..####..', '.######.', '.######.', '..#..#..', '........'],
+  cross: ['...##...', '...##...', '########', '########', '...##...', '...##...', '...##...', '...##...'],
+  gem: ['..####..', '.######.', '########', '########', '.######.', '..####..', '...##...', '........'],
+  bulb: ['..####..', '.######.', '.######.', '.######.', '..####..', '..####..', '...##...', '...##...'],
+  chip: ['.#.##.#.', '########', '##....##', '########', '##....##', '########', '.#.##.#.', '........'],
+  chest: ['.######.', '########', '########', '#######.', '###..###', '########', '########', '########'],
+  drop: ['...##...', '...##...', '..####..', '.######.', '########', '########', '.######.', '..####..'],
+  moon: ['..####..', '.###....', '###.....', '###.....', '###.....', '.###....', '..#####.', '...###..'],
+  sword: ['......##', '.....###', '....###.', '#..###..', '##.###..', '.####...', '..##....', '.#..#...'],
+  camera: ['..####..', '########', '#.####.#', '#.#..#.#', '#.#..#.#', '#.####.#', '########', '........']
+};
+var _icoCache = {};
+function iconCells(shape) {
+  if (_icoCache[shape]) return _icoCache[shape];
+  var src = (SHAPES[shape] || SHAPES.gem).map(function (r) { return r.split('').map(function (c) { return c === '#' ? 1 : 0; }); });
+  var g = []; for (var y = 0; y < 16; y++) g.push(new Array(16).fill(0));
+  var at = function (x, y) { return y >= 0 && y < 8 && x >= 0 && x < 8 ? src[y][x] : 0; };
+  for (var yy = 0; yy < 8; yy++) for (var xx = 0; xx < 8; xx++) {
+    var P = src[yy][xx], A = at(xx, yy - 1), B = at(xx + 1, yy), C = at(xx - 1, yy), Dd = at(xx, yy + 1);
+    g[yy * 2][xx * 2] = C === A && C !== Dd && A !== B ? A : P; g[yy * 2][xx * 2 + 1] = A === B && A !== C && B !== Dd ? B : P;
+    g[yy * 2 + 1][xx * 2] = Dd === C && Dd !== B && C !== A ? C : P; g[yy * 2 + 1][xx * 2 + 1] = B === Dd && B !== A && Dd !== C ? Dd : P;
+  }
+  var get = function (x, y) { return y >= 0 && y < 16 && x >= 0 && x < 16 ? g[y][x] : 0; }, out = { fill: '', hi: '', sh: '', ol: '' };
+  for (var y2 = -1; y2 <= 16; y2++) for (var x2 = -1; x2 <= 16; x2++) {
+    var r = '<rect x="' + (x2 + 1) + '" y="' + (y2 + 1) + '" width="1" height="1"/>';
+    if (get(x2, y2)) { out.fill += r; if (!get(x2, y2 - 1) || (!get(x2 - 1, y2) && !get(x2 - 1, y2 - 1))) out.hi += r; else if (!get(x2, y2 + 1) || !get(x2 + 1, y2)) out.sh += r; }
+    else if (get(x2 + 1, y2) || get(x2 - 1, y2) || get(x2, y2 + 1) || get(x2, y2 - 1)) out.ol += r;
+  }
+  return (_icoCache[shape] = out);
+}
+function icon(shape, cls) {
+  var c = iconCells(shape);
+  return '<svg class="' + (cls || '') + '" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><g fill="#0b0d14" opacity=".8">' + c.ol + '</g><g fill="currentColor">' + c.fill + '</g><g fill="#fff" opacity=".42">' + c.hi + '</g><g fill="#000" opacity=".28">' + c.sh + '</g></svg>';
+}
+
+/* ---------- game data ---------- */
+var R = {
+  F: { name: 'Faith', cls: 'faith', klass: 'Paladin' }, B: { name: 'Body', cls: 'body', klass: 'Brawler' }, M: { name: 'Mind', cls: 'mind', klass: 'Tech' },
+  C: { name: 'Craft', cls: 'craft', klass: 'Engineer' }, K: { name: 'Kindness', cls: 'kind', klass: 'Medic' }, T: { name: 'Treasury', cls: 'treasury', klass: 'Merchant' }
+};
+var TIER = { e: ['Easy', 10], g: ['Goofy', 15], m: ['Medium', 25], h: ['Hard', 50], s: ['Wildcard', 30], x: ['Epic', 100], a: ['Anchor', 20] };
+var GOLD = { e: 10, g: 15, m: 20, s: 25, h: 40, x: 60, a: 20 };
+var REROLL_COST = 15;
+var WIN_LINES = ['QUEST COMPLETE!', 'Critical success!', 'The bards will sing of this.', 'Flawless victory.', 'Too easy, hero.', 'Another page for the legend.', 'The tavern hears of your deeds.', 'Certified W.', 'GG, next!'];
+var STEP_LINES = ['Combo +1!', 'Step cleared!', 'The party presses on…', 'Nice rep, hero!', 'Keep the chain going!'];
+
+var POOL = [
+  // Faith
+  ['f1', 'F', 'e', 'Pray for three people by name, one minute each.', 3],
+  ['f2', 'F', 'e', "Write one verse from today's Luke chapter on a sticky note and put it where you will see it.", 3],
+  ['f3', 'F', 'm', 'Journal: where did you see God act yesterday? Write three specifics.', 6, 'Naming specifics trains your attention to notice good things.'],
+  ['f4', 'F', 'm', 'Memorize one short verse from Luke. Say it five times from memory tonight.', 10],
+  ['f5', 'F', 'h', "Read today's Luke chapter, write a 5-sentence summary in your own words, then name one thing you will do about it.", 20],
+  ['f6', 'F', 's', 'Text a friend an encouraging verse and ask how you can pray for them.', 4],
+  ['f7', 'F', 'h', 'Share your testimony in 60 seconds with one person today, or record it as a voice note.', 10],
+  ['f8', 'F', 'm', "Look up the meaning of one word from today's reading (Greek if you feel bold).", 8],
+  ['f9', 'F', 'g', 'Sing one worship song at full volume while brushing your teeth.', 3],
+  // Body
+  ['b1', 'B', 'e', 'Drink a full glass of water before you touch your phone.', 1, 'Make the good action the very first thing in the morning (Atomic Habits: habit stacking).'],
+  ['b2', 'B', 'e', '5-minute stretch: hamstrings, hips, shoulders.', 5],
+  ['b3', 'B', 'm', "Gym day: finish today's lift list and log every set in your Workout tab.", 60],
+  ['b4', 'B', 'm', 'Walk 10 minutes right after class with your phone in your pocket.', 10, 'A short walk breaks the pull toward the screen.'],
+  ['b5', 'B', 'h', 'Beat your last logged number on your first lift: one more rep or a little more weight.', 10],
+  ['b6', 'B', 'g', 'Do 10 pull-up attempts and announce each one like a wrestling commentator.', 5],
+  ['b7', 'B', 's', 'Get 10 minutes of morning daylight before any screen. A balcony counts.', 10, 'Morning light helps set your body clock.'],
+  ['b8', 'B', 'e', 'Full 2-minute brush, then floss.', 2],
+  ['b9', 'B', 'm', 'Make or help make one real meal with protein and a vegetable.', 30],
+  ['b10', 'B', 'h', 'Plank for 60 seconds. Three attempts allowed, rest as needed.', 5],
+  ['b11', 'B', 'e', 'Stand up and walk for 2 minutes at the top of every hour tonight.', 2],
+  // Mind
+  ['m1', 'M', 'e', 'Watch one 10-minute electronics video and write down one thing you learned.', 12],
+  ['m2', 'M', 'm', 'Solve three problems on capacitors and RC circuits (τ = RC) and check each answer.', 25],
+  ['m3', 'M', 'm', "Explain Ohm's law out loud to the wall in 60 seconds, no notes.", 5, "The Feynman technique: if you can't explain it simply, you've found what to study next."],
+  ['m4', 'M', 'h', 'Research paper: write 200 words, or find two sources and note one key finding from each.', 30],
+  ['m5', 'M', 'e', "Reread yesterday's notes for 5 minutes before learning anything new.", 5, 'Reviewing before new material is spaced repetition at its simplest.'],
+  ['m6', 'M', 'm', 'Prep one tutoring example: one worked problem plus the trap students fall into.', 20],
+  ['m7', 'M', 'h', 'Build and test one tiny circuit: LED plus resistor, then add a button. Photograph it.', 40],
+  ['m8', 'M', 's', 'Learn five physics terms in both Thai and English that your students trip over.', 10],
+  ['m9', 'M', 'g', 'Explain one physics idea to a family dog using only sound effects and one analogy.', 5],
+  ['m10', 'M', 'e', 'Two-minute rule: open your project notes and write only the first tiny step.', 2, 'Atomic Habits: make it so small you cannot say no.'],
+  ['m11', 'M', 'h', 'Tiny prototype: sketch a device as exactly three boxes (sensor, brain, output). Stop there.', 15, 'Scope it so small it cannot fall apart before you start.'],
+  ['m12', 'M', 'm', 'Matrix practice: five multiplication problems, rows times columns.', 15],
+  ['m13', 'M', 's', 'Pick a medical instrument (ECG, pulse oximeter, thermometer) and explain how it measures in five sentences.', 15],
+  ['m14', 'M', 'e', "Write tomorrow's three must-do things on one sticky note tonight.", 3],
+  ['m15', 'M', 'h', 'Two focus blocks: 25 minutes with your phone in another room, 5 minutes off, repeat.', 60],
+  ['m16', 'M', 's', 'Pick a stop time for Pixel Gun 3D before you open it. Stop when the time comes.', 5, 'Deciding the end in advance beats deciding in the moment.'],
+  // Craft
+  ['c1', 'C', 'e', 'Write one video idea in your Ideas tab, even a bad one.', 2],
+  ['c2', 'C', 'm', 'Film 30 seconds of raw footage of something you are building or doing.', 10],
+  ['c3', 'C', 'h', 'Edit a 60-second clip start to finish and export it.', 60],
+  ['c4', 'C', 'm', 'Sketch the joint you are least sure of on the bed frame or workout station and list its dimensions.', 20],
+  ['c5', 'C', 'e', 'Tidy your workbench for 5 minutes: every tool back in its place.', 5, 'Environment design: make the good action obvious and easy.'],
+  ['c6', 'C', 'g', 'Name your next build like a Pixel Gun 3D weapon: stats, rarity, special ability.', 5],
+  ['c7', 'C', 'h', 'Gym area: clear one corner, rebuild one cable run or fix one piece of equipment.', 45],
+  ['c8', 'C', 's', "Set out tomorrow's first-task tools on your desk tonight so the first step is already in sight.", 5, 'Atomic Habits: design your environment so the cue is unavoidable.'],
+  ['c9', 'C', 'm', 'Write a 5-step plan for the Bench build with measurements and a shopping list.', 25],
+  ['c10', 'C', 's', 'Watch 5 minutes of a build or repair video, pause, and write down one trick to steal.', 10],
+  ['c11', 'C', 'g', 'Build something absurd from junk in 10 minutes. Name it. It does not need to work.', 10],
+  // Kindness
+  ['k1', 'K', 'm', "Night bike run: feed any stray cats or dogs you meet, and bring water too.", 30],
+  ['k2', 'K', 'e', 'Send one real compliment to someone. Make it specific.', 2],
+  ['k3', 'K', 'e', 'Reply to one chat you have been putting off.', 3],
+  ['k4', 'K', 'm', 'Do a chore for your parents before they ask.', 15],
+  ['k5', 'K', 'm', 'Call or voice-message someone you have not spoken to in a month.', 10, 'Close relationships are consistently linked with wellbeing and health.'],
+  ['k6', 'K', 'h', 'Evangelism quest: invite one person to church or Tuesday Bible study. Be kind, no pressure.', 10],
+  ['k7', 'K', 's', 'Anonymous kindness: pay for someone’s drink or leave a kind note and tell no one.', 5],
+  ['k8', 'K', 'm', "Ask Yam three questions you don't know the answers to, then just listen.", 20],
+  ['k9', 'K', 'g', 'Give a stray a royal title and a dramatic backstory. Tell Yam.', 5],
+  ['k10', 'K', 's', 'Write a thank-you message to a teacher or mentor who helped you.', 10],
+  ['k11', 'K', 'e', 'Pick up five pieces of litter on your route.', 5],
+  ['k12', 'K', 's', 'Plan a tiny surprise for Yam this week: a note, a snack, or a playlist.', 15],
+  ['k13', 'K', 'h', 'Offer free help to one person who is stuck (a student, a friend) and follow through.', 30],
+  // Treasury
+  ['t1', 'T', 'e', "Log today's spending in your Cash tab, even if it is zero.", 2],
+  ['t2', 'T', 'm', 'List three skills someone would pay you for. Circle the easiest to sell.', 10],
+  ['t3', 'T', 'm', 'Message one person who could use tutoring and offer a trial session.', 5],
+  ['t4', 'T', 'h', 'Draft a one-page offer: what you teach, your price, how to book. Make it shareable.', 30],
+  ['t5', 'T', 'e', 'Find one subscription or habit that costs money without giving value. Cancel it or write it down.', 5],
+  ['t6', 'T', 's', 'Research one way someone your age earns money online or locally and write the first step.', 15],
+  ['t7', 'T', 'g', "Write your 'future millionaire' sticky note in the voice of an old fantasy merchant.", 3],
+  ['t8', 'T', 'm', 'Price one build: list the material cost for the bed frame or workout station.', 20],
+  ['t9', 'T', 's', "Ask someone you respect: 'What is one thing I should learn to earn more?' Write down the answer.", 10],
+  ['t10', 'T', 'h', 'Earn money from a NEW source today. Any amount counts.', 60],
+  // Added in update 2
+  ['f10', 'F', 'e', 'Thank God out loud for three small things you usually skip past.', 2],
+  ['f11', 'F', 'm', 'Write a short prayer for someone you find hard to love, then pray it twice.', 6, 'Praying for someone often softens how you see them.'],
+  ['f12', 'F', 's', "Read today's Luke chapter aloud, slowly, as if telling it to a friend.", 15],
+  ['f13', 'F', 'g', 'Read your verse in a dramatic movie-trailer voice, then again quietly and sincerely.', 3],
+  ['b12', 'B', 'e', 'Do 10 slow squats before your first snack or coffee.', 2],
+  ['b13', 'B', 'm', 'Try one exercise you have never done at the gym. Learn the form first.', 20],
+  ['b14', 'B', 'g', 'Dance for one full song. No audience required.', 4],
+  ['b15', 'B', 's', 'Set a wind-down alarm 30 minutes before midnight and follow it.', 30, 'A steady bedtime routine supports better sleep.'],
+  ['b16', 'B', 'h', 'Run or brisk-walk for 20 minutes without stopping.', 20],
+  ['b17', 'B', 'e', 'Fill your water bottle and keep it within reach all evening.', 1],
+  ['m17', 'M', 'm', 'Teach one concept from class to someone at home in under 3 minutes.', 10],
+  ['m18', 'M', 'e', 'Write down the one question you still cannot answer from today.', 3],
+  ['m19', 'M', 'h', 'Redo one past homework or quiz problem you got wrong, from scratch.', 25, 'Fixing your own mistakes sticks better than rereading.'],
+  ['m20', 'M', 's', 'Look up one real medical device company and write what it builds and for whom.', 15],
+  ['m21', 'M', 'g', 'Describe your day as a game patch note: bug fixes, new features, balance changes.', 4],
+  ['m22', 'M', 'm', "Draw a circuit for Ohm's law with real values and calculate every current and voltage.", 20],
+  ['m23', 'M', 's', 'Memory palace: place five terms from today around your room, then walk through and recall them.', 10],
+  ['m24', 'M', 'h', 'Read one section of a research paper and write a 3-sentence summary of its method.', 30],
+  ['c12', 'C', 'e', 'Take one photo of your current build and write a caption for it.', 3],
+  ['c13', 'C', 'm', 'Plan a video: write the three shots that would show your next build best.', 10],
+  ['c14', 'C', 'g', 'Hold a 60-second ribbon-cutting ceremony for something you just finished.', 2],
+  ['c15', 'C', 's', 'Clean or oil one tool. Take a before and after photo.', 10],
+  ['c16', 'C', 'h', 'Do the first physical step of a build: measure, mark, or cut one piece.', 40],
+  ['c17', 'C', 'm', 'Make a parts list for one circuit idea with exact component values.', 15],
+  ['k14', 'K', 'e', 'Ask your parents about their day and listen without your phone.', 5],
+  ['k15', 'K', 'm', "Prepare tomorrow night's stray-feeding kit: food, water, a bowl.", 10],
+  ['k16', 'K', 'g', 'Give a stray a motivational speech before they eat. Keep a straight face.', 3],
+  ['k17', 'K', 's', 'Write a note of encouragement to a student and give it to them.', 10],
+  ['k18', 'K', 'h', 'Spend 30 minutes helping someone with something they asked for, phone away.', 30],
+  ['k19', 'K', 'e', 'Thank someone who usually goes unthanked: a guard, a cleaner, a canteen worker.', 2],
+  ['t11', 'T', 'e', 'Write down the price of one thing you almost bought. Decide yes or no tomorrow.', 3, 'A 24-hour pause cuts impulse buys.'],
+  ['t12', 'T', 'm', 'Compare two ways to earn from tutoring (private, online, group) and pick one to test.', 20],
+  ['t13', 'T', 's', 'Record a 60-second tutoring teaser and save it as a draft.', 15],
+  ['t14', 'T', 'h', 'Do one hour of focused work that is paid or builds directly toward paid work.', 60],
+  ['t15', 'T', 'g', 'Count your savings in the voice of a dragon counting treasure. Then write the number down.', 3],
+  // Added in update 4: electric guitar (Craft)
+  ['c18', 'C', 'm', 'Worship Riff Practice: chord transitions, lead lines, or dynamics for one worship song.', 15, 'Slow and clean beats fast and sloppy.'],
+  ['c19', 'C', 'h', 'Metal / Post-Hardcore Riff Shred: drill downpicking, palm-muting, or one breakdown riff cleanly with a metronome.', 15, 'Start the metronome slow. Add 5 BPM only when it is clean.'],
+  ['c20', 'C', 'e', 'Tone Dial & Jam: plug in the electric, dial a clean worship or heavy tone, and play one full song start to finish.', 10],
+  ['c21', 'C', 'm', 'Record a 30-second voice-memo or video of a riff you are working on and listen back once.', 10],
+  ['c22', 'C', 'm', 'Learn one new riff or lick by ear from a song you love. Just the first four bars counts.', 15],
+  // Added in update 4: GOOFY music quests, 5 minutes, bonus Gold
+  ['b18', 'B', 'g', 'Air-Guitar / Air-Drum Breakdown: put on a metalcore or post-hardcore track and go full energy through one breakdown.', 5, '', 20],
+  ['f14', 'F', 'g', 'Lyric Deep-Dive (Faith): listen to one worship song with zero multitasking and read every lyric slowly.', 5, '', 20],
+  ['m25', 'M', 'g', 'Lyric Deep-Dive (Mind): listen to one song with zero multitasking, read every lyric, and write what it is really about.', 5, '', 20],
+  ['c23', 'C', 'g', 'Deep Cut Discovery: queue up one brand-new song or album track you have never heard before.', 5, '', 20],
+  ['m26', 'M', 'g', 'Boss Theme Sync: put on an epic heavy track while you knock out your hardest quest of the day. +5 bonus Gold.', 5, 'Pair it with your hardest quest for the +5 G.', 25],
+  // Added in update 5: creator (TikTok)
+  ['c24', 'C', 'e', 'B-roll run: film a 15-second clip of something you are building or wiring. Raw footage is fine.', 5],
+  ['c25', 'C', 'e', 'Hook forge: write 3 opening lines for future TikToks. The first 2 seconds decide everything.', 5],
+  ['c26', 'C', 'm', 'Physics in 30: explain one physics idea with a single prop and film it.', 20, 'Teaching on camera is tutoring practice too.'],
+  ['c27', 'C', 'm', 'Clip it: edit a Minecraft or PG3D clip with a cut, a caption and a sound.', 20],
+  ['c28', 'C', 's', 'Friendly NPC mode: reply to 3 comments or DMs on your TikTok.', 5],
+  ['c29', 'C', 'h', 'Ship it: post one TikTok (a build, physics or gaming). Done beats perfect.', 30],
+  // gospel through creating (shy-friendly ramp)
+  ['f15', 'F', 'e', 'Stealth verse: add a Bible verse to the caption of your next video or story.', 3],
+  ['f16', 'F', 'm', 'Hands-only worship: record a worship riff on guitar, hands only, no face. Save it or post it.', 15],
+  ['f17', 'F', 'm', 'Testimony draft: write your story as a 30-second script. Private, just for you.', 15, 'Nobody has to see it yet. Writing it is the first brave step.'],
+  ['f18', 'F', 's', 'Faceless voice-over: read one verse over workshop or build footage.', 15],
+  ['f19', 'F', 'e', 'Verse drop: share one verse as a story over a background you shot yourself.', 5],
+  ['f20', 'F', 'h', 'Boss move: post one piece of faith content in any format. Faceless counts. Shy is allowed, brave gets paid.', 30],
+  // Minecraft
+  ['m27', 'M', 'm', 'Redstone lab: build an AND gate and an OR gate in Minecraft, then explain their truth tables out loud.', 25, 'Same logic as the chips on your breadboard.'],
+  ['c30', 'C', 's', 'Block physics: build a physics demo in Minecraft (pendulum, ramp or circuit) and film 15 seconds of it.', 30],
+  ['m28', 'M', 'e', 'Respawn timer: before Minecraft or PG3D, set a timer for your stop time. Respawn into real life when it rings.', 2, 'Deciding the end before you start is the whole trick.'],
+  ['m29', 'M', 'g', 'Nature documentary: narrate 5 minutes of Minecraft like a wildlife film. Creepers are majestic.', 5, '', 20],
+  // reading and learning
+  ['m30', 'M', 'e', 'Page grind: read 10 pages of a real book.', 15],
+  ['m31', 'M', 'm', 'Recap: sum up the last chapter you read in 3 lines.', 10, 'Recalling it in your own words is what makes it stick.'],
+  ['m32', 'M', 's', 'Pass it on: teach one idea from your reading to someone, or to the camera.', 10],
+  // church people
+  ['k20', 'K', 'e', 'Check-in ping: message someone from Bible study midweek: "how is your week going?"', 3],
+  ['k21', 'K', 'm', 'Prayer support: pray for someone from your group, then tell them you did.', 5],
+  ['k22', 'K', 's', 'Squad invite: invite a church friend to a build session or a Minecraft night.', 5],
+  // gentle sleep and screen
+  ['b19', 'B', 'e', 'Clean spawn: keep the first 15 minutes after waking phone-free. Coffee first, feed later.', 15, 'Starting the day on your terms makes the rest of it easier.'],
+  ['b20', 'B', 'e', 'Wind-down alarm: set an 11:30 PM alarm and start winding down when it rings.', 2],
+  ['b21', 'B', 's', 'Grayscale mode: switch your phone to grayscale after 10 PM and watch scrolling get boring.', 5],
+  ['b22', 'B', 'm', 'No-scroll bed: no feeds in bed tonight. Calls stay, the feed goes.', 5],
+  // weekend-only
+  ['c31', 'C', 'h', 'Saturday Build Day: 2 hours on one build. Measure, cut, solder, and film the progress.', 120, 'Weekend-only mission.', null, [6]],
+  ['f21', 'F', 'm', 'Sunday sermon loot: write down one line from the sermon and one thing you will do about it.', 10, 'Sunday-only mission.', null, [0]],
+  ['k23', 'K', 'h', 'Sunday new face: after service, talk to someone you do not know yet. Ask their name and one question.', 10, 'Sunday-only mission.', null, [0]],
+  ['k24', 'K', 'm', 'Date quest: plan something small and fun with Yam, phones down for the main part.', 60, 'Weekend-only mission.', null, [0, 6]],
+  // update 13: atomic habits. Make it obvious, make it easy, make it satisfying.
+  ['at1', 'B', 'e', 'Two-minute rule: put your workout clothes on. That is the whole quest. Keep going only if you feel like it.', 2, 'Showing up is the habit. The workout is a bonus.'],
+  ['at2', 'C', 'e', 'Bench reset: clear one square foot of your workbench so the next build can start instantly.', 3, 'Make the good habit easy: remove the friction before you need it.'],
+  ['at3', 'M', 'e', 'Tab purge: close every browser tab you are not using right now.', 2],
+  ['at4', 'F', 'e', 'Habit stack: right after your first drink of the day, say one sentence of thanks to God.', 1, 'After I [current habit], I will [new habit].'],
+  ['at5', 'K', 'e', 'Name drop: greet one student or coworker by name today and ask how they are.', 2],
+  ['at6', 'T', 'e', 'Receipt snap: photograph today’s receipts into one album.', 2],
+  ['at7', 'B', 'e', 'Water first: drink one full glass of water before your first coffee or snack.', 1],
+  ['at8', 'M', 'e', 'Tomorrow’s first move: write tomorrow’s #1 task on a sticky note and put it where you will see it first.', 2, 'Make it obvious: the cue decides the habit.'],
+  ['at9', 'C', 'e', 'Guitar in sight: take the guitar out of its case and leave it on the stand. Play one chord every time you walk past.', 2],
+  ['at10', 'F', 'e', 'Bible on the pillow: put your Bible where your phone usually sleeps tonight.', 1, 'Environment beats willpower.'],
+  ['at11', 'B', 'e', 'Stretch stack: after brushing your teeth, do 10 slow neck rolls and a 20-second hamstring stretch.', 2],
+  ['at12', 'T', 'e', 'Subscription check: look at one subscription and ask, “would I buy this again today?”', 3],
+  ['at13', 'M', 'e', 'Phone exile: put your phone in another room for your next 25 minutes of work.', 1],
+  ['at14', 'K', 'e', 'Leave it better: tidy one shared space (desk, kitchen, staff room) for 2 minutes.', 2],
+  ['at15', 'M', 'm', 'Three next steps: write the next 3 steps of your bed frame or workout station build.', 10, 'A vague goal stalls. A clear next step moves.'],
+  ['at16', 'C', 'm', 'Parts list: price out every part for one build in a single list.', 20],
+  ['at17', 'B', 'm', 'Walk and talk: a 15-minute walk with a worship playlist or a call with Yam.', 15],
+  ['at18', 'F', 'm', 'SOAP journal: Scripture, Observation, Application, Prayer on one verse.', 15],
+  ['at19', 'T', 'm', 'Money date: compare this week’s spending with your plan and make one tweak for next week.', 15],
+  ['at20', 'M', 'm', 'Lesson upgrade: make one physics demo or question sharper for your students.', 20],
+  ['at21', 'C', 'm', 'Arduino warm-up: blink, fade or read one sensor from scratch without copying code.', 20],
+  ['at22', 'K', 'm', 'Ask and listen: ask someone one real question and only listen for 5 minutes.', 10],
+  ['at23', 'M', 'm', 'Instrument breakdown: explain how one medical instrument works (ECG, pulse oximeter, ultrasound) in 5 sentences.', 15],
+  ['at24', 'B', 'm', 'Mobility 10: ten minutes of stretching for hips, shoulders and wrists.', 10],
+  ['at25', 'C', 'm', 'Sharpen and oil: maintain one tool (chisel, saw blade or soldering tip).', 15],
+  ['at26', 'M', 'm', 'Inbox sprint: 15 minutes on your messages, oldest first.', 15],
+  ['at27', 'F', 'm', 'Prayer walk: walk for 10 minutes and pray for the people and places you pass.', 10],
+  ['at28', 'T', 'm', 'Declutter for coin: list one thing you never use for sale, or put it in a give-away bag.', 15],
+  ['at29', 'K', 'm', 'Word bridge: make a mini Thai-English card for one physics word your students struggle with.', 15],
+  ['at30', 'C', 'h', 'Deep work hour: 60 minutes on one build, phone in another room, timer where you can see it.', 60],
+  ['at31', 'M', 'h', 'Identity votes: do three things today the man you want to become would do, and write them down.', 30, 'Every action is a vote for the type of person you wish to become.'],
+  ['at32', 'B', 'h', 'Record attempt: max push-ups or max plank, then write the number down to beat next time.', 15],
+  ['at33', 'M', 'h', 'Weekly review: what worked, what did not, and one thing to change. 20 minutes.', 20],
+  ['at34', 'F', 'h', 'Fast from one thing today (feeds, snacks or games). Pray each time you miss it.', 60],
+  ['at35', 'T', 'h', 'Funding push: research one grant, scholarship or side-income idea for your builds and write the next step.', 40],
+  ['at36', 'C', 'h', 'Finish line: complete one stalled sub-task of a project all the way. No “almost”.', 45],
+  ['at37', 'K', 'h', 'Secret service: do one helpful thing for someone without them ever finding out.', 20],
+  ['at38', 'M', 'h', 'Teach-back: explain one idea from your instrumentation class in 2 minutes on camera. Keep it or delete it.', 25],
+  ['at39', 'B', 'g', 'Floor is lava: cross your room 3 times without touching the floor. Pillows allowed.', 5, '', 20],
+  ['at40', 'M', 'g', 'Chore speedrun: time yourself doing the dishes. Next time, beat the record.', 10, '', 20],
+  ['at41', 'C', 'g', 'Junk-drawer engineer: build something tiny and useless from scrap in 10 minutes.', 10, '', 20],
+  ['at42', 'F', 'g', 'Psalm remix: turn one Psalm verse into a metalcore song title.', 3, '', 20],
+  ['at43', 'K', 'g', 'Pun delivery: tell one physics pun to a student or to Yam. Groans count.', 2, '', 20],
+  ['at44', 'T', 'g', 'Coin hunt: find every loose coin in your room and drop them into one jar.', 5, '', 20],
+  ['at45', 'M', 'g', 'Tutorial mode: narrate your next chore like a video game tutorial.', 5, '', 20]
+].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', gold: a[6] == null ? undefined : a[6], days: a[7] }; });
+// The old "Gym day" quest is replaced by the daily Workout anchor. It stays defined so old boards still read correctly.
+POOL.forEach(function (q) { if (q.id === 'b3') q.retired = true; });
+
+var SPECIAL = {
+  teeth: { id: 'teeth', realm: 'B', tier: 'a', text: 'Polish the Armor: brush your teeth this morning for a full 2 minutes.', mins: 2, why: 'Morning anchor. Tiny, daily, and the first win of the day.', xp: 10, gold: 10 },
+  ledger: { id: 'ledger', realm: 'T', tier: 'a', text: 'Joseph’s Ledger: tick today’s Daily Reality Check row in your Life Report sheet.', mins: 5, why: 'Joseph kept good records and fed a nation. Your sheet, your numbers, every day.', xp: 15, gold: 15 },
+  luke: { id: 'luke', realm: 'F', tier: 'a', text: 'Read Luke {n} (the Christmas countdown).', mins: 15, why: 'Your anchor: one chapter a day until Christmas.', xp: 20, gold: 20 },
+  gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Your best energy comes right after class. This catches the evening dip before it starts.', xp: 15, gold: 15 },
+  workout: { id: 'workout', realm: 'B', tier: 'a', text: '{challenge}', mins: 20, why: "Today's one exercise. Serious or goofy, the dice decide.", xp: 35, gold: 35 },
+  wboss: { id: 'wboss', realm: 'F', tier: 'x', text: '{wboss}', mins: 60, why: 'The World Boss is down to 1 HP. This real-life Final Strike conquers the world.', xp: 100, gold: 150 },
+  revive: { id: 'revive', realm: 'F', tier: 'h', text: '{revive}', mins: 15, why: 'Your Knight has fallen. This brings him back to full HP, and idle battle starts again.', xp: 40, gold: 20 },
+  scripture: { id: 'scripture', realm: 'F', tier: 'a', text: 'Scripture Memory: memorize today\'s verse and recite it out loud from memory.', mins: 10, why: 'Test yourself first: try it with the verse hidden, then reveal to check. 3 days in a row earns the Sword of the Spirit bonus.', xp: 30, gold: 30 }
+};
+var KJV = [
+  ['Psalm 119:11', 'Thy word have I hid in mine heart, that I might not sin against thee.'],
+  ['Joshua 1:9', 'Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.'],
+  ['Philippians 4:13', 'I can do all things through Christ which strengtheneth me.'],
+  ['Proverbs 3:5-6', 'Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.'],
+  ['Isaiah 41:10', 'Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.'],
+  ['Romans 8:28', 'And we know that all things work together for good to them that love God, to them who are the called according to his purpose.'],
+  ['Matthew 6:33', 'But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.'],
+  ['2 Timothy 1:7', 'For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.'],
+  ['Colossians 3:23', 'And whatsoever ye do, do it heartily, as to the Lord, and not unto men.'],
+  ['Luke 1:37', 'For with God nothing shall be impossible.'],
+  ['Psalm 23:1-3', 'The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul.'],
+  ['John 3:16', 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.'],
+  ['Ephesians 6:17', 'And take the helmet of salvation, and the sword of the Spirit, which is the word of God.'],
+  ['Galatians 6:9', 'And let us not be weary in well doing: for in due season we shall reap, if we faint not.'],
+  ['1 Corinthians 16:13-14', 'Watch ye, stand fast in the faith, quit you like men, be strong. Let all your things be done with charity.']
+];
+function verseFor(d) { var p = d.split('-').map(Number), n = Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000 / 3); return KJV[n % KJV.length]; }
+var MICRO_F = [0.25, 0.35, 0.40];
+function mk(a, fr) { fr = fr || MICRO_F; return a.map(function (t, i) { return { t: t, f: fr[i] }; }); }
+var MICRO = {
+  c3: mk(['Pick and trim your clips', 'Assemble the edit', 'Export and save it']),
+  c7: mk(['Clear the space', 'Fix or rebuild the piece', 'Test it and tidy up']),
+  c9: mk(['List the five steps', 'Add measurements', 'Finish the shopping list']),
+  c16: mk(['Gather tools and material', 'Measure and mark', 'Make the first cut or fix']),
+  m7: mk(['Place the LED and resistor', 'Power it and fix any issue', 'Add the button and photograph it'])
+};
+
+var CHAIN_XP = [25, 30, 45], CHAIN_GOLD = [20, 25, 40];
+var CHAINS = [
+  { id: 'bench', realm: 'C', name: 'Bench Build Chain', mins: [20, 25, 40], days: ['Sketch the Bench with every dimension labeled.', 'Write the cut list and a shopping list with prices.', 'Complete one physical step (measure, mark or cut one piece) and photograph it.'] },
+  { id: 'plank', realm: 'B', name: 'Plank Ladder', mins: [6, 8, 10], days: ['Hold a plank for 30 seconds, 3 times.', 'Hold a plank for 45 seconds, 3 times.', 'Hold a plank for 60 seconds, 3 times, and log it.'] },
+  { id: 'upload', realm: 'C', name: 'First Upload Chain', mins: [10, 20, 45], days: ['Write a 3-shot plan for a 30-second video.', 'Film the three shots.', 'Edit and export the 30-second clip.'] },
+  { id: 'pullup', realm: 'B', name: 'Pull-Up Progress', mins: [8, 12, 10], days: ['Do 5 slow negatives: jump up, lower over 3 seconds.', 'Do 4 sets of max-effort chin-up holds or negatives.', 'Test your max pull-ups once and log the number.'] },
+  { id: 'gym', realm: 'C', name: 'Gym Area Rescue', mins: [20, 35, 15], days: ['Clear and sweep one corner of the gym area.', 'Fix or rebuild one cable run or loose part.', 'Test it with a real set and film a 15-second clip.'] },
+  { id: 'mobility', realm: 'B', name: 'Mobility Reset', mins: [10, 15, 25], days: ['Stretch for 10 minutes: hips, hamstrings, shoulders.', 'Do 15 minutes of mobility plus 20 slow squats.', 'Do a 25-minute full mobility flow and note what feels looser.'] },
+  { id: 'proto', realm: 'C', name: 'Tiny Prototype Chain', mins: [15, 35, 20], days: ['Draw a 3-box diagram of one device (sensor, brain, output).', 'Breadboard the smallest working piece and photograph it.', 'Test it and write 3 lines about what worked.'] }
+];
+
+/* Rarity tiers: parts needed per relic */
+var RAR = {
+  common: { label: 'Common', need: 25, v: '--common' },
+  rare: { label: 'Rare', need: 50, v: '--rare' },
+  epic: { label: 'Epic', need: 100, v: '--epic' },
+  legend: { label: 'Legendary', need: 150, v: '--legend' },
+  mystical: { label: 'Mystical', need: 200, v: '--mystic' },
+  unob: { label: 'Unobtainable', need: 250, v: '--unob' },
+  trophy: { label: 'Boss Trophy', need: 1, v: '--gold' },
+  armor: { label: 'Armor of God', need: 20, v: '--legend' }
+};
+var RAR_ORDER = ['common', 'rare', 'epic', 'legend', 'mystical', 'unob', 'trophy'];
+var SCRAP_KINDS = ['common', 'rare', 'epic', 'legend', 'mystical'];
+
+/* [id, name, rarity, icon, flavor, [effects]]  effect = [type, realm|null, value]
+   types: xpAll, xpR, goldAll, goldR, parts, luck, rerolls, treat, skip, disc */
+var RELICS = [
+  ['r1', 'Rookie Cat-Food Scoop', 'common', 'paw', 'Every legend starts with a scoop.', [['xpR', 'K', 0.10]]],
+  ['r2', 'Chalk Stub of Truth', 'common', 'bulb', 'Writes only correct answers. Mostly.', [['xpR', 'M', 0.10]]],
+  ['r3', 'Wobbly Breadboard', 'common', 'chip', 'Holds circuits and your dreams.', [['xpR', 'C', 0.10]]],
+  ['r4', 'Hydration Flask', 'common', 'heart', 'Refill before the phone.', [['xpR', 'B', 0.10]]],
+  ['r5', 'Dog-Eared Page', 'common', 'book', 'Folded at exactly the right verse.', [['xpR', 'F', 0.10]]],
+  ['r6', 'Sticky Note of Courage', 'common', 'bolt', 'Says: just do the first step.', [['goldAll', null, 0.05]]],
+  ['r7', 'Loose M3 Screw', 'common', 'gear', 'There is always one left over.', [['goldR', 'C', 0.10]]],
+  ['r8', 'Dawn Alarm Clock', 'common', 'coin', 'Rings at 7:00. Rumored to be friendly.', [['xpAll', null, 0.04]]],
+  ['r9', 'Third-Hand Clamp', 'common', 'tool', 'Holds the wire. Judges nobody.', [['goldR', 'M', 0.10]]],
+  ['r10', 'Pocket Voltmeter', 'common', 'bolt', 'Reads 5V of pure motivation.', [['luck', null, 0.05]]],
+  ['r30', 'Spare Jumper Wire', 'common', 'bolt', 'Always the exact length you needed.', [['goldR', 'B', 0.10]]],
+  ['r31', 'Crumpled Sticky Pad', 'common', 'bulb', 'Ideas written down beat ideas remembered.', [['xpR', 'T', 0.10]]],
+  ['r32', 'Cold Glass of Water', 'common', 'drop', 'Phone-free. The first sip of the day.', [['goldR', 'F', 0.10]]],
+  ['r33', 'Tiny Level Vial', 'common', 'gem', 'The bubble is centered. So are you.', [['parts', null, 0.06]]],
+  ['r34', 'Cat-Treat Pouch', 'common', 'paw', 'Crinkles like a tiny alarm.', [['goldR', 'K', 0.10]]],
+  ['r35', 'Sunrise Pixel', 'common', 'star', 'Ten minutes of daylight, bottled.', [['goldR', 'T', 0.10]]],
+  ['r36', 'Mismatched Sock of Luck', 'common', 'heart', 'Nobody knows where the other one went.', [['disc', null, 0.05]]],
+  ['r37', 'Pocket Notebook', 'common', 'book', 'Fits a verse, a circuit, or a price list.', [['xpAll', null, 0.06]]],
+  ['r11', "Night-Biker's Lantern", 'rare', 'flame', 'Lights the road to the hungry strays.', [['xpR', 'K', 0.20]]],
+  ['r12', 'Stray Whisker Charm', 'rare', 'cat', 'Given freely. Never stolen.', [['goldR', 'K', 0.20]]],
+  ['r13', 'Mug of Lukewarm Focus', 'rare', 'coin', 'Still works at room temperature.', [['xpR', 'M', 0.20]]],
+  ['r14', 'Ohm Bracelet', 'rare', 'gear', 'V = IR, worn with pride.', [['goldR', 'M', 0.20]]],
+  ['r15', 'Bookmark of Luke', 'rare', 'book', 'Marks your place in the story.', [['xpR', 'F', 0.20]]],
+  ['r16', 'Steady Hands Gloves', 'rare', 'tool', 'No shaking while soldering.', [['xpR', 'C', 0.20]]],
+  ['r17', 'Pixel Pull-Up Bar', 'rare', 'shield', 'One more rep, always.', [['xpR', 'B', 0.20]]],
+  ['r18', 'Frequency Gem', 'rare', 'gem', 'Hums at exactly your RC time constant.', [['luck', null, 0.10]]],
+  ['r19', 'Camera of Moments', 'rare', 'star', 'Captures the b-roll you almost skipped.', [['parts', null, 0.12]]],
+  ['r38', 'Midnight Bike Bell', 'rare', 'moon', 'Rings once for every hungry whisker.', [['goldR', 'B', 0.20]]],
+  ['r39', 'Soldering Fume Fan', 'rare', 'gear', 'Keeps your lungs and your lessons clear.', [['goldR', 'C', 0.20]]],
+  ['r40', 'Oscilloscope Eye', 'rare', 'gem', 'Sees the wave you cannot hear.', [['xpR', 'T', 0.20]]],
+  ['r41', 'Verse in the Pocket', 'rare', 'cross', 'Folded small, hits big.', [['goldR', 'F', 0.20]]],
+  ['r42', 'Pixel Dumbbell', 'rare', 'tool', 'Heavy enough to count.', [['rerolls', null, 1]]],
+  ['r43', "Tutor's Whiteboard Marker", 'rare', 'bolt', 'Draws diagrams that finally click.', [['goldR', 'T', 0.20]]],
+  ['r44', 'Pouch of First Earnings', 'rare', 'coin', 'The first coin is always the loudest.', [['goldAll', null, 0.10]]],
+  ['r20', "Ohm's Compass", 'epic', 'gem', 'Always points toward the lowest resistance to progress.', [['xpAll', null, 0.10]]],
+  ['r21', 'Gospel Torch', 'epic', 'cross', 'Carry it kindly. It lights others, too.', [['xpR', 'F', 0.25], ['goldR', 'F', 0.10]]],
+  ['r23', 'Cable-Rebuild Gauntlet', 'epic', 'gear', 'Tames any tangled wire.', [['parts', null, 0.20], ['luck', null, 0.05]]],
+  ['r45', "Stray Whisperer's Cloak", 'epic', 'cat', 'Cats cross the street to meet you.', [['treat', null, 1]]],
+  ['r46', 'Blueprint of the Bench', 'epic', 'tool', 'Every measurement already agrees with itself.', [['xpR', 'C', 0.25], ['goldR', 'C', 0.10]]],
+  ['r48', 'Oath of the Early Riser', 'epic', 'flame', 'Sworn at 7:00. Kept until sundown.', [['skip', null, 1]]],
+  ['r22', 'Workshop Key', 'legend', 'key', 'Opens the door you were afraid to knock on.', [['rerolls', null, 2], ['disc', null, 0.10]]],
+  ['r24', 'The Tiny Prototype', 'legend', 'chip', 'Small enough to finish. Big enough to matter.', [['xpAll', null, 0.15], ['goldAll', null, 0.05]]],
+  ['r25', "Teacher's Golden Chalk", 'legend', 'bulb', 'Makes every student say: oh!', [['xpR', 'M', 0.30], ['goldR', 'M', 0.15]]],
+  ['r47', 'Camera of the First Upload', 'legend', 'camera', 'You hit publish before you felt ready.', [['goldAll', null, 0.15], ['parts', null, 0.10]]],
+  ['r27', 'Heart of the Good Samaritan', 'mystical', 'heart', 'Warm to the touch, even at midnight.', [['xpR', 'K', 0.35], ['goldR', 'K', 0.25]]],
+  ['r28', 'The One-Shot Soldering Iron', 'mystical', 'tool', 'One touch. One perfect joint.', [['xpAll', null, 0.20], ['luck', null, 0.10]]],
+  ['r49', 'Sword of One-Shot Kills', 'mystical', 'sword', 'One clean strike. No second guess.', [['goldAll', null, 0.20], ['parts', null, 0.15]]],
+  ['r50', 'Lantern of the Night Rounds', 'mystical', 'flame', 'Never goes out while someone is hungry.', [['treat', null, 1], ['skip', null, 1], ['luck', null, 0.08]]],
+  ['r26', 'Crown of the Consistent', 'unob', 'crown', 'Awarded to whoever keeps showing up.', [['xpAll', null, 0.25], ['goldAll', null, 0.15], ['skip', null, 1]]],
+  ['r29', 'Lantern of the Light', 'unob', 'cross', 'Burns brighter when shared.', [['parts', null, 0.30], ['luck', null, 0.15], ['treat', null, 1]]],
+  ['r51', 'Mantle of the Maker', 'unob', 'shield', 'Stitched from every project you finished.', [['xpR', 'C', 0.40], ['goldR', 'C', 0.25], ['rerolls', null, 2]]],
+  ['tr1', "Gatekeeper's Halo", 'trophy', 'cross', 'A ring of worn gold. The door opens a little easier now.', [['xpR', 'F', 0.30], ['luck', null, 0.08]]],
+  ['tr2', 'Wyrm-Scale Cloak', 'trophy', 'moon', 'Scales that drank a thousand late nights. They stay dark now.', [['xpAll', null, 0.12], ['skip', null, 1]]],
+  ['tr3', 'Leviathan Core', 'trophy', 'gear', 'Still warm. Still turning. Now on your side.', [['xpR', 'C', 0.30], ['xpR', 'B', 0.20]]],
+  ['tr4', "Hydra's Third Fang", 'trophy', 'sword', 'The head that would not stop growing back.', [['rerolls', null, 2], ['xpAll', null, 0.08]]],
+  ['tr5', 'Gilded Mimic Crown', 'trophy', 'crown', 'It pretends to be a crown. It is not pretending anymore.', [['goldAll', null, 0.25], ['goldR', 'T', 0.20]]],
+  ['tr6', "Void Architect's Sigil", 'trophy', 'gem', 'A blueprint for a room that does not exist yet.', [['parts', null, 0.25], ['luck', null, 0.12], ['xpAll', null, 0.10]]]
+].map(function (a) { return { id: a[0], name: a[1], rarity: a[2], shape: a[3], flavor: a[4], fx: a[5] }; });
+var RBY = {}; RELICS.forEach(function (r) { RBY[r.id] = r; });
+
+function effText(e) {
+  var t = e[0], r = e[1], v = e[2], p = Math.round(v * 100) + '%';
+  if (t === 'xpAll') return '+' + p + ' XP';
+  if (t === 'xpR') return '+' + p + ' ' + R[r].name + ' XP';
+  if (t === 'goldAll') return '+' + p + ' Gold from quests';
+  if (t === 'goldR') return '+' + p + ' ' + R[r].name + ' Gold';
+  if (t === 'parts') return '+' + p + ' parts from chests';
+  if (t === 'luck') return '+' + p + ' better chest odds';
+  if (t === 'rerolls') return '+' + v + ' free reroll' + (v > 1 ? 's' : '') + ' per day';
+  if (t === 'treat') return '1 free 7-Eleven treat token per week';
+  if (t === 'skip') return '1 skip token per week (skip a non-anchor quest, streak safe)';
+  if (t === 'resPoison') return '+' + p + ' poison resistance';
+  if (t === 'resFire') return '+' + p + ' fire resistance';
+  if (t === 'resFrost') return '+' + p + ' shock resistance';
+  if (t === 'resSteal') return '+' + p + ' theft resistance';
+  if (t === 'dmgRed') return '-' + p + ' damage taken in idle battle';
+  if (t === 'eliteDmg') return '+' + p + ' damage to elites';
+  if (t === 'idleSpd') return '+' + p + ' idle attack speed';
+  if (t === 'maxHp') return '+' + p + ' max HP';
+  if (t === 'resAll') return '+' + p + ' to all resistances';
+  if (t === 'idleDmg') return '+' + p + ' idle damage';
+  if (t === 'silverDrop') return '+' + p + ' Refiner’s Silver drops';
+  if (t === 'partDrop') return '+' + p + ' relic part drops';
+  if (t === 'idleGold') return '+' + p + ' idle Gold';
+  if (t === 'disc') return '-' + p + ' Black Market prices';
+  return '';
+}
+function effShort(e) {
+  var t = e[0], r = e[1], v = e[2], p = Math.round(v * 100) + '%';
+  if (t === 'xpAll') return '+' + p + ' XP';
+  if (t === 'xpR') return '+' + p + ' ' + R[r].name + ' XP';
+  if (t === 'goldAll') return '+' + p + ' Gold';
+  if (t === 'goldR') return '+' + p + ' ' + R[r].name + ' G';
+  if (t === 'parts') return '+' + p + ' parts';
+  if (t === 'luck') return '+' + p + ' luck';
+  if (t === 'rerolls') return '+' + v + ' reroll';
+  if (t === 'treat') return 'Weekly treat';
+  if (t === 'skip') return 'Weekly skip';
+  if (t === 'resPoison') return '+' + p + ' poison res';
+  if (t === 'resFire') return '+' + p + ' fire res';
+  if (t === 'resFrost') return '+' + p + ' shock res';
+  if (t === 'resSteal') return '+' + p + ' theft res';
+  if (t === 'dmgRed') return '-' + p + ' damage';
+  if (t === 'eliteDmg') return '+' + p + ' vs elites';
+  if (t === 'idleSpd') return '+' + p + ' speed';
+  if (t === 'maxHp') return '+' + p + ' HP';
+  if (t === 'resAll') return '+' + p + ' all res';
+  if (t === 'idleDmg') return '+' + p + ' dmg';
+  if (t === 'silverDrop') return '+' + p + ' silver';
+  if (t === 'partDrop') return '+' + p + ' parts';
+  if (t === 'idleGold') return '+' + p + ' idle G';
+  if (t === 'disc') return '-' + p + ' shop';
+  return '';
+}
+
+/* Weekly boss roster (update 4). Art is the left half of a 16x16 sprite, mirrored in code.
+   Palette: o outline, a main, b shade, c accent, e eyes/glow, w white */
+var BOSSES = [
+  { id: 'gatekeeper', name: 'The Gospel Gatekeeper', title: 'Ancient Stone Paladin',
+    lore: 'He guarded the door for a thousand years and forgot why. He opens for anyone who knocks with a real story.',
+    weak: ['F', 'K'], counter: { heal: 1, drain: 15 }, trophy: 'tr1',
+    bg: ['#1b2238', '#3a3f5e', '#2a2d44'], full: true, pal: {'a':'#a3abbd','b':'#6d768c','c':'#f5c542','e':'#ffe27a','w':'#ffffff','k':'#1a1d28','o':'#0b0d14'}, map: {'a':['c','2'],'b':['c','0'],'c':['c','1'],'d':['a','2'],'f':['a','0'],'g':['a','1'],'h':['w','2'],'i':['w','0'],'j':['b','2'],'l':['b','0'],'m':['b','1'],'n':['k','0']},
+    art: ['................................................................','................oooooooooooooooooooooooooooooooo................','...............oaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabo...............','............oooacbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcbooo............','...........oaaacboooooooooooooooooooooooooooooobcaabo...........','..........oacbbbo......oooooooooooooooooo......obbbcbo..........','.........oacbooo.....oodddddddddddddddddfoo.....ooobcbo.........','.........ocbo.......odffffggggggggggggfffffo.......ocbo.........','.........ocbo.......ofhhhigggggggggggfhhhifo.......ocbo.........','.........obbo......odfiiiigggggggggggfiiiigfo......obbo.........','..........oo.......oggddddggggggggggggddddgfo.......oo..........','..................odgffffffffffffffffffffffgfo..................','..................ogfjjjjjjjjjjjjjjjjjjjjjlffo..................','.................odfjmmllllllllllllllllllmmlgfo.................','.................ogfmmlnnnnnnnnnnnnnnnnnnlmlgfo.................','.................ogfmlnnnnnnnnnnnnnnnnnnnnmlgfo.................','.................ogfmlnneeeennnnnnnneeeennmlgfo.................','.................ogfmlnneeeennnnnnnneeeennmlgfo.................','.................ogfmlnnnnnnnnnnnnnnnnnnnnmlgfo.................','.................ogfmmlnnnnnnnnnnnnnnnnnnjmlgfo.................','.................offlmmjjjjjjjjjjjjjjjjjjmmlgfo.................','..................ogfllllllmmmmmmmmmmlllllldfo..................','..................offdddddfllmmmmmmllddddddffo..................','...................ooggggggdfllllllddgggggfoo...................','....................ofgggggggddddddgggggggfo....................','.......oooooooo......offffffffffffffffffffo......oooooooo.......','.....oodddddddfo....oaaaaaaaaaaaaaaaaaaaaabo....odddddddfoo.....','....odffffgggggfo..obbbbbbbbbbbbbbbbbbbbbbbbo..odgggggfffffo....','...oofhhhigggggflo.odddddddddddddddddddddddfo.olgggggfhhhifoo...','..oddfiiiigggggfmlodgggggggffffffffffgggggggfojlgggggfiiiigdfo..','..ogggddddgggggfmldggggggffjjjjjjjjjlffggggggfmlggggggddddggfo..','.odggffffffffggfmlggggggfjjmllmmmmllmjlggggggfmlgggffffffffggfo.','.oggfjjjjjjjlfgfmlggggggfmmlablmmlablmlfgggggfmlggfjjjjjjjlfgfo.','.ogfjmmmmmmmmlgfmlgggggfjmlaccbllaccblmlgggggfmlgfjmmmmmmmmlgfo.','.ogflmmmmmmmmlgfmlgggggfmlaccccaaccccbmlgggggfmlgflmmmmmmmmlgfo.','.oggflllllllldgfmlgggggfmlbccccbbccccbmlgggggfmlggflllllllldgfo.','.ofggddddddddggfmlgggggfmmlbccbjlbccbjmlgggggfmlgggddddddddggfo.','..oggggggffggggfllgggggfmmmlcbjmmlcbjmmlgggggfllgggggffgggggfo..','..ofggggfjlfgggfoogggggfmmmlcbmmmlcbmmmlfggggfooggggfjlfggggfo..','...ogggfllllgggfooggfffjmmmlbbmmmlbbmmmmlfffgfoogggfllllgggfo...','...ogggfoooogggfoogfjjjmmmmmjjmmmmjjmmmmmjjlgfoogggfoooogggfo...','...ogggfo..ogggfoogfllllllllllllllllllllllllgfoofggfo..ofggfo...','...oggflo..oggflooggddddddddddddddddddddddddgfoolfgfo..olfgfo...','...ogfjlo..ogfjlooffffffffffffffffffffffffffffoomlgfo..omlgfo...','...ogfllo..ogfllooaaaaaaaaaaabooooaaaaaaaaaaaboomlgfo..omlgfo...','...oggflo..oggfloobbbbbbbbbbbboooobbbbbbbbbbbbooldgfo..oldgfo...','...ogggfo..ogggfoodfjjjjjjjjjjjjjjjjjjjjjjjldfoodggfo..odggfo...','...offffo..offffoogfmmmmmmmmmmmmmmmmmmmmmmmlgfooffffo..offffo...','...obaabo..obaaboofflmmmmmmmmmmmmmmmmmmmmmmlgfoobaabo..obaabo...','....obbo....obbo..ogfmmmmmmllllllllllmmmmmldfo..obbo....obbo....','.....oo......oo...offlmmmmlddfooooddflmmmmlgfo...oo......oo.....','...................ogfmmmldggfo..ogggfmmmldfo...................','...................ogfmmmlgggfo..ogggfmmmlgfo...................','...................ogfmmmlgggfo..ogggfmmmlgfo...................','...................ogflmmlgggfo..ogggflmmlgfo...................','...................oggflldgggfo..oggggflldgfo...................','...................ogggddggggfo..ogggggddggfo...................','..................odggffffgggfo..oggggffffggfo..................','..................oggfjjjlgggfo..ogggfjjjlggfo..................','.................odggfllllgggfo..ogggfllllgggfo.................','.................oggggddddgggfo..oggggddddgggfo.................','................odgggggggggggfo..oggggggggggggfo................','...............odggggggggggggfo..ofggggggggggggfo...............','...............offfffffffffffo....offfffffffffffo...............'],
+    phases: [{ r: 'F', t: 'Knock: write your 60-second testimony.' }, { r: 'K', t: 'Invite: invite two people to church, Bible study, or a coffee chat.' }, { r: 'F', t: 'Open the door: have one real faith conversation, or send one testimony message.' }] },
+  { id: 'wyrm', name: 'The Midnight Scroll Wyrm', title: 'Shadow Dragon of the Late Night',
+    lore: 'It grows fatter with every hour you scroll past midnight. It cannot stand a sleeping house or an open book.',
+    weak: ['F', 'B'], counter: { heal: 0, drain: 30 }, trophy: 'tr2', float: true,
+    bg: ['#0c0a1c', '#2a1850', '#150f2a'], full: true, pal: {'a':'#3b2d78','b':'#5a45a0','c':'#b48cff','e':'#ff4d63','w':'#f4f0ff','k':'#0b0816','o':'#0b0d14'}, map: {'a':['a','2'],'b':['a','0'],'c':['a','1'],'d':['b','2'],'f':['b','0'],'g':['b','1'],'h':['w','2'],'i':['w','0'],'j':['c','2'],'l':['c','0'],'m':['c','1']},
+    art: ['................................................................','................................................................','................................................................','................................................................','................................................................','oo............................................................oo','abo..........................................................oab','ccbo........................................................oacb','ccboo......................................................ooccb','cccabo..................oo............oo..................oaaccb','bcccboo................odfo..........odfo................ooccccb','occccabo..............odgfo..........oggfo..............oaacccbo','obccccboo............ooggfo..........oggfoo............oocccccbo','.occcccabo..........oddggfo..........ogggdfo..........oaaccccbo.','.obcccccboo........ooggggfo..........oggggfoo........ooccccccbo.','..occccccabo......oddgggggfoooooooooodgggggdfo......oaacccccbo..','..obccccccboo....ooggggggggddddddddddgggggggfoo....oocccccccbo..','...occcccccabo..oddggggggggggggggggggggggggggdfo..oaaccccccbo...','...obcccccccboo.ogggggggggggggggggggggggggggggfo.ooccccccccbo...','....occccccccabodggggggggggggggggggggggggggggggfoaacccccccbo....','....obcccccccccbgggggggggggggggggggggggggggggggfbcccccccccbo....','oo...occccccccbdggggffffggggggggggggggggffffggggfccccccccbo...oo','abo..obcccccccbggggfeeeegggggggggggggggfeeeeggggfbcccccccbo..oab','ccbo..occccccbdggggfeeeegggggggggggggggfeeeegggggfccccccbo..oacb','ccboo.obbccccbggggggddddggggggggggggggggddddgggggfcccccbbo.ooccb','cccabo.ooccccbgggggggggggggggggggggggggggggggggggfccccboo.oaaccb','ccccboo.obbccbgggggggggggggggggggggggggggggggggggfcccbbo.ooccccb','cccccabo.ooccbggggggffggffggffggggffggffggffgggggfccboo.oaaccccb','ccccccboo.obbbgggggfhigfhigfhigggfhigfhigfhigggggfcbbo.ooccccccb','cccccccabo.oobgggggfiigfiigfiigggfiigfiigfiigggggfboo.oaaccccccb','bcccccccboo..ofgggggddggddggddggggddggddggddgggggfo..ooccccccccb','occccccccabo..ogggggggggggggggggggggggggggggggggfo..oaacccccccbo','obbcccccccboo.offggggggggggggggggggggggggggggggffo.ooccccccccbbo','.ooccccccccabo.ooggggggffffffffffffffffffgggggfoo.oaacccccccboo.','..obbcccccccbo..ofggggfjjjjjjjjjjjjjjjjjlfggggfo..occccccccbbo..','...ooccccccccbo..ogggfjmmmmmmmmmmmmmmmmmmlgggfo..oacccccccboo...','....obbccccccbo..ogggfmmmmmmmmmmmmmmmmmmmlgggfo..occcccccbbo....','.....ooccccccbo.odgggfmmmmmmmmmmmmmmmmmmmlggggfo.occccccboo.....','......obbccccbo.oggggfmmmmmmmmmmmmmmmmmmmlggggfo.occcccbbo......','.......ooccccboodggggfmmmmmmmmmmmmmmmmmmmlgggggfooccccboo.......','........obbccboogggggflmmmmmmmmmmmmmmmmmmlgggggfoocccbbo........','.........ooccbooggggggfmmmmmmmmmmmmmmmmmldgggggfooccboo.........','..........obcbooggggggflmmmmmmmmmmmmmmmmlggggggfooccbo..........','...........obboogggggggfmmmmmmmmmmmmmmmldggggggfoobbo...........','............oo.ogggggggflmmmmmmmmmmmmmmlgggggggfo.oo............','..............odggggggggfmmmmmmmmmmmmmldggggggggfo..............','..............ogggggggggfllmmmmmmmmmmllgggggggggfo..............','.............odgggffgggggdfmmmmmmmmmlddgggggffgggfo.............','.............ogggfoofgggggfllmmmmmmllggggggfoogggfo.............','............odgggfo.oggggggdfllllllddgggggfo.oggggfo............','............oggggfo.offggggggddddddggggggffo.ofgggfo............','...........odgggfo...oogggggggggggggggggfoo...oggggfo...........','...........oggggfo....offggggggggggggggffo....ofgggfo...........','..........odgggfo......oogggggggggggggfoo......oggggfo..........','.........odggggfo.......offggggggggggffo.......ofggggfo.........','.........offfffo.........ooffffffffffoo.........offfffo.........','..........ooooo............oooooooooo............ooooo..........','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................'],
+    phases: [{ r: 'B', t: 'Dim the screen: set a phone-down time before 11:30 PM tonight and keep it.' }, { r: 'M', t: 'Starve it: spend one late evening on a project, guitar, or a book instead of scrolling.' }, { r: 'F', t: 'Slay it: two nights with the phone down by 11:30 PM and a verse or Luke before sleep.' }] },
+  { id: 'leviathan', name: 'The Iron Leviathan', title: 'Corrupted Mechanical Colossus',
+    lore: 'A forge-engine that never learned to stop. Rust is its armor, and real work is its rust remover.',
+    weak: ['C', 'B'], counter: { heal: 1, drain: 15 }, trophy: 'tr3',
+    bg: ['#1c1a1a', '#4a3528', '#2c2220'], full: true, pal: {'a':'#8c99a6','b':'#5b6670','c':'#ff8a2b','e':'#ff6a2b','w':'#d8e0e8','k':'#22262b','o':'#0b0d14'}, map: {'a':['a','2'],'b':['a','0'],'c':['a','1'],'d':['b','2'],'f':['b','0'],'g':['b','1'],'h':['w','2'],'i':['w','0'],'j':['k','0'],'l':['c','0'],'m':['c','2'],'n':['c','1']},
+    art: ['................................................................','................................................................','................................................................','................................................................','................................................................','...............................oo...............................','..............................oeeo..............................','.............................oeeeeo.............................','.............................oaaabo.............................','...................ooooooooooaccccboooooooooo...................','.................ooaaaaaaaaaaccccccaaaaaaaaaboo.................','................oaabbbbbbbbbbbbbbbbbbbbbbbbbbabo................','................ocbdddddddddddddddddddddddddfbbo................','...............oabdgffggggffggggggggffggggffgfcbo...............','...............ocbgfhigggfhigggggggfhigggfhigfcbo...............','...............ocbgfiigggfiigggggggfiigggfiigfcbo...............','...............ocbggddggggddggggggggddggggddgfcbo...............','...............ocbggffffffffffffffffffffffffgfcbo...............','...............ocbgfeeeeeeeeeeeeeeeeeeeeeeeegfcbo...............','...............ocbgfeeeeeeeeeeeeeeeeeeeeeeeegfcbo...............','...............ocbggddddddddddddddddddddddddgfcbo...............','...............ocbggffggffggffggggffggffggffgfcbo...............','...............obbffjjgfjjgfjjgggfjjgfjjgfjjgfcbo...............','................ocbfjjffjjffjjffffjjffjjffjjfabo................','................obbaaaaaaaaaaaaaaaaaaaaaaaaaabbo................','...oooooooooo....oobbbbbbbbbbbbbbbbbbbbbbbbbboo....oooooooooo...','.ooaaaaaaaaaboo....odddddddddddddddddddddddfo....ooaaaaaaaaaboo.','oaabbbbbbbbbbabo...offffffffffffffffffffffffo...oaabbbbbbbbbbabo','ocbfhidddfhifbbo..oaaaaaaaaaaaaaaaaaaaaaaaaabo..ocbfhidddfhifbbo','abdfiigggfiigfcbooabbbbbbbbbbbbbbbbbbbbbbbbbbbooabdfiigggfiigfcb','cbggddggggddgfccaabdddddddddddddddddddddddddfbaacbggddggggddgfcb','cbgggggggggggfcccbdggggffffffffffffffffffggggfcccbgggggggggggfcb','cbfggggggggggfcccbggggfjjjjjjjjjjjjjjjjjjfgggfcccbfggggggggggfcb','ccbffffffffffacccbgggfjjjjjjjjjjjjjjjjjjjjgggfccccbffffffffffacb','bccaaaaaaaaaaccccbgggfjjjleeeeeeeeeeeeljjjgggfcccccaaaaaaaaaaccb','occccbbccccbbbbccbgggfjjmleeeeeeeeeeeenljjgggfcccbbbbccccbbcccbo','obccbdfbccboooobcbgggfjjlleeeeeeeeeeeenljjgggfccboooobccbdfbccbo','.ocbdggfcbo....ocbgggfjjjleeeeeeeeeeeeljjjgggfcbo....ocbdggfcbo.','.ocbgggfcbo....ocbgggfjjjjjjjjjjjjjjjjjjjjgggfcbo....ocbgggfcbo.','.ocbgggfcbo....ocbggggfjjjjjjjjjjjjjjjjjjdgggfcbo....ocbgggfcbo.','.ocbgggfcbo....ocbfggggddddddddddddddddddggggfcbo....ocbgggfcbo.','.ocbffffcbo....occbffffffffffffffffffffffffffacbo....ocbffffcbo.','.ocbjjjjbbo....occcaaaaaaaaaaaaaaaaaaaaaaaaaaccbo....ocbjjjjbbo.','oabjjjjjjcbo...occcbbbbbbbbbbbbbbbbbbbbbbbbbbccbo...oabjjjjjjcbo','ocbjjjjjjbbo...occbdddddddddddddddddddddddddfbcbo...ocbjjjjjjbbo','abjjjjjjjjcbo..ocbdgffggggffggggggggffggggffgfcbo..oabjjjjjjjjcb','bbjjmmmljjcbo..ocbffhigggfhigggggggfhigggfhigfcbo..obbjjmmmljjcb','ocbjlllljabo...occbfiiffffiiffffffffiiffffiifacbo...ocbjlllljabo','obbjjjjjjbbo...obccaaaaaaaaaaaaaaaaaaaaaaaaaaccbo...obbjjjjjjbbo','.oobjjjjboo.....occccbbbbbbbbbbbbbbbbbbbbbbcccbo.....oobjjjjboo.','...oooooo.......obccbddddfooooooooooooddddfbccbo.......oooooo...','.................ocbdggggfo..........ogggggfcbo.................','.................ocbgggggfo..........ogggggfcbo.................','................oacbggggggfo........odgggggfccbo................','................occbggggggfo........oggggggfbcbo................','...............oacbdgggggggfo......odgggggggfccbo...............','...............occbggggggggfo......oggggggggfbcbo...............','..............oacbffffffffffo......offffffffffccbo..............','..............occbjjjjjjjjbabo....oaabjjjjjjjjbcbo..............','.............oacbjjjjjjjjjjbcbo..oacbjjjjjjjjjjbcbo.............','.............ocbjjjjjjjjjjjjcbo..ocbjjjjjjjjjjjjcbo.............','.............ocbjjjjjjjjjjjjcbo..ocbjjjjjjjjjjjjcbo.............','.............obcaaaaaaaaaaaacbo..obcaaaaaaaaaaaacbo.............','..............obbbbbbbbbbbbbbo....obbbbbbbbbbbbbbo..............'],
+    phases: [{ r: 'C', t: 'Inspect: write the dimensions and materials for the Bench.' }, { r: 'B', t: 'Pry the plating: finish one physical step on a build (cut, clean, measure, drill).' }, { r: 'C', t: 'Overload the core: film a 30-second clip of something you built working.' }] },
+  { id: 'hydra', name: 'The Sloth Hydra', title: 'Three-Headed Swamp Beast',
+    lore: 'Cut one head and two sleepier ones grow back. Every day you skip, it heals twice as fast.',
+    weak: ['M', 'K'], counter: { heal: 2, drain: 15 }, trophy: 'tr4',
+    bg: ['#0d1f1a', '#25503f', '#142a22'], full: true, pal: {'a':'#2f7048','b':'#58b072','c':'#c9f27a','e':'#ffe23d','w':'#f2ffe0','k':'#0a1612','o':'#0b0d14'}, map: {'a':['a','2'],'b':['a','0'],'c':['a','1'],'d':['b','2'],'f':['b','0'],'g':['b','1'],'h':['w','2'],'i':['w','0'],'j':['c','2'],'l':['c','0'],'m':['c','1']},
+    art: ['................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','.......................oooooooooooooooooo.......................','.....................ooaaaaaaaaaaaaaaaaaboo.....................','....................oaabbbbbbbbbbbbbbbbbbabo....................','....................ocbdddddddddddddddddfbbo....................','...oooooo..........oabdgffggggggggggggffgfcbo..........oooooo...','.ooaaaaaboo........ocbgfeegggggggggggfeegfcbo........ooaaaaaboo.','oaabbbbbbabo.......ocbgfeegggggggggggfeegfcbo.......oaabbbbbbabo','ocbdddddfbbo.......ocbggddggggggggggggddgfcbo.......ocbdddddfbbo','abdgffgggfcbo......ocbffggffggffffggffggffcbo......oabdgggffgfcb','cbgfeegggfbbo......ocbhigfhigfhhhigfhigfhicbo......ocbgggfeegfcb','cbgfeeggggfcbo.....ocbiigfiigfiiiigfiigfiicbo.....oabdgggfeegfcb','bbggddggggfbbo.....obbfdggddggddddggddggdfcbo.....ocbgggggddgfcb','obfgggffgggfcbo.....ocbgggggggggggggggggfabo.....oabdgggffgggfbo','.oifgfhigggfcbo.....obbfggggggggggggggggfcbo.....ocbgggfhiggfio.','..oiffiigggfcbo......ocbgggggggggggggggfabo......ocbgggfiigfio..','...obffdgggfcbo......obbfggggggggggggggfcbo......ocbggggdffbo...','....oabggggfcbo.......ocbgggggggggggggfabo.......ocbggggfabo....','....obbffggfbbo.......obbfggggggggggggfcbo.......ocbgggffbbo....','.....ooabgggfcbo.......ocbgggggggggggfabo.......oabdggfaboo.....','......obbffgfbboo......ocbgggggggggggfcbo......oobbggffbbo......','.......ooabggdfabo.....ocbgggggggggggfcbo.....oabddgfaboo.......','........obbffgfbboo....ocbgggggggggggfcbo....oobbggffbbo........','.........ooabggdfabo...ocbgggggggggggfcbo...oabddgfaboo.........','..........obbffgfbboo..ocbgggggggggggfbbo..oobbggffbbo..........','...........ooabggdfabooabdggggggggggggfcbooabddgfaboo...........','............obbffgfbbaabbgggggggggggggfbbaabbggffbbo............','.............oobbggdfbbddggggggggggggggdfbbddgfaboo.............','...............obfgggddggggggggggggggggggddgggfbo...............','.............ooocbgggggggggggffffffggggggggggfabooo.............','...........ooaaacbgggggggggffjjjjjlffggggggggfbcaaboo...........','..........oaabbbbdggggggggfjjmmmmmmjlgggggggggfbbbbabo..........','.........oobbddddggggggggffmmmmmmmmmlffggggggggdddfbboo.........','........oabddgggggggggggfjjmmmmmmmmmmjlggggggggggggdfabo........','.......oobbgggggggggggggfmmmmmmmmmmmmmlfggggggggggggfbboo.......','......oabddggggggggggggfjmmmmmmmmmmmmmmlgggggggggggggdfabo......','.....oobbggggggggggggggfmmmmmmmmmmmmmmmlggggggggggggggfbboo.....','....oabddggggggggggggggfmmmmmmmmmmmmmmmlgggggggggggggggdfabo....','....ocbggggggggggggggggflmmmmmmmmmmmmmmlggggggggggggggggfbbo....','...oabdgggggggggggggggggfmmmmmmmmmmmmmldgggggggggggggggggfcbo...','...ocbggggggggggggggggggfllmmmmmmmmmmllggggggggggggggggggfbbo...','..oabdgggggggggggggggggggdfmmmmmmmmmlddgggggggggggggggggggfcbo..','..ocbgggggggggggggggggggggfllmmmmmmllgggggggggggggggggggggfbbo..','.oabdgggggffgggggggggggggggdfllllllddgggggggggggggggffgggggfcbo.','.ocbgggggfabfggggggggggggggggddddddggggggggggggggggfabfggggfcbo.','.ocbggggfabbbgggggggggggggggggggggggggggggggggggggfabbbggggfcbo.','.ocbggggfboobffggggggggggggggggggggggggggggggggggffboobfgggfcbo.','.ocbgggfabo.oabgggggggggggggggggggggggggggggggggfabo.ocbgggfcbo.','.ocbgggfcbo.obbfggggggggggggggggggggggggggggggggfcbo.ocbgggfbbo.','oabdgggfcbo..ocbgggggggggggggggggggggggggggggggfabo..ocbggggfbbo','obdggggfcbo..ocbfggggggggggggggggggggggggggggggfcbo..obbfggggfbo','abfffffabo...occbffffffffffffffffffffffffffffffacbo...ocbfffffcb','bcaaaaabbo...obccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaccbo...obbaaaaacb','obbbbbboo.....obbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbo.....oobbbbbbo'],
+    phases: [{ r: 'M', t: 'Cut the first head: one 25-minute focus block on your hardest task.' }, { r: 'K', t: 'Cauterize: help one person with something they asked for, phone away.' }, { r: 'M', t: 'Finish it: complete that hard task and show it to someone.' }] },
+  { id: 'mimic', name: 'The Gilded Mimic King', title: 'Cursed Treasure Titan',
+    lore: 'It looks like the loot you always wanted. It bites anyone who takes without earning.',
+    weak: ['T', 'K'], counter: { heal: 0, drain: 25 }, trophy: 'tr5',
+    bg: ['#241a08', '#5a4310', '#352708'], full: true, pal: {'a':'#7a4812','b':'#b8732a','c':'#ffd23d','e':'#ff4d63','w':'#fff6dc','k':'#1a0b10','r':'#e0406a','o':'#0b0d14'}, map: {'a':['c','2'],'b':['c','0'],'c':['c','1'],'d':['a','2'],'f':['a','0'],'g':['a','1'],'h':['b','2'],'i':['b','0'],'j':['b','1'],'l':['w','2'],'m':['w','0'],'n':['k','0'],'p':['r','2'],'q':['r','0'],'r':['r','1']},
+    art: ['................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','................................................................','......oo........oo........oo........oo........oo........oo......','.....oabo......oabo......oabo......oabo......oabo......oabo.....','.....occbo....oaccbo....oaccbo....oaccbo....oaccbo....oacbo.....','.....occboo..oocccboo..oocccboo..oocccboo..oocccboo..ooccbo.....','.....occcabooaaccccabooaaccccabooaaccccabooaaccccabooaaccbo.....','.....occcccaaccccccccaaccccccccaaccccccccaaccccccccaaccccbo.....','.....occccccccbbccccccccbbccccccccccccbbccccccccbbcccccccbo.....','.....occcccccbeecccccccbeecccccccccccbeecccccccbeecccccccbo.....','.....occcccccbeecccccccbeecccccccccccbeecccccccbeecccccccbo.....','.....occccccccaaccccccccaaccccccccccccaaccccccccaacccccccbo.....','...ooobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbooo...','.oodddddddddddddddddddddddddddddddddddddddddddddddddddddddddfoo.','oddffffffffffffffffffffffffffffffffffffffffffffffffffffffffffdfo','ogfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiffo','dfhjiiiijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjiiiijigf','gfjiaaabjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjiaaabjigf','gfjibbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjibbbbjigf','gfijhhhhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhjigf','ggfiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiidgf','gggddddddddddddddddddddddddddddddddddddddddddddddddddddddddddggf','ggffggffggffggffggffggffggffgggffgggffggffggffggffggffggffggffgf','gflmgflmgflmgflmgflmgflmgflmggflmfgflmgflmgflmgflmgflmgflmgflmgf','gfmmffmmffmmffmmffmmffmmffmmffmmmmffmmffmmffmmffmmffmmffmmffmmgf','gfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngf','gfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngf','gfnnnnnnneennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneennnnnnngf','gfnnnnnneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneeeennnnnngf','gfnnnnnneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneeeennnnnngf','gfnnnnnnneennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneennnnnnngf','gfnnnnnnnnnnnnnnnnnnnnnnnpppppppppppppqnnnnnnnnnnnnnnnnnnnnnnngf','gfnnnnnnnnnnnnnnnnnnnnnpprrrrrrrrrrrrrrpqnnnnnnnnnnnnnnnnnnnnngf','gfnnnnnnnnnnnnnnnnnnnpprrrrrrrrrrrrrrrrrrpqnnnnnnnnnnnnnnnnnnngf','gfnnnnnnnnnnnnnnnnnnqqqqqqqqqqqqqqqqqqqqqqqqnnnnnnnnnnnnnnnnnngf','gflmdflmdflmdflmdflmdflmdflmdfmllmdflmdflmdflmdflmdflmdflmdflmgf','gfmmgfmmgfmmgfmmgfmmgfmmgfmmggfmmdgfmmgfmmgfmmgfmmgfmmgfmmgfmmgf','ggddggddggddggddggddggddggddgggddgggddggddggddggddggddggddggddgf','gggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggf','ggfhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhifgf','gfhjiiiijjjjjjjjjjjjjjjjjjjiiiiiiiiiijjjjjjjjjjjjjjjjjjjiiiijigf','gfjiaaabjjjjjjjjjjjjjjjjjiiaaaaaaaaabiijjjjjjjjjjjjjjjjiaaabjigf','gfjibbbbjjjjjjjjjjjjjjjjiaaccbbbbbbccabjjjjjjjjjjjjjjjjibbbbjigf','gfjjhhhhjjjjjjjjjjjjjjjjicccbnnnnnnbccbijjjjjjjjjjjjjjjjhhhhjigf','gfjjjjjjjjjjjjjjjjjjjjjiaccbnnnnnnnncccbjjjjjjjjjjjjjjjjjjjjjigf','gfjjjjjjjjjjjjjjjjjjjjjibccbnnnnnnnncccbjjjjjjjjjjjjjjjjjjjjjigf','gfjjjjjjjjjjjjjjjjjjjjjjicccbnnnnnnaccbhjjjjjjjjjjjjjjjjjjjjjigf','gfjjjjjjjjjjjjjjjjjjjjjjibbccaaaaaaccbbjjjjjjjjjjjjjjjjjjjjjjigf','gfjjjjjjjjjjjjjjjjjjjjjjjhibbbbbbbbbbhhjjjjjjjjjjjjjjjjjjjjjjigf','gfijjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhhhhjjjjjjjjjjjjjjjjjjjjjjjjigf','ggfiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiidgf','gggddddddddddddddddddddddddddddddddddddddddddddddddddddddddddggf','gggggffffffffffffffffffffffffffffffffffffffffffffffffffffffggggf','fggffoabooooabooooooooooooooooooooooooooooooooooooabooooaboffggf','offooacbo.oaccbo................................oaccbo.occbooffo','.oooaccbooaccccbo..............................oaccccboobccbooo.','...obbbo.obbbbbbo..............................obbbbbbo.obbbo...'],
+    phases: [{ r: 'T', t: 'Pry the lid: list 5 people or places that could pay you.' }, { r: 'K', t: 'Spot the trick: contact 3 of them with something genuinely useful.' }, { r: 'T', t: 'Break the crown: earn money from a NEW source, any amount.' }] },
+  { id: 'void', name: 'The Void Architect', title: 'Cosmic Final Boss',
+    lore: 'It draws rooms that do not exist yet and fills them with everything you keep postponing.',
+    weak: ['F', 'M'], counter: { heal: 1, drain: 10 }, trophy: 'tr6', float: true,
+    bg: ['#05030f', '#20104a', '#0d0722'], full: true, pal: {'a':'#6a4fe0','b':'#33268f','c':'#37e6ff','e':'#9ffcff','w':'#ffffff','k':'#04020c','o':'#0b0d14'}, map: {'a':['a','0'],'b':['b','2'],'c':['b','0'],'d':['a','2'],'f':['b','1'],'g':['c','2'],'h':['c','0'],'i':['c','1'],'j':['k','0'],'l':['w','2'],'m':['w','0'],'n':['w','1'],'p':['a','1']},
+    art: ['................................................................','...............................oo...............................','..............................oeeo..............................','.............................oeeeeo.............................','...........................ooabbbcaoo...........................','..........................odabffffcdao..........................','.........................ooaafffffcaaoo.........................','............oo..........odabbffffffbcdao..........oo............','...........ogho........ooaafffffffffcaaoo........ogho...........','...........oiho.......odabbffffffffffbcdao.......oiho...........','...........oiho......ooaafffffffffffffcaaoo......oiho...........','...........ohho.....odabbffffffffffffffbcdao.....ohho...........','............oo.....ooaafffffffffffffffffcaaoo.....oo............','..................odabbffffffffffffffffffbcdao..................','.................ooaafffffffffffffffffffffcaaoo.................','................odabbffffffffccccccffffffffbcdao................','...............ooaaffffffffccggggghccfffffffcaaoo...............','..............odabbfffffffcggiiiiiighffffffffbcdao..............','.............ooaafffffffffciiiiiiiiihcffffffffcaaoo.............','............odabbffffffffchhhhhhhhhhhhcffffffffbcdao............','...........ooaaffffffffccjjjjjjjjjjjjjjccfffffffcaaoo...........','..........odabbfffffffcjjjjjjjjjjjjjjjjjjffffffffbcdao..........','.........ooaaffffffffccjjlllllllllllllmjjccfffffffcaaoo.........','........odabbfffffffcjjllnnnnnnnnnnnnnnlmjjffffffffbcdao........','.......ooaaffffffffccjjnnnnnnnnnnnnnnnnnmjjccfffffffcaaoo.......','......odabbfffffffcjjllnnnnmmmmmmmmmmnnnnlmjjffffffffbcdao......','.....ooaafffffffffcjjnnnnnmeeeeeeeeeemnnnnmjjcffffffffcaaoo.....','....odabbffffffffcjjlnnnnmeeeeeeeeeeeennnnnmjjfffffffffbcdao....','....opaffffffffffcjjnnnnnmeeejjjjjjeeennnnnmjjffffffffffcaao....','...odabffffffffffcjjnnnnnmeejjjjjjjjeennnnnmjjfffffffffffcpao...','...oaacffffffffffcjjnnnnnmeejjjjjjjjeennnnnmjjfffffffffffcpao...','....opaffffffffffcjjnnnnnmeeejjjjjjeeennnnnmjjffffffffffcdao....','....oaaccffffffffcjjmnnnnmeeeeeeeeeeeennnnnmjjfffffffffccaao....','.....oodafffffffffcjjnnnnnmeeeeeeeeeelnnnnmjjbffffffffcdaoo.....','......oaaccfffffffcjjmmnnnnllllllllllnnnnmmjjffffffffccaao......','.......oodaffffffffbcjjnnnnnnnnnnnnnnnnnmjjbbfffffffcdaoo.......','........oaaccfffffffcjjmmnnnnnnnnnnnnnnmmjjffffffffccaao........','.........oodaffffffffbcjjmmmmmmmmmmmmmmjjbbfffffffcdaoo.........','..........oaaccfffffffcjjjjjjjjjjjjjjjjjjffffffffccaao..........','...........oodaffffffffbcjjjjjjjjjjjjjjbbfffffffcdaoo...........','............oaaccffffffffchgggggggggghbffffffffccaao............','.............oodafffffffffciiiiiiiiihbffffffffcdaoo.............','..............oaaccfffffffchhiiiiiihhffffffffccaao..............','...............oodaffffffffbchhhhhhbbfffffffcdaoo...............','................oaaccffffffffbbbbbbffffffffccaao................','.................oodafffffffffffffffffffffcdaoo.................','..................oaaccffffffffffffffffffccaao..................','......oo...........oodafffffffffffffffffcdaoo...........oo......','.....ogho...........oaaccffffffffffffffccaao...........ogho.....','.....oiho............oodafffffffffffffcdaoo............oiho.....','.....oiho.............oaaccffffffffffccaao.............oiho.....','.....ohho..............oodafffffffffcdaoo..............ohho.....','......oo................oaaccffffffccaao................oo......','.........................oodafffffcdaoo.........................','..........................oaacffffcaao..........................','...........................ooaccccaoo...........................','.............................oeeeeo.............................','..............................oeeo..............................','...............................oo...............................','....oooo................................................oooo....','...ogggho..............................................ogggho...','...ohhhho..............................................ohhhho...','....oooo................................................oooo....','................................................................'],
+    phases: [{ r: 'F', t: 'Find the fault: write down the one project you keep avoiding.' }, { r: 'M', t: 'Draw the blueprint: a three-box diagram of it, plus the first tiny step.' }, { r: 'C', t: 'Break the void: build, film, or finish the smallest working piece.' }] }
+];
+var BOSS_BY = {}; BOSSES.forEach(function (b) { BOSS_BY[b.id] = b; });
+function bossIdFor(wk) { var n = Math.round((parse(wk) - parse('2026-12-07')) / 604800000); return BOSSES[((n % BOSSES.length) + BOSSES.length) % BOSSES.length].id; }
+
+var SHOP = [
+  { id: 'gaming', name: '30-Minute Gaming Pass', desc: '30 minutes of Pixel Gun 3D or any game, guilt-free.', price: 40, limit: { d: 3 }, icon: 'bolt', kind: 'token' },
+  { id: 'scroll', name: '30-Minute Late-Night Scrolling Pass', desc: '30 minutes of scrolling after dark, on purpose.', price: 50, limit: { d: 2 }, icon: 'moon', kind: 'token' },
+  { id: 'treat', name: '7-Eleven Snack or Drink Run', desc: 'One treat run, guilt-free.', price: 80, limit: { d: 1 }, icon: 'star', kind: 'token' },
+  { id: 'shield', name: 'Streak Freeze Shield', desc: 'Protects your streak from one missed day (the chest is still lost).', price: 100, icon: 'shield', kind: 'instant' },
+  { id: 'rest', name: 'Rest Day Pass', desc: "Skip today's workout. It counts toward clearing the day but pays nothing.", price: 150, limit: { w: 1 }, icon: 'heart', kind: 'token' },
+  { id: 'potion', name: 'Balm of Gilead Potion', desc: 'Heals 50% of your Knight’s HP and breaks camp. Can’t raise a fallen Knight.', price: 250, limit: { d: 2 }, icon: 'heart', kind: 'instant' },
+  { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver-grade chest with a part bundle. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
+];
+
+var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop']];
+var need = function (L) { return 80 + 20 * L; };
+function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < 99) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
+function titleFor(L) { var t = TITLES[0][1]; TITLES.forEach(function (x) { if (L >= x[0]) t = x[1]; }); return t; }
+
+/* ---------- state ---------- */
+var LS = 'wave-quest-board-v1';
+function seedBacklog() {
+  return [
+    { id: 'b-cap', title: 'Capacitors and RC circuits', realm: 'M', tier: 'm', due: '2026-11-29', done: false },
+    { id: 'b-uni', title: 'Preparing Uni', realm: 'M', tier: 'm', due: '2026-11-29', done: false },
+    { id: 'b-gym', title: 'Clean gym area and rebuild the cable', realm: 'C', tier: 'h', due: '2027-01-03', done: false },
+    { id: 'b-bench', title: 'Build the Bench', realm: 'C', tier: 'h', due: '2027-01-24', done: false },
+    { id: 'b-banana', title: "Sister's birthday gift: the banana monkey build", realm: 'C', tier: 'm', due: '', done: false }
+  ];
+}
+function newState() {
+  var t = todayStr();
+  return {
+    v: 1, ver: 2, savedAt: 0, startDate: t, settledThrough: addDays(t, -1), xp: 0, lvlAwarded: 1, realmXp: {}, streak: 0, bestStreak: 0, shields: 0,
+    days: {}, chests: [], relics: {}, bosses: {}, backlog: seedBacklog(), custom: [], log: [],
+    stats: { quests: 0, cleared: 0, lostChests: 0, bosses: 0, escaped: 0 }, sound: true, seq: 1,
+    gold: 0, parts: {}, scrap: {}, equip: [null, null, null], inv: {}, active: {}, skips: 0, grants: {}, buys: {},
+    v2Since: t, chain: { idx: 0, step: 0, unlockOn: t, done: 0 }, trophies: {}, scrip: { last: '', n: 0 },
+    forge: { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: t, done: 0 }, debrief: null, debriefs: {}, proof: [], bestWeek: null, bestBody: 0
+  };
+}
+var justMigrated = false;
+function migrate(s) {
+  // Update 3: keep XP, level, streak, history. Old unlocked relics become 1 part each under the new part system.
+  var old = s.relics || {};
+  s.oldRelics = JSON.parse(JSON.stringify(old));
+  s.parts = {};
+  Object.keys(old).forEach(function (id) { if (RBY[id]) s.parts[id] = 1; });
+  s.relics = {};
+  s.gold = (s.gold || 0) + 100;
+  s.ver = 2; s.v2Since = todayStr();
+  s.log = s.log || [];
+  s.log.unshift({ d: todayStr(), m: 'Update 3: Gold, relic parts, shop and loadout unlocked. Welcome bonus: +100 G' });
+  justMigrated = true;
+}
+function hydrate(obj) {
+  var needs = !obj.ver;
+  var s = Object.assign(newState(), obj);
+  if (needs) migrate(s);
+  s.equip = (s.equip || []).slice(0, 3); while (s.equip.length < 3) s.equip.push(null);
+  ['parts', 'scrap', 'inv', 'active', 'grants', 'buys'].forEach(function (k) { if (!s[k]) s[k] = {}; });
+  if (!s.chain) s.chain = { idx: 0, step: 0, unlockOn: todayStr(), done: 0 };
+  if (!s.trophies) s.trophies = {};
+  if (!s.scrip) s.scrip = { last: '', n: 0 };
+  if (s.backlog && s.backlog.length) {
+    s.custom = s.custom || [];
+    s.backlog.forEach(function (it) { if (!it.done) s.custom.push({ id: it.id, realm: it.realm, tier: it.tier === 'x' && !it.due ? 'h' : it.tier, text: it.title, mins: 15, why: '', pool: true, due: it.due || '' }); });
+    s.backlog = [];
+  }
+  if (!s.forge) s.forge = { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: todayStr(), done: 0 };
+  if (!s.debriefs) s.debriefs = {};
+  if (!s.proof) s.proof = [];
+  if (s.bestWeek == null) { var wk = {}; Object.keys(s.days || {}).forEach(function (k) { if (s.days[k].cleared) { var m = mondayOf(k); wk[m] = (wk[m] || 0) + 1; } }); s.bestWeek = Object.keys(wk).reduce(function (a, k) { return Math.max(a, wk[k]); }, 0); }
+  return s;
+}
+var S;
+try { var raw = localStorage.getItem(LS); S = raw ? hydrate(JSON.parse(raw)) : newState(); } catch (e) { S = newState(); }
+
+/* ---------- persistence ---------- */
+var remote = null, saveTimer = null, saving = false, dirty = false, syncState = 'local';
+/* Which save wins between devices: a newer deliberate reset first, then more XP, then the newer save.
+   Time alone is never enough, so a fresh game on a new device can't overwrite real progress. */
+function remoteWins(r, l) {
+  if (!r || r.v !== 1) return false;
+  var rr = r.resetAt || 0, lr = l.resetAt || 0;
+  if (rr !== lr) return rr > lr;
+  if ((r.xp || 0) !== (l.xp || 0)) return (r.xp || 0) > (l.xp || 0);
+  return (r.savedAt || 0) > (l.savedAt || 0);
+}
+var LSB = LS + '-best', bestRemote = null, bestRef = null;
+function readBest() { try { return JSON.parse(localStorage.getItem(LSB) || 'null'); } catch (e) { return null; } }
+function keepBest() {
+  var b = readBest();
+  if (!b || (S.resetAt || 0) > (b.resetAt || 0) || (S.xp || 0) >= (b.xp || 0)) {
+    try { localStorage.setItem(LSB, JSON.stringify(S)); } catch (e) {}
+    if (bestRef && (!bestRemote || (S.resetAt || 0) > (bestRemote.resetAt || 0) || (S.xp || 0) > (bestRemote.xp || 0))) { bestRemote = JSON.parse(JSON.stringify(S)); bestRef.set(bestRemote).catch(function () {}); }
+  }
+}
+function persist() {
+  S.savedAt = Date.now();
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  keepBest();
+  if (remote) { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700); }
+}
+function flush() {
+  if (saving || !dirty || !remote) return;
+  saving = true; dirty = false;
+  // read before write: never overwrite a save in the account that has more progress
+  withTimeout(remote.get(), 8000).then(function (snap) {
+    var r = snap && snap.exists ? snap.data() : null;
+    if (r && remoteWins(r, S)) { saving = false; adoptRemote(r, false, true); return; }
+    return remote.set(JSON.parse(JSON.stringify(S))).then(function () { syncState = 'cloud'; }, function () { syncState = 'local'; });
+  }).catch(function () { syncState = 'local'; }).then(function () {
+    saving = false; paintSync(); if (dirty) flush();
+  });
+}
+function paintSync() { var el = $('#sync'); if (el) el.textContent = syncState === 'cloud' ? 'Progress saved to your account' : 'Progress saved on this device'; }
+function withTimeout(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]); }
+function connect() {
+  if (!window.claude || !window.claude.use) return;
+  var uid = null;
+  withTimeout(window.claude.use('user'), 10000).then(function (u) { return u && u.id ? u.id() : null; }).then(function (id) {
+    uid = id; return id ? withTimeout(window.claude.use('db'), 10000) : null;
+  }).then(function (db) {
+    if (!db || !uid) return;
+    var ref = db.collection('data/users/' + uid).doc('save');
+    bestRef = db.collection('data/users/' + uid).doc('best');
+    withTimeout(bestRef.get(), 10000).then(function (bs) { if (bs && bs.exists) { bestRemote = bs.data(); render(); } }).catch(function () {});
+    return withTimeout(ref.get(), 10000).then(function (snap) {
+      if (!snap) return;
+      remote = ref;
+      var r = snap.exists ? snap.data() : null;
+      if (r && remoteWins(r, S)) {
+        var needsMig = !r.ver;
+        S = hydrate(JSON.parse(JSON.stringify(r)));
+        try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+        if (needsMig) persist();
+        settle(); render(); welcome();
+      } else if (S.savedAt) { dirty = true; flush(); }
+      syncState = 'cloud'; paintSync();
+      listen();
+    });
+  }).catch(function () {});
+}
+
+// Live sync between devices: adopt any newer save written by another device.
+var unlisten = null;
+function adoptRemote(r, quiet, force) {
+  if (!r || r.v !== 1) return false;
+  if (!remoteWins(r, S)) { if (remote && (r.savedAt || 0) !== (S.savedAt || 0) && !saving && !dirty) { dirty = true; flush(); } return false; }
+  if (!force && (dirty || saving || (typeof spinning !== 'undefined' && spinning))) return false;
+  S = hydrate(JSON.parse(JSON.stringify(r)));
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  render();
+  if (!quiet) toast('Synced from your other device', false);
+  return true;
+}
+function listen() {
+  if (!remote || unlisten) return;
+  try {
+    unlisten = remote.onSnapshot(function (snap) { if (snap && snap.exists) adoptRemote(snap.data()); }, function () { unlisten = null; });
+  } catch (e) { unlisten = null; }
+}
+function pullRemote() {
+  if (!remote) return;
+  withTimeout(remote.get(), 8000).then(function (snap) { if (snap && snap.exists) adoptRemote(snap.data()); if (!unlisten) listen(); }).catch(function () {});
+}
+
+/* ---------- relic, buff and gold helpers ---------- */
+function isComplete(id) { var r = RBY[id]; return !!r && (S.parts[id] || 0) >= RAR[r.rarity].need; }
+var RES_TYPES = ['resPoison', 'resFire', 'resFrost', 'resSteal'], RES_VAL = { common: 0.05, rare: 0.08, epic: 0.1, legend: 0.12, mystical: 0.15, unob: 0.2, trophy: 0.15 };
+function relicResist(r) { if (!r || r.rarity === 'armor') return null; return [RES_TYPES[RELICS.indexOf(r) % 4], null, RES_VAL[r.rarity] || 0.05]; }
+function buffs() {
+  var b = { xpAll: 0, xpR: {}, goldAll: 0, goldR: {}, parts: 0, luck: 0, rerolls: 0, treat: 0, skip: 0, disc: 0, resPoison: 0, resFire: 0, resFrost: 0, resSteal: 0, dmgRed: 0, eliteDmg: 0, idleSpd: 0, maxHp: 0 };
+  b.idleGold = 0; b.partDrop = 0; b.silverDrop = 0; b.idleDmg = 0; b.resAll = 0;
+  var addFx = function (e) { if (e[0] === 'xpR') b.xpR[e[1]] = (b.xpR[e[1]] || 0) + e[2]; else if (e[0] === 'goldR') b.goldR[e[1]] = (b.goldR[e[1]] || 0) + e[2]; else b[e[0]] = (b[e[0]] || 0) + e[2]; };
+  if (S.armor) {
+    ensureArmor();
+    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) armorStats(id, S.armor.own[id]).forEach(addFx); });
+    var sc = setCounts(); Object.keys(sc).forEach(function (k) { if (k === 'aog') { if (sc[k] >= 2) ASETS.aog.b2.forEach(addFx); if (sc[k] >= 4) ASETS.aog.b4.forEach(addFx); return; } var cb = COMBOS[k]; if (!cb) return; if (sc[k] >= 3) cb.n3.forEach(addFx); if (sc[k] >= 5) cb.n5.forEach(addFx); });
+  }
+  b.crit = 0; b.regen = 0;
+  if (S.weapons && WBY[S.weapons.eq]) {
+    var sc2 = setCounts(), cl = WBY[S.weapons.eq].el, fm = (sc2[cl] || 0) >= 3 ? 2 : 1;
+    if (cl === 'F') b.eliteDmg += 0.5 * fm; if (cl === 'B') b.dmgRed += fm === 2 ? 0.4 : 0.25; if (cl === 'M') b.crit += 0.15 * fm;
+    if (cl === 'C') b.idleSpd += 0.2 * fm; if (cl === 'K') b.regen += 0.02 * fm; if (cl === 'T') b.idleGold += 0.3 * fm;
+  }
+  b.resPoison += b.resAll; b.resFire += b.resAll; b.resFrost += b.resAll; b.resSteal += b.resAll;
+  S.equip.forEach(function (id) {
+    if (!id || !isComplete(id)) return;
+    var rs = relicResist(RBY[id]); if (rs) b[rs[0]] += rs[2];
+    RBY[id].fx.forEach(function (e) {
+      if (e[0] === 'xpR') b.xpR[e[1]] = (b.xpR[e[1]] || 0) + e[2];
+      else if (e[0] === 'goldR') b.goldR[e[1]] = (b.goldR[e[1]] || 0) + e[2];
+      else b[e[0]] += e[2];
+    });
+  });
+  return b;
+}
+function mult() { return 1 + 0.05 * Math.min(S.streak, 20); }
+function qGold(q) { if (q.gold != null) return q.gold; var g = GOLD[q.tier] || 10; if (q.mins >= 60) g += 10; else if (q.mins >= 30) g += 5; return g; }
+function qXp(q) { return q.xp || TIER[q.tier][1]; }
+function payout(q) {
+  var b = buffs();
+  return {
+    xp: Math.round(qXp(q) * mult() * (1 + b.xpAll + (b.xpR[q.realm] || 0))),
+    gold: Math.round(qGold(q) * (1 + b.goldAll + (b.goldR[q.realm] || 0))) + flameBonus(q.id)
+  };
+}
+/* update 14: anchor flames. 7 days in a row lights a flame (+5 G per flame, max 4). Never miss twice: one missed day is forgiven if you show up the next day. */
+var ANCHOR_IDS = ['teeth', 'luke', 'gate', 'workout', 'scripture', 'ledger'];
+var SHEET_URL = 'https://docs.google.com/spreadsheets/d/1ks80oLmoQkkZ2e_vZlXpHq5UPTYjmeufiUF-K0IXMYs/edit';
+function anchorInfo(id, t) {
+  t = t || todayStr();
+  var n = 0, miss = 0, d = addDays(t, -1), yMiss = false, first = true;
+  for (var g = 0; g < 500; g++) {
+    var day = S.days[d]; if (!day) break;
+    if ((day.board || []).indexOf(id) >= 0) {
+      if ((day.done || []).indexOf(id) >= 0 && (day.skipped || []).indexOf(id) < 0) { n++; miss = 0; }
+      else { if (first) yMiss = true; miss++; if (miss >= 2) break; }
+      first = false;
+    }
+    d = addDays(d, -1);
+  }
+  var td = S.days[t], doneToday = !!(td && (td.done || []).indexOf(id) >= 0 && (td.skipped || []).indexOf(id) < 0);
+  if (miss >= 2 && n === 0) yMiss = false;
+  return { n: n + (doneToday ? 1 : 0), prior: n, yMiss: yMiss && !doneToday && n > 0, flames: Math.min(4, Math.floor(n / 7)) };
+}
+function flameBonus(id) { return ANCHOR_IDS.indexOf(id) >= 0 && S && S.days ? 5 * anchorInfo(id).flames : 0; }
+function goldSvg() { return icon('coin'); }
+
+/* ---------- game logic ---------- */
+function allQuests() { return POOL.concat(S.custom.filter(function (c) { return c.pool && !c.done && !c.due; })); }
+function dueCustoms(d) { return S.custom.filter(function (c) { return c.due && !c.done && d >= addDays(c.due, -2); }); }
+function chainQuest() {
+  var c = S.chain, ch = CHAINS[c.idx % CHAINS.length], st = Math.min(2, c.step);
+  return {
+    id: 'chain', realm: ch.realm, tier: 'a', chain: true,
+    text: ch.name + ', day ' + (st + 1) + ' of 3: ' + ch.days[st],
+    mins: ch.mins[st], xp: CHAIN_XP[st], gold: CHAIN_GOLD[st],
+    why: st === 2 ? 'Clear day 3 for a guaranteed Rare or better relic part bundle.' : "Clear it to unlock tomorrow's step."
+  };
+}
+/* ---------- update 7: forge, debrief, ghost, proof, helps ---------- */
+var FORGE_RUNGS = [
+  { r: 'M', tier: 'e', mins: 3, t: 'Name it: write "{p}" as one sentence, plus who it helps.', why: 'Rung 1 of 6. Tiny on purpose.' },
+  { r: 'M', tier: 'e', mins: 10, t: 'Three boxes: sketch "{p}" as three boxes (hook, offer, how to start; or input, brain, output). Paper is fine.', why: 'Rung 2 of 6. Three boxes, nothing more.' },
+  { r: 'M', tier: 'm', mins: 20, t: 'Research cap: 20 minutes on "{p}", timer on. When it rings, write the 3 things you learned and stop.', why: 'Rung 3 of 6. Research has a cap so it can never replace doing.' },
+  { r: 'C', tier: 'h', mins: 15, t: 'Ugly v0.1: make the roughest possible version of "{p}" in 15 minutes, 0 baht. Only you see it.', why: 'Rung 4 of 6. Ugly is the assignment. Done gets paid, polish does not.', ugly: true },
+  { r: 'K', tier: 's', mins: 10, t: 'Show one: show your v0.1 of "{p}" to one person you trust and ask what is confusing.', why: 'Rung 5 of 6. One honest look beats a week of guessing.' },
+  { r: 'C', tier: 'h', mins: 30, t: 'v0.2: fix the one thing they pointed out in "{p}". Then it goes on your Proof Wall.', why: 'Rung 6 of 6. Finish this and the Forge drops a Rare-or-better chest.', ugly: true }
+];
+function forgeUnlocked(d) { return !!(S.forge && S.forge.proj) && S.forge.unlockOn <= d; }
+function forgeQuest() {
+  var f = S.forge, g = FORGE_RUNGS[Math.min(5, f.rung)];
+  return { id: 'forge', realm: g.r, tier: g.tier, forge: true, ugly: !!g.ugly, text: g.t.replace('{p}', f.proj), mins: g.mins, why: g.why, xp: TIER[g.tier][1], gold: GOLD[g.tier] + (g.ugly ? 25 : 0) };
+}
+function addProof(text) { S.proof.unshift({ d: todayStr(), t: text }); S.proof = S.proof.slice(0, 80); }
+function advanceForge(t) {
+  var f = S.forge;
+  if (f.rung === 3) addProof('Made an ugly v0.1: ' + f.proj);
+  if (f.rung >= 5) {
+    addProof('Shipped v0.2: ' + f.proj);
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'chain', tier: 'chain', date: t });
+    log('Forge complete: ' + f.proj + '. A Rare-or-better chest dropped');
+    f.done++; f.proj = ''; f.rung = 0; f.unlockOn = addDays(t, 1);
+  } else { f.rung++; f.unlockOn = addDays(t, 1); log('Forge rung cleared. The next rung unlocks tomorrow'); }
+}
+var COMEBACK = {
+  big: { realm: 'M', text: 'Shrink it: pick the hardest quest on today’s board and write its 2-minute first step. Then do just that step.' },
+  forgot: { realm: 'M', text: 'Cue it: set a daily 7 PM phone reminder that says "Quest Board". Done.' },
+  drained: { realm: 'B', text: 'Recharge on purpose: 10 minutes outside or a short nap, then claim the easiest quest on the board.' },
+  nowant: { realm: 'F', text: 'Pick your favourite: do the one quest today you would actually enjoy, first, before anything else.' }
+};
+var REASONS = [['big', 'Too big'], ['forgot', 'Forgot'], ['drained', 'Drained'], ['nowant', 'Didn’t want to']];
+function weekClears(t) { var m = mondayOf(t), n = 0; for (var i = 0; i < 7; i++) { var dd = S.days[addDays(m, i)]; if (dd && dd.cleared) n++; } return n; }
+function bodyStreak(t) { var n = 0, d = t, day = S.days[d]; if (!(day && day.done.indexOf('workout') >= 0)) d = addDays(d, -1); while (S.days[d] && S.days[d].done.indexOf('workout') >= 0 && S.days[d].skipped.indexOf('workout') < 0) { n++; d = addDays(d, -1); } return n; }
+var HELPS = { m6: 'your students', m8: 'your students', m17: 'whoever you teach', k1: 'hungry strays', k15: 'tomorrow’s strays', k2: 'someone who needs a lift', k5: 'an old friend', k6: 'someone searching', k8: 'Yam', k12: 'Yam', k24: 'Yam', k13: 'someone stuck', k17: 'a student', k18: 'someone who asked', k19: 'someone overlooked', k20: 'a church friend', k21: 'a church friend', k22: 'a church friend', k23: 'a newcomer at church', k4: 'your parents', k14: 'your parents', t3: 'a student who needs help', t4: 'future students', t13: 'future students', c26: 'anyone curious about physics', c29: 'someone who learns from it', m32: 'someone learning', f6: 'a friend', f7: 'someone who needs hope', f16: 'whoever needs worship today', f18: 'someone scrolling past', f19: 'someone scrolling past', f20: 'someone who needs to hear it' };
+var PROOF = { c29: 'Posted a TikTok', f20: 'Posted faith content', c3: 'Edited and exported a clip', t10: 'Earned money from a new source', c16: 'Made the first cut on a build', m7: 'Built and tested a circuit', f7: 'Shared your testimony', k6: 'Invited someone to church', t4: 'Drafted a tutoring offer', k23: 'Talked to someone new at church', c31: 'Put in a Saturday Build Day', t3: 'Offered a tutoring trial', c26: 'Filmed a physics explainer', f16: 'Recorded hands-only worship', c19: 'Drilled a riff clean on the metronome' };
+function questById(id, dateStr) {
+  if (id === 'forge') {
+    var fd = S.days[dateStr || todayStr()];
+    if (fd && fd.forgeSnap && fd.done.indexOf('forge') >= 0) return fd.forgeSnap;
+    return forgeQuest();
+  }
+  if (id === 'comeback') {
+    var cd = S.days[dateStr || todayStr()], cb = COMEBACK[(cd && cd.comeback) || 'big'];
+    return { id: 'comeback', realm: cb.realm, tier: 'e', text: cb.text, mins: 2, why: 'Comeback quest from your debrief. Two minutes, zero pressure.', xp: 15, gold: 20 };
+  }
+  if (id === 'chain') {
+    var d = S.days[dateStr || todayStr()];
+    if (d && d.chainSnap && d.done.indexOf('chain') >= 0) return d.chainSnap;
+    return chainQuest();
+  }
+  if (SPECIAL[id]) { var q = Object.assign({}, SPECIAL[id]); if (id === 'luke') q.text = q.text.replace('{n}', parse(dateStr || todayStr()).getDate()); if (id === 'workout') q.text = bodyChallenge(dateStr || todayStr()); if (id === 'gate') q.text = gateAction(dateStr || todayStr()); if (id === 'revive') { var rv = reviveFor(dateStr || todayStr()); q.realm = rv[0]; q.text = rv[1]; } if (id === 'wboss') { var wq = WBOSS[worldN() - 1]; q.realm = wq.realm; q.text = 'Final Strike on ' + wq.name + ': ' + wq.quest; } return q; }
+  var f = POOL.concat(S.custom).filter(function (x) { return x.id === id; })[0];
+  return f || { id: id, realm: 'M', tier: 'e', text: 'Retired quest', mins: 1, why: '' };
+}
+var BODY_CHALLENGES = [
+  'Push-up Pyramid: 1-2-3-4-5-4-3-2-1 push-ups with no rest at the top, then the Baby Shark Abs finisher.',
+  'Pull-up Ladder: 5 rounds of (your max minus one) pull-ups, then the Baby Shark Abs finisher.',
+  'The 100: 40 push-ups, 30 sit-ups, 20 squats and 10 pull-ups, split however you like, then Baby Shark Abs.',
+  'EMOM 10: every minute for 10 minutes, do 8 push-ups and 2 pull-ups. Then Baby Shark Abs.',
+  'Plank Gauntlet: 3 planks to near-failure, and the last one has to beat the first. Then Baby Shark Abs.',
+  'Beat Yesterday: one more rep on every set than your last session, then Baby Shark Abs.',
+  'Core Siege: 4 rounds of a 20-second hollow hold plus 15 sit-ups, then Baby Shark Abs.',
+  'Slow Mode: 3 sets of push-ups at 3 seconds down and 1 second up, plus 3 slow pull-ups each set. Then Baby Shark Abs.'
+];
+var BODY_ONE = [
+  'Serious: 4 sets of 12 slow push-ups, 3 seconds down every rep.', 'Serious: 5 sets of pull-ups, your max minus one each set.', 'Serious: 3 planks of 60 seconds.',
+  'Serious: 4 sets of 15 jump squats.', 'Serious: 50 push-ups total, as many sets as you need.', 'Serious: 3 sets of 10 Bulgarian split squats on each leg.',
+  'Serious: 4 sets of 10 chair dips.', 'Serious: 100 sit-ups, split however you like.', 'Serious: 3 sets of 8 pike push-ups.', 'Serious: 5 hollow holds of 30 seconds.',
+  'Serious: 4 sets of 12 lunges on each leg.', 'Serious: 3 wall sits of 45 seconds.', 'Serious: 3 sets of 10 slow negative pull-ups (5 seconds down).',
+  'Goofy: 30 dinosaur squats. Roar at the bottom of every one.', 'Goofy: 20 superhero push-ups. Say your hero name on each rep.', 'Goofy: bear-crawl across your room 6 times like a final boss.',
+  'Goofy: 50 jumping jacks while singing the Baby Shark chorus.', 'Goofy: 3 crab-walk races of 30 seconds against your own record.', 'Goofy: 20 frog jumps. Ribbit required.',
+  'Goofy: 15 air-guitar burpees. Shred a solo at the top of every one.', 'Goofy: 40 mountain climbers narrated like a sports commentator.', 'Goofy: 2 minutes of penguin-waddle squats.',
+  'Goofy: 25 Jericho push-ups. Shout on the last one and watch the walls fall.', 'Goofy: 30 sumo squats with a sumo stomp and a battle cry.'
+];
+var GATE_ACTS = ['open your build notes and add one line', 'strip and tin 3 wires', 'sketch one part with real measurements', 'measure and mark one board for the bed frame',
+  'write one sentence of a TikTok script', 'sort 10 loose components into bins', 'open one Arduino sketch and get it to compile', 'watch 5 minutes of a build tutorial and write one takeaway',
+  'sand one edge or one face', 'label one box of parts', 'list 3 parts you still need for a build', 'record one riff idea on your phone', 'clean the soldering tip and tidy the iron stand',
+  'take one photo of a project as it is right now', 'write down one physics demo idea', 'wishlist one part you need, with its price', 'tidy your workout station corner for 5 minutes'];
+function daySeed(d, salt) { var r = seeded(salt + d); return r(); }
+function bodyChallenge(d) { return BODY_ONE[Math.floor(daySeed(d, 'body1-') * BODY_ONE.length)]; }
+function gateAction(d) { return 'The 7 PM Gate: before Pixel Gun 3D or scrolling, ' + GATE_ACTS[Math.floor(daySeed(d, 'gate-') * GATE_ACTS.length)] + '. Then play guilt-free.'; }
+function lukeOn(d) { var p = parse(d); return p.getFullYear() === 2026 && p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
+function chainUnlocked(d) { return !!S.chain && S.chain.unlockOn <= d; }
+function buildBoard(d) {
+  var rng = seeded('board-' + d), wd = weekdayOf(d), used = {}, board = [], taken = {}, recent = {};
+  for (var ri = 1; ri <= 5; ri++) { var od = S.days[addDays(d, -ri)]; if (od) (od.board || []).forEach(function (id) { recent[id] = 1; }); }
+  function pick(tier) {
+    var all = allQuests().filter(function (q) { return q.tier === tier && !q.retired && !taken[q.id] && (!q.days || q.days.indexOf(wd) >= 0); });
+    var cool = all.filter(function (q) { return !recent[q.id]; });
+    var pool = shuffle(cool.length ? cool : all, rng);
+    var fresh = pool.filter(function (q) { return !used[q.realm]; });
+    var q = (fresh[0] || pool[0]);
+    if (!q) return null;
+    taken[q.id] = 1; used[q.realm] = 1; return q.id;
+  }
+  board.push('teeth');
+  if (lukeOn(d)) { board.push('luke'); used.F = 1; } else { var f = pick('m'); if (f) board.push(f); }
+  if (wd >= 1 && wd <= 5) board.push('gate');
+  board.push('workout'); used.B = 1;
+  board.push('scripture'); used.F = 1;
+  board.push('ledger'); used.T = 1;
+  if (chainUnlocked(d)) board.push('chain');
+  if (forgeUnlocked(d)) board.push('forge');
+  dueCustoms(d).forEach(function (c) { board.push(c.id); });
+  ['e', 'g', 'm', rng() < 0.5 ? 'h' : 's'].forEach(function (t) { var id = pick(t); if (id) board.push(id); });
+  return board;
+}
+function ensureDay(d) {
+  var day = S.days[d];
+  if (!day) day = S.days[d] = { board: buildBoard(d), done: [], rerolls: 0, cleared: false, need: 5 };
+  if (!day.micro) day.micro = {};
+  if (!day.skipped) day.skipped = [];
+  if (d === todayStr() && !day.missed) {
+    if (day.board.indexOf('workout') < 0 && day.done.indexOf('workout') < 0) day.board.splice(Math.min(2, day.board.length), 0, 'workout');
+    if (day.board.indexOf('scripture') < 0 && day.done.indexOf('scripture') < 0) day.board.splice(Math.min(3, day.board.length), 0, 'scripture');
+    if (chainUnlocked(d) && day.board.indexOf('chain') < 0 && day.done.indexOf('chain') < 0) day.board.push('chain');
+    if (forgeUnlocked(d) && day.board.indexOf('forge') < 0 && day.done.indexOf('forge') < 0) day.board.push('forge');
+    dueCustoms(d).forEach(function (c) { if (day.board.indexOf(c.id) < 0 && day.done.indexOf(c.id) < 0) day.board.push(c.id); });
+    if (S.knight && S.knight.down && day.board.indexOf('revive') < 0) day.board.unshift('revive');
+    if (S.idle && S.idle.wbReady && day.board.indexOf('wboss') < 0 && day.done.indexOf('wboss') < 0) day.board.unshift('wboss');
+  }
+  return day;
+}
+function chestTier(count, n) { return count >= Math.min(n, 7) ? 'golden' : count >= Math.min(n - 1, 6) ? 'silver' : 'wooden'; }
+function log(msg) { S.log.unshift({ d: todayStr(), m: msg }); S.log = S.log.slice(0, 40); }
+function addXp(n, realm) {
+  S.xp += n; S.realmXp[realm] = (S.realmXp[realm] || 0) + n;
+  var up = false;
+  while (levelInfo(S.xp).level > S.lvlAwarded) {
+    S.lvlAwarded++; up = true;
+    log('Reached level ' + S.lvlAwarded + ' (' + titleFor(S.lvlAwarded) + ')');
+    if (S.lvlAwarded % 5 === 0) { S.chests.push({ id: 'c' + (S.seq++), kind: 'level', tier: 'level', date: todayStr() }); log('Level chest earned'); }
+  }
+  return up;
+}
+function grantWeekly() {
+  var wk = 'W' + mondayOf(todayStr()), b = buffs(), ch = false;
+  ['treat', 'skip'].forEach(function (k) {
+    var key = wk + ':' + k;
+    if (b[k] > 0 && !S.grants[key]) {
+      S.grants[key] = 1;
+      if (k === 'treat') S.inv.treat = (S.inv.treat || 0) + b[k]; else S.skips += b[k];
+      log('Relic perk: +' + b[k] + (k === 'treat' ? ' 7-Eleven treat token' : ' skip token')); ch = true;
+    }
+  });
+  Object.keys(S.grants).forEach(function (k) { if (k.indexOf(wk) !== 0) delete S.grants[k]; });
+  return ch;
+}
+function settle() {
+  var t = todayStr(), changed = false, d = addDays(S.settledThrough, 1);
+  while (d < t) {
+    var day = S.days[d];
+    if (!(day && day.cleared)) {
+      if (!S.days[d]) S.days[d] = { board: [], done: [], rerolls: 0, cleared: false };
+      S.days[d].missed = true; S.stats.lostChests++;
+      var dbPrev = S.debrief && !S.debrief.reason ? S.debrief : null;
+      S.debrief = { d: d, n: dbPrev ? dbPrev.n + 1 : 1, streak: dbPrev ? dbPrev.streak : (S.shields > 0 ? 0 : S.streak), shielded: S.shields > 0, boss: dbPrev ? dbPrev.boss : '' };
+      if (S.shields > 0) { S.shields--; S.days[d].shielded = true; log(shortDate(d) + ': a shield saved your streak, but the chest was lost'); }
+      else { if (S.streak > 0) log(shortDate(d) + ': streak of ' + S.streak + ' lost, and the chest with it'); else log(shortDate(d) + ': missed day, chest lost'); S.streak = 0; }
+      // The weekly boss counter-attacks on any day you fail to clear
+      if (d >= S.v2Since) {
+        var bb = S.bosses[mondayOf(d)];
+        if (bb && bb.status === 'active') {
+          var bo = BOSS_BY[bb.bid] || { name: 'The boss', counter: { heal: 1, drain: 15 } }, cn = bo.counter, healed = 0;
+          for (var h = 0; h < cn.heal + (worldN() >= 4 ? 1 : 0); h++) { var hit = bb.steps.lastIndexOf(true); if (hit < 0) break; bb.steps[hit] = false; healed++; }
+          bb.chip = 0; bb.hits = (bb.hits || 0) + 1; hurtKnight(Math.round(250 * wDmg()), true);
+          if (healed) { log(shortDate(d) + ': ' + bo.name + ' counter-attacked and regenerated ' + healed + ' phase' + (healed > 1 ? 's' : '')); S.debrief.boss = bo.name.replace('The ', 'the ') + ' healed ' + healed + ' phase' + (healed > 1 ? 's' : ''); }
+          else { var dr = Math.min(Math.round(cn.drain * wDmg()), S.gold); S.gold -= dr; log(shortDate(d) + ': ' + bo.name + ' counter-attacked and drained ' + dr + ' G'); S.debrief.boss = bo.name.replace('The ', 'the ') + ' stole ' + dr + ' G'; }
+        }
+      }
+      changed = true;
+    }
+    S.settledThrough = d; d = addDays(d, 1); changed = true;
+  }
+  Object.keys(S.bosses).forEach(function (k) {
+    var b = S.bosses[k];
+    if (b.status === 'active' && addDays(k, 6) < t) { b.status = 'escaped'; S.stats.escaped++; log('The boss of ' + shortDate(k) + ' escaped'); changed = true; }
+  });
+  Object.keys(S.days).forEach(function (k) { if (k < addDays(t, -60)) { delete S.days[k]; changed = true; } });
+  Object.keys(S.buys).forEach(function (k) { var p = k.split('|')[1] || ''; if (p.replace('W', '') < addDays(t, -8)) { delete S.buys[k]; changed = true; } });
+  ensureBoss();
+  if (grantWeekly()) changed = true;
+  Object.keys(S.active).forEach(function (k) { if (S.active[k] < Date.now() - 3600000) { delete S.active[k]; changed = true; } });
+  if (changed) persist();
+}
+function ensureBoss() {
+  var wk = mondayOf(todayStr()), b = S.bosses[wk];
+  if (!b) b = S.bosses[wk] = { bid: bossIdFor(wk), steps: [false, false, false], status: 'active', chip: 0, hits: 0 };
+  if (!b.bid) b.bid = bossIdFor(wk);
+  if (b.chip == null) b.chip = 0;
+  if (b.hits == null) b.hits = 0;
+  return b;
+}
+function bossOf(b) { return BOSS_BY[b.bid] || BOSSES[0]; }
+function isGolden() { var h = new Date().getHours(); return h >= 16 && h < 19; }
+function bossHpFrac(b) { if (b.status === 'won') return 0; var n = b.steps.filter(Boolean).length; return Math.max(0.02, 1 - (n + (b.chip || 0)) / 3); }
+var KHP = 1000, ENEMY_EVERY = 60, ENEMY_DMG = 2, QUEST_HEAL = 150;
+function knightInit() {
+  if (S.knight && !S.campMig) {
+    S.campMig = 1;
+    if (S.knight.down) { S.knight.down = false; S.knight.camp = true; S.knight.hp = Math.round(KHP * 0.25); var td = S.days && S.days[todayStr()]; if (td && td.done.indexOf('revive') < 0) td.board = td.board.filter(function (q) { return q !== 'revive'; }); log('Make Camp arrived: your Knight was pulled back from the battlefield and is resting at camp'); S.campRescue = true; }
+  }
+  if (!S.knight) { var b = S.bosses && S.bosses[mondayOf(todayStr())], hits = b ? b.hits || 0 : 0; S.knight = { hp: Math.round(KHP * Math.max(0.1, 1 - 0.25 * Math.min(3, hits))), down: false }; }
+  return S.knight;
+}
+function knightHpFrac() { return Math.max(0, Math.min(1, knightInit().hp / kmax())); }
+function healKnight(realm) { var k = knightInit(); if (k.down) return; k.hp = Math.min(kmax(), k.hp + (realm === 'K' ? QUEST_HEAL * 2 : QUEST_HEAL)); breakCamp(); }
+function breakCamp() { var k = knightInit(); if (k.camp && k.hp >= kmax() * 0.5) { k.camp = false; log('Your Knight broke camp'); return true; } return false; }
+var CAMP_REGEN = 0.12;
+function hurtKnight(n, lethal) {
+  var k = knightInit(); if (k.down) return false;
+  if (!lethal) { k.hp = Math.max(1, k.hp - n); if (!k.camp && k.hp <= kmax() * 0.25) { k.camp = true; k.campNote = true; log('Your Knight made camp at 25% HP to rest'); } return false; }
+  k.hp = Math.max(0, k.hp - n);
+  if (k.hp <= 0) { k.down = true; log('Your Knight fell. Do the Revival quest to bring him back'); return true; }
+  return false;
+}
+var REVIVE = [
+  ['F', 'Lazarus, Come Forth: pray for 10 minutes without your phone, then read one Psalm out loud.'],
+  ['B', 'Rise and Fight: 20 push-ups, 20 squats and a 1-minute plank, then pray for one person by name.'],
+  ['K', 'Raised to Serve: write and send a real message of encouragement to someone who needs it.']
+];
+function reviveFor(d) { var p = parse(d); return REVIVE[(p.getDate() + p.getMonth()) % REVIVE.length]; }
+var pendingAtk = null;
+function makeAtk(realm, xp, crit, sword, phase) {
+  var kb = knightHpFrac(); healKnight(realm);
+  var b = ensureBoss(); if (b.status !== 'active') return null;
+  var boss = bossOf(b), weak = boss.weak.indexOf(realm) >= 0;
+  var dmg = Math.max(5, Math.round(xp * (weak ? 1.5 : 1) * (crit ? 2 : 1)));
+  var a = { realm: realm, dmg: dmg, crit: !!crit, weak: weak, sword: !!sword, hpBefore: bossHpFrac(b), kBefore: kb };
+  if (!phase) b.chip = Math.min(0.9, (b.chip || 0) + dmg / 800); else a.phase = true;
+  a.hpAfter = bossHpFrac(b); a.kAfter = knightHpFrac(b);
+  return a;
+}
+function scripNext(t) { var c = S.scrip; return c.last === t ? c.n : (c.last === addDays(t, -1) ? c.n + 1 : 1); }
+function scripTouch(t) { var n = scripNext(t); S.scrip = { last: t, n: n }; return n % 3 === 0; }
+var undoSnap = null;
+function advanceChain(t) {
+  var c = S.chain;
+  if (c.step < 2) { c.step++; c.unlockOn = addDays(t, 1); log('Chain day cleared. The next step unlocks tomorrow'); }
+  else {
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'chain', tier: 'chain', date: t });
+    c.done++; c.idx = (c.idx + 1) % CHAINS.length; c.step = 0; c.unlockOn = addDays(t, 1);
+    log('Chain complete! A guaranteed Rare or better chest dropped');
+  }
+}
+function completeQuest(day, q, t, skipped) {
+  var out = { cleared: false, up: false, chain: false };
+  day.done.push(q.id);
+  if (skipped) day.skipped.push(q.id); else S.stats.quests++;
+  if (q.id === 'chain') { day.chainSnap = Object.assign({}, q); advanceChain(t); out.chain = true; }
+  if (q.id === 'forge') { day.forgeSnap = Object.assign({}, q); advanceForge(t); out.forge = true; }
+  if (q.id === 'wboss' && S.idle && S.idle.wbReady) {
+    var wbn = WBOSS[worldN() - 1].name; S.gold += 500; S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: t }); S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: t });
+    var gear = giveArmor(rollArmor(2)) + '. ' + giveWeapon(rollWeapon('boss'));
+    S.idle.wbReady = false; out.world = 'World ' + worldN() + ' conquered! ' + wbn + ' has fallen. +500 G, two boss chests, ' + gear + '.' + advanceWorld();
+  }
+  if (q.id === 'revive') { var kk = knightInit(); kk.hp = kmax(); kk.down = false; if (S.idle) S.idle.last = Date.now(); out.revived = true; log('Your Knight rose again at full HP'); }
+  if (!skipped && PROOF[q.id]) addProof(PROOF[q.id]);
+  if (q.due) S.custom.forEach(function (c) { if (c.id === q.id) c.done = true; });
+  if (q.id === 'workout' && !skipped) { var bs = bodyStreak(t); if (bs > (S.bestBody || 0)) { if (S.bestBody) out.bodyRecord = bs; S.bestBody = bs; } }
+  var n = day.board.length;
+  if (!day.cleared && day.done.length >= (day.need || 4)) {
+    day.cleared = true; out.cleared = true; S.streak++; S.stats.cleared++;
+    if (S.streak > S.bestStreak) S.bestStreak = S.streak;
+    var wc = weekClears(t);
+    if (wc > (S.bestWeek || 0)) { if (S.bestWeek) { out.ghost = wc; S.gold += 20; log('New record week: ' + wc + ' clears. Ghost beaten! +20 G'); } S.bestWeek = wc; }
+    out.up = addXp(Math.round(20 * mult()), q.realm) || out.up;
+    S.gold += 25;
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'daily', tier: chestTier(day.done.length, n), date: t });
+    log('Day cleared. Streak: ' + S.streak);
+    if (S.streak % 7 === 0 && S.shields < 2) { S.shields++; log('Earned a streak shield'); }
+  } else if (day.cleared) {
+    var c = S.chests.filter(function (x) { return x.kind === 'daily' && x.date === t; })[0];
+    if (c) c.tier = chestTier(day.done.length, n);
+  }
+  return out;
+}
+function claimQuest(id, stepIdx) {
+  var t = todayStr(), day = ensureDay(t);
+  if (day.done.indexOf(id) >= 0) return null;
+  var q = questById(id, t), P = payout(q), micro = MICRO[id], f = 1, partial = false, sword = false;
+  undoSnap = JSON.stringify(S);
+  if (id === 'scripture') { sword = scripTouch(t); if (sword) { P.xp = Math.round(P.xp * 1.5); P.gold = Math.round(P.gold * 1.5); log('Sword of the Spirit: 3 days of scripture in a row, +50% XP and Gold'); } }
+  if (micro) {
+    var ms = day.micro[id] || (day.micro[id] = [false, false, false]);
+    if (stepIdx == null) { f = 0; micro.forEach(function (m, i) { if (!ms[i]) { f += m.f; ms[i] = true; } }); }
+    else {
+      if (ms[stepIdx]) return null;
+      for (var i = 0; i < stepIdx; i++) if (!ms[i]) return null;
+      ms[stepIdx] = true; f = micro[stepIdx].f;
+    }
+    partial = !ms.every(Boolean);
+  } else if (id === 'workout' && day.micro && day.micro.workout) {
+    // older saves: steps already paid today under the 3-step anchor, so pay only the rest
+    var OLD = [10 / 35, 10 / 35, 15 / 35]; day.micro.workout.forEach(function (on, i) { if (on) f -= OLD[i]; }); f = Math.max(0, f);
+  }
+  var xp = Math.round(P.xp * f), gold = Math.round(P.gold * f);
+  var up = addXp(xp, q.realm); S.gold += gold;
+  var out = { xp: xp, gold: gold, up: up, cleared: false, partial: partial, chain: false };
+  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; }
+  out.sword = sword;
+  out.atk = idleBurst(makeAtk(q.realm, xp, isGolden() || out.cleared || sword, sword), q.realm, xp);
+  persist();
+  return out;
+}
+function skipQuest(id) {
+  var t = todayStr(), day = ensureDay(t);
+  if (S.skips < 1 || day.done.indexOf(id) >= 0 || id === 'chain' || SPECIAL[id]) return;
+  undoSnap = JSON.stringify(S);
+  var q = questById(id, t); S.skips--;
+  var c = completeQuest(day, q, t, true);
+  log('Skipped a quest with a skip token');
+  persist(); render();
+  if (c.cleared) { showText('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. A chest is waiting on the Today tab.'); beep(3); }
+  else toast('Quest skipped. It counts toward your clear.', true);
+}
+function rerollQuest(i) {
+  var t = todayStr(), day = ensureDay(t), id = day.board[i];
+  if (!id || SPECIAL[id] || id === 'chain' || day.done.indexOf(id) >= 0) return;
+  var q = questById(id, t);
+  var wdNow = weekdayOf(t), pool = allQuests().filter(function (x) { return x.tier === q.tier && !x.retired && day.board.indexOf(x.id) < 0 && x.id !== id && (!x.days || x.days.indexOf(wdNow) >= 0); });
+  if (!pool.length) { toast('No other quest of that type left today.'); return; }
+  var free = 1 + buffs().rerolls, cost = day.rerolls >= free ? REROLL_COST : 0;
+  if (cost > S.gold) { toast('Not enough Gold. A reroll costs ' + cost + ' G.'); return; }
+  var diff = pool.filter(function (x) { return x.realm !== q.realm; });
+  var list = diff.length ? diff : pool;
+  undoSnap = JSON.stringify(S);
+  day.board[i] = list[Math.floor(Math.random() * list.length)].id;
+  day.rerolls++; S.gold -= cost;
+  persist(); render();
+  toast(cost ? 'Rerolled for -' + cost + ' G.' : 'Free reroll used.', true);
+}
+
+/* chests, parts, scrap */
+var WTAB = {
+  wooden: { common: 70, rare: 20.9, epic: 8, legend: 1, mystical: 0.1 },
+  silver: { common: 62, rare: 26.7, epic: 9.5, legend: 1.6, mystical: 0.2 },
+  golden: { common: 50, rare: 34.2, epic: 13, legend: 2.5, mystical: 0.3 },
+  level: { common: 30, rare: 50.7, epic: 16, legend: 3, mystical: 0.3 },
+  boss: { common: 0, rare: 0, epic: 85, legend: 14, mystical: 1 },
+  chain: { common: 0, rare: 78.6, epic: 18, legend: 3, mystical: 0.4 }
+};
+var BUNDLE = { wooden: 1, silver: 1.5, golden: 2, level: 2, boss: 1, chain: 2.5 };
+function chestKey(c) { if (c.kind === 'daily') return c.tier; if (c.kind === 'shop') return 'silver'; if (c.kind === 'login') return 'golden'; return c.kind; }
+function chestLabel(c) { return c.kind === 'daily' ? c.tier[0].toUpperCase() + c.tier.slice(1) + ' chest' : c.kind === 'boss' ? 'Boss chest' : c.kind === 'level' ? 'Level chest' : c.kind === 'chain' ? 'Chain chest' : c.kind === 'login' ? 'Golden login chest' : 'Standard chest'; }
+function rollRarity(chest) {
+  var key = chestKey(chest), w = Object.assign({}, WTAB[key]), b = buffs();
+  if (chest.kind === 'daily') {
+    var s = Math.min(S.streak, 20);
+    w.rare += s * 0.5; w.epic += s * 0.2; w.legend += s * 0.04; w.mystical += s * 0.004;
+    w.common = Math.max(5, w.common - s * 0.744);
+  }
+  ['rare', 'epic', 'legend', 'mystical'].forEach(function (k) { w[k] *= 1 + b.luck * 3; });
+  var tot = 0, k; for (k in w) tot += w[k];
+  var r = Math.random() * tot, acc = 0, order = ['mystical', 'legend', 'epic', 'rare', 'common'];
+  for (var i = 0; i < order.length; i++) { acc += w[order[i]]; if (r < acc) return order[i]; }
+  return 'common';
+}
+function rollRelic(rar) {
+  var pool = RELICS.filter(function (r) { return r.rarity === rar; });
+  var started = pool.filter(function (r) { return (S.parts[r.id] || 0) > 0 && !isComplete(r.id); });
+  if (started.length && Math.random() < 0.35) return rand(started);
+  return rand(pool);
+}
+function applyParts(relic, n) {
+  var need = RAR[relic.rarity].need, have = S.parts[relic.id] || 0;
+  var add = Math.min(n, Math.max(0, need - have)), over = n - add;
+  S.parts[relic.id] = have + add;
+  if (over > 0 && relic.rarity !== 'unob' && relic.rarity !== 'trophy' && relic.rarity !== 'armor') S.scrap[relic.rarity] = (S.scrap[relic.rarity] || 0) + over;
+  var completed = have < need && have + add >= need;
+  if (completed) log('Relic completed: ' + relic.name);
+  return { relic: relic, n: n, add: add, over: over, wasNew: have === 0, completed: completed, after: have + add, need: need };
+}
+function openChest(cid) {
+  var i = S.chests.map(function (c) { return c.id; }).indexOf(cid);
+  if (i < 0 || spinning) return;
+  var chest = S.chests[i]; undoSnap = null;
+  var key = chestKey(chest), rar = rollRarity(chest), relic = rollRelic(rar);
+  var base = key === 'boss' ? 25 + Math.floor(Math.random() * 16) : 5 + Math.floor(Math.random() * 11);
+  var n = Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts)));
+  S.chests.splice(i, 1);
+  var res = applyParts(relic, n);
+  res.chest = chest;
+  if (key === 'boss') { ensureIdle(); var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); log('Boss chest gear: ' + wmsg); setTimeout(function () { toast('The boss chest also held a weapon. ' + wmsg + '!'); }, 7000); }
+  log('Opened a ' + chestLabel(chest).toLowerCase() + ': +' + n + ' parts of ' + relic.name);
+  persist(); render(); chestIntro(res);
+}
+function chestIntro(res) {
+  if (reduced()) { showSpin(res); return; }
+  var ov = $('#ov'); ov.hidden = false; spinning = true;
+  ov.innerHTML = '<div class="ov-card"><div class="chest-big">' + icon('chest', 'big ico') + '</div><div class="rar">LOOT INCOMING…</div><h2>' + esc(chestLabel(res.chest)) + '</h2></div>';
+  beep(1); setTimeout(function () { tick(0.6); }, 300); setTimeout(function () { tick(0.9); }, 600);
+  setTimeout(function () { spinning = false; showSpin(res); }, 1000);
+}
+function craft(id, n) {
+  var r = RBY[id]; if (!r || r.rarity === 'trophy' || r.rarity === 'armor') return;
+  var need = RAR[r.rarity].need, have = S.parts[id] || 0, sk = r.rarity === 'unob' ? 'mystical' : r.rarity;
+  if (r.rarity !== 'unob' && have < 1) { toast('Find at least one part in a chest first.'); return; }
+  var missing = need - have, sc = S.scrap[sk] || 0;
+  var amt = n === 'max' ? Math.min(missing, sc) : Math.min(n, missing);
+  if (amt < 1 || sc < amt) { toast('Not enough ' + RAR[sk].label + ' Scrap.'); return; }
+  undoSnap = JSON.stringify(S);
+  S.scrap[sk] = sc - amt; S.parts[id] = have + amt;
+  var done = have + amt >= need;
+  log('Crafted ' + amt + ' part' + (amt > 1 ? 's' : '') + ' of ' + r.name + (done ? ' (complete)' : ''));
+  persist(); render();
+  if (done) { showText('NEW GEAR UNLOCKED!', r.name + ' is ready to equip.'); beep(3); }
+  else toast('Crafted +' + amt + ' part' + (amt > 1 ? 's' : '') + '.', true);
+}
+function equip(slot, id) {
+  if (id && !isComplete(id)) return;
+  S.equip = S.equip.map(function (x) { return x === id ? null : x; });
+  S.equip[slot] = id || null;
+  grantWeekly(); persist(); closeOv(); render();
+}
+
+/* boss, backlog */
+function claimBoss(step) {
+  var b = ensureBoss(); if (b.status !== 'active' || b.steps[step]) return;
+  var boss = bossOf(b), ph = boss.phases[step], amt = Math.round(20 * mult());
+  undoSnap = JSON.stringify(S);
+  var atk = makeAtk(ph.r, amt * 3, isGolden(), false, true);
+  b.steps[step] = true; b.chip = 0; addXp(amt, ph.r); S.gold += 15;
+  var won = b.steps.every(Boolean), later = null;
+  if (won) {
+    var idx = (weekdayOf(todayStr()) + 6) % 7, daysLeft = Math.max(0, 4 - idx), tr = RBY[boss.trophy], old = S.trophies[boss.id] || { n: 0 }, first = !old.n;
+    b.status = 'won'; S.stats.bosses++; S.sigils = (S.sigils || 0) + 1; var wmsg = ' ' + raidBlueprint(boss) + '. +1 Raid Sigil (' + S.sigils + ' held, 4 buys any blueprint).'; addXp(Math.round(150 * mult()), ph.r); S.gold += 100;
+    S.trophies[boss.id] = { n: old.n + 1, first: old.first || todayStr() };
+    if (first) S.parts[boss.trophy] = 1; else S.gold += 40;
+    S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr(), bonus: 0.2 * daysLeft });
+    log('Defeated ' + boss.name + (daysLeft ? ' early: +' + (20 * daysLeft) + '% parts in the boss chest' : ''));
+    later = ['RAID BOSS DOWN! GG', boss.name + ' falls. +100 G.' + (first ? ' Trophy relic unlocked: ' + tr.name + '.' : ' Repeat victory: +40 G.') + (daysLeft ? ' +' + (20 * daysLeft) + '% parts in the boss chest for finishing early.' : ' A boss chest is waiting.') + wmsg];
+  }
+  if (atk) atk.hpAfter = bossHpFrac(b);
+  pendingAtk = atk;
+  persist(); render();
+  if (later) setTimeout(function () { showText(later[0], later[1]); beep(3); }, reduced() ? 300 : 2300);
+  else { toast('Hit! +' + amt + ' XP · +15 G', true); beep(1); }
+}
+function backlogPay(it) {
+  var late = it.due && it.due < todayStr(), b = buffs();
+  var xp = Math.round(TIER[it.tier][1] * (late ? 1.5 : 1));
+  var gold = Math.round((GOLD[it.tier] || 10) * (late ? 1.5 : 1) * (1 + b.goldAll + (b.goldR[it.realm] || 0)));
+  return { xp: xp, gold: gold, late: late };
+}
+function claimBacklog(id) {
+  var it = S.backlog.filter(function (x) { return x.id === id; })[0]; if (!it || it.done) return;
+  undoSnap = JSON.stringify(S);
+  var p = backlogPay(it);
+  it.done = true; it.doneOn = todayStr();
+  addXp(p.xp, it.realm); S.gold += p.gold; S.stats.quests++;
+  log((p.late ? 'Rescue mission complete: ' : 'Backlog cleared: ') + it.title);
+  var atk = makeAtk(it.realm, p.xp, isGolden(), false);
+  persist(); render(); battleOv(atk); toast((p.late ? 'Rescued! ' : 'Cleared! ') + '+' + p.xp + ' XP · +' + p.gold + ' G', true); beep(2);
+}
+
+/* shop */
+function shopPrice(it) { var p = it.id === 'chest' ? [200, 300, 500][Math.min(2, buyCount(it))] : it.price; return Math.max(1, Math.round(p * (1 - Math.min(0.5, buffs().disc)))); }
+function buyKey(it) { return it.id + '|' + (it.limit && it.limit.w ? 'W' + mondayOf(todayStr()) : todayStr()); }
+function buyLimit(it) { return it.limit ? (it.limit.d || it.limit.w) : 0; }
+function buyCount(it) { return S.buys[buyKey(it)] || 0; }
+function buyItem(id) {
+  var it = SHOP.filter(function (x) { return x.id === id; })[0]; if (!it) return;
+  var price = shopPrice(it);
+  if (S.gold < price) { toast('Not enough Gold.'); return; }
+  if (buyLimit(it) && buyCount(it) >= buyLimit(it)) { toast('Limit reached for ' + (it.limit.w ? 'this week' : 'today') + '.'); return; }
+  if (id === 'shield' && S.shields >= 2) { toast('You already hold the maximum of 2 shields.'); return; }
+  if (id === 'potion' && knightInit().down) { toast('A potion can’t raise a fallen Knight. Do the Revival quest.'); return; }
+  if (id === 'potion' && knightInit().hp >= kmax()) { toast('Your Knight is already at full HP.'); return; }
+  undoSnap = JSON.stringify(S);
+  S.gold -= price;
+  if (buyLimit(it)) S.buys[buyKey(it)] = buyCount(it) + 1;
+  if (id === 'shield') { S.shields++; log('Bought a streak shield'); }
+  else if (id === 'potion') { var kp = knightInit(); kp.hp = Math.min(kmax(), kp.hp + Math.round(kmax() * 0.5)); breakCamp(); log('Drank a Balm of Gilead potion'); }
+  else if (id === 'chest') { var scid = 'c' + (S.seq++); S.chests.push({ id: scid, kind: 'shop', tier: 'silver', date: todayStr() }); log('Bought a standard chest'); persist(); render(); openChest(scid); return; }
+  else { S.inv[id] = (S.inv[id] || 0) + 1; log('Bought: ' + it.name); }
+  persist(); render(); toast('Bought: ' + it.name + ' (-' + price + ' G)', true); beep(2);
+}
+function useToken(id) {
+  if (!(S.inv[id] > 0)) return;
+  var it = SHOP.filter(function (x) { return x.id === id; })[0];
+  if (id === 'rest') {
+    var t = todayStr(), day = ensureDay(t);
+    if (day.done.indexOf('workout') >= 0 || day.board.indexOf('workout') < 0) { toast("Today's workout is already done."); return; }
+    undoSnap = JSON.stringify(S);
+    S.inv.rest--;
+    var c = completeQuest(day, questById('workout', t), t, true);
+    log('Used a Rest Day Pass: workout skipped');
+    persist(); render();
+    if (c.cleared) { showText('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. A chest is waiting on the Today tab.'); beep(3); } else toast('Rest day taken. Recover well.', true);
+    return;
+  }
+  undoSnap = JSON.stringify(S);
+  S.inv[id]--;
+  if (id === 'gaming' || id === 'scroll') {
+    var now = Date.now(), base = Math.max(now, S.active[id] || 0);
+    S.active[id] = base + 30 * 60000;
+    log('Started: ' + it.name);
+  } else log('Redeemed: ' + it.name);
+  persist(); render(); toast('Enjoy it. ' + it.name + ' started.', true);
+}
+function timeLeft(ts) { var m = Math.max(0, Math.ceil((ts - Date.now()) / 60000)); return m; }
+
+/* ---------- sound, toast, overlay ---------- */
+var actx = null;
+function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; } }
+function beep(kind) {
+  if (!S.sound) return;
+  var a = audio(); if (!a) return;
+  try {
+    var notes = kind === 3 ? [392, 523, 659, 784] : kind === 2 ? [440, 660] : kind === 1 ? [330, 494] : [523, 784];
+    notes.forEach(function (f, i) {
+      var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + i * 0.07;
+      o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(Math.max(0.0002, 0.06 * sfxVol()), t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + 0.13);
+    });
+  } catch (e) {}
+}
+function tick(s) {
+  if (!S.sound) return;
+  var a = audio(); if (!a) return;
+  try {
+    var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime;
+    o.type = 'square'; o.frequency.value = 480 + 620 * s;
+    g.gain.setValueAtTime(Math.max(0.0002, 0.035 * sfxVol()), t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.035);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + 0.04);
+  } catch (e) {}
+}
+var toastTimer = null;
+function toast(msg, withUndo) {
+  var el = $('#toast');
+  el.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (withUndo && undoSnap ? '<button data-act="undo">Undo</button>' : '') + '</div>';
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.innerHTML = ''; }, 7000);
+}
+function showText(h, p) {
+  $('#ov').hidden = false;
+  $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
+  var b = $('#ov .btn'); if (b) b.focus();
+}
+function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; }
+function welcome() {
+  if (!justMigrated) return;
+  justMigrated = false;
+  toast('Update 3 loaded. Your level, XP and streak are safe. +100 G welcome bonus.');
+}
+
+/* ---------- case spinner ---------- */
+var spinning = false, spinRaf = 0, finishFn = null;
+function sampleRarity() {
+  var w = [['common', 70], ['rare', 21], ['epic', 7.5], ['legend', 1.3], ['mystical', 0.2]], r = Math.random() * 100, acc = 0;
+  for (var i = 0; i < w.length; i++) { acc += w[i][1]; if (r < acc) return w[i][0]; }
+  return 'common';
+}
+function randRelic(rar) { return rand(RELICS.filter(function (r) { return r.rarity === rar; })); }
+function cardHtml(relic, rar, extra) { return '<div class="rc ' + rar + (extra || '') + '">' + relicIcon(relic, 'ico') + '<span>' + esc(relic.name) + '</span></div>'; }
+function showSpin(res) {
+  var ov = $('#ov'); ov.hidden = false;
+  var W = 50, total = 60, cards = [];
+  for (var i = 0; i < total; i++) {
+    if (i === W) { cards.push(cardHtml(res.relic, res.relic.rarity, ' win')); continue; }
+    var near = Math.abs(i - W) <= 3;
+    var rar = near && Math.random() < 0.18 ? (Math.random() < 0.9 ? 'legend' : 'mystical') : sampleRarity();
+    cards.push(cardHtml(randRelic(rar), rar, ''));
+  }
+  ov.innerHTML = '<div class="ov-card wide"><div class="rar">' + esc(chestLabel(res.chest).toUpperCase()) + '</div>' +
+    '<div class="reel" id="reel"><div class="strip" id="strip">' + cards.join('') + '</div><div class="needle"></div></div>' +
+    '<div id="spinres" class="res" style="min-height:8px"></div><div class="acts" id="spinacts"><button class="btn ghost small" data-act="skipspin">Skip</button></div></div>';
+  var reel = $('#reel'), strip = $('#strip'), cardW = window.innerWidth <= 480 ? 96 : 112, step = cardW + 8;
+  var reelW = reel.clientWidth;
+  var target = W * step + cardW / 2 - reelW / 2 + (Math.random() * 0.7 - 0.35) * cardW;
+  var dur = reduced() ? 0 : 6200, t0 = performance.now(), lastIdx = -1;
+  spinning = true;
+  function finish() {
+    if (!spinning) return;
+    spinning = false; cancelAnimationFrame(spinRaf); finishFn = null;
+    strip.style.transform = 'translateX(' + (-target) + 'px)';
+    var win = strip.querySelector('.win'); if (win) win.classList.add('lit');
+    var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100), notes = '';
+    if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
+    if (res.completed) notes += '<div class="note good">Relic complete! You can equip it now.</div>';
+    if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + rr.label + ' Scrap from overflow parts</div>';
+    $('#spinres').innerHTML = relicIcon(res.relic, 'big ico') + '<div class="rar" style="color:var(' + rr.v + ')">' + rr.label.toUpperCase() + '</div><h2>' + esc(res.relic.name) + '</h2>' +
+      '<p><b>+' + res.n + ' parts</b> · ' + res.after + ' / ' + res.need + '</p><div class="pbar" style="--rr:var(' + rr.v + ')"><i style="width:' + pct + '%"></i></div>' + notes;
+    var acts = '<button class="btn" data-act="closeov">Collect</button>';
+    if (S.chests.length) acts += '<button class="btn ghost" data-act="open" data-cid="' + S.chests[0].id + '">Open next chest</button>';
+    $('#spinacts').innerHTML = acts;
+    beep(res.relic.rarity === 'common' ? 2 : 3);
+  }
+  finishFn = finish;
+  function frame(now) {
+    var p = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - p, 4), pos = target * e;
+    strip.style.transform = 'translateX(' + (-pos) + 'px)';
+    var idx = Math.floor((pos + reelW / 2) / step);
+    if (idx !== lastIdx) { lastIdx = idx; tick(Math.pow(1 - p, 2)); }
+    if (p < 1) spinRaf = requestAnimationFrame(frame); else finish();
+  }
+  spinRaf = requestAnimationFrame(frame);
+}
+
+/* ---------- pixel arena: art and sound ---------- */
+function mirrorRows(h) { var n = 0; h.forEach(function (r) { n = Math.max(n, r.length); }); return h.map(function (r) { r = r.padEnd(n, '.'); return r + r.split('').reverse().join(''); }); }
+var KNIGHT64 = WQ_ART.KNIGHT64;
+var KNIGHT_ART = KNIGHT64.cape.rows;
+var _spr = {};
+function sprite(key, rows, pal, flat) {
+  if (_spr[key]) return _spr[key];
+  var c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; var g = c.getContext('2d');
+  rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var ch = r[x]; if (ch !== '.' && pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } } });
+  // voxel shading: light on top edges, shadow on bottom edges, for a blocky 3D feel
+  if (flat) return (_spr[key] = c);
+  var at = function (x, y) { var r = rows[y]; return r && x >= 0 && x < r.length ? r[x] : '.'; };
+  rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var ch = r[x]; if (ch === '.' || ch === 'o' || ch === 'k') continue;
+    var up = at(x, y - 1), dn = at(x, y + 1), lf = at(x - 1, y);
+    if (up === '.' || up === 'o') { g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x, y, 1, 1); }
+    else if (lf === '.' || lf === 'o') { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x, y, 1, 1); }
+    if (dn === '.' || dn === 'o') { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x, y, 1, 1); } } });
+  return (_spr[key] = c);
+}
+function silhouette(key, src, col) {
+  var k = 'sil:' + key + col; if (_spr[k]) return _spr[k];
+  var c = document.createElement('canvas'); c.width = src.width; c.height = src.height; var g = c.getContext('2d');
+  g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+  return (_spr[k] = c);
+}
+function knightTier(L) { return L >= 16 ? 2 : L >= 8 ? 1 : 0; }
+function mixHex(h, t, f) { var a = [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }), b = [1, 3, 5].map(function (i) { return parseInt(t.substr(i, 2), 16); }); return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * f).toString(16)).slice(-2); }).join(''); }
+function ramp4(base) { return [mixHex(base, '#000000', 0.38), base, mixHex(base, '#ffffff', 0.28), mixHex(base, '#ffffff', 0.6)]; }
+function palFromMap(map, base) { var p = { o: '#0b0d14', e: base.e || '#ffffff' }; Object.keys(map).forEach(function (ch) { var m = map[ch][0], t = +map[ch][1]; p[ch] = m === 'k' ? base.k : ramp4(base[m] || '#888888')[t]; }); return p; }
+var KR = { gold: ['#7a5210', '#c98a1e', '#f2c14e', '#fff0b0'], leather: ['#3a220c', '#6b421a', '#9a6430', '#c8925a'], k: ['#05070d', '#05070d', '#05070d', '#05070d'], w: ['#ffffff', '#ffffff', '#ffffff', '#ffffff'],
+  bone: ['#8a7a5a', '#e8dcc0', '#f6efdc', '#ffffff'], wood: ['#4a2a10', '#8a5a2a', '#b88050', '#e0b080'], stone: ['#3a3a40', '#7a7a84', '#a8a8b0', '#e0e0e8'], cord: ['#5a3a1a', '#9a6a3a', '#c09060', '#e0c090'] };
+function knightTier(L) { return L >= 16 ? 2 : L >= 8 ? 1 : 0; }
+function knightPal(L) {
+  var t = knightTier(L), steel = [['#4a5568', '#8e9ab0', '#c3cddd', '#f2f6ff'], ['#33508f', '#7f9be0', '#bcd0ff', '#ffffff'], ['#8a5a14', '#d9a441', '#ffd978', '#fff6d6']][t];
+  var red = L >= 16, R4 = Object.assign({}, KR, {
+    steel: steel, helm: steel, paul: steel, arm: steel, vamb: steel, greave: steel, knee: steel, gorget: steel, cross: KR.gold,
+    tabard: red ? ['#5a0f1c', '#9a1f2a', '#c8323f', '#ff6a72'] : ['#1c3270', '#2f57c4', '#4f7ff0', '#8fb0ff'],
+    shield: red ? ['#4a0c16', '#7a1626', '#a8263a', '#e0505e'] : ['#1c3270', '#2a4aa8', '#3f66d0', '#7f9cf0'],
+    cape: L >= 20 ? ['#2a0610', '#5a0f1c', '#7a1426', '#b02a37'] : ['#4a0c16', '#8a1a28', '#b8283a', '#e0505e'],
+    plume: L >= 15 ? ['#0a5a7a', '#1a9ac0', '#38e0ff', '#c0f8ff'] : ['#7a1020', '#c0283a', '#ff4d5e', '#ffb0b8'] });
+  var p = { o: '#0b0d14', e: L >= 10 ? '#5df2ff' : '#9fe7ff' };
+  [KNIGHT64.cape.map, KNIGHT64.plain.map].forEach(function (mp) { Object.keys(mp).forEach(function (ch) { p[ch + (mp === KNIGHT64.plain.map ? '' : '')] = (R4[mp[ch][0]] || steel)[+mp[ch][1]]; }); });
+  return p;
+}
+function knightVariant(L) { return L >= 5 ? KNIGHT64.cape : KNIGHT64.plain; }
+function knightPalFor(L, v) { var base = knightPal(L), p = { o: base.o, e: base.e }, t = knightTier(L); var tmp = {}; tmp[v === KNIGHT64.cape ? 'cape' : 'plain'] = v; Object.keys(v.map).forEach(function (ch) { p[ch] = knightColor(L, v.map[ch]); }); return p; }
+function knightColor(L, mt) {
+  var asl = ARM_MAT[mt[0]]; if (asl && S && S.armor && S.armor.eq[asl] && S.armor.own[S.armor.eq[asl]]) return aRamp(S.armor.eq[asl])[+mt[1]];
+  var t = knightTier(L), steel = [['#4a5568', '#8e9ab0', '#c3cddd', '#f2f6ff'], ['#33508f', '#7f9be0', '#bcd0ff', '#ffffff'], ['#8a5a14', '#d9a441', '#ffd978', '#fff6d6']][t], red = L >= 16, m = mt[0], i = +mt[1];
+  var R4 = { tabard: red ? ['#5a0f1c', '#9a1f2a', '#c8323f', '#ff6a72'] : ['#1c3270', '#2f57c4', '#4f7ff0', '#8fb0ff'], shield: red ? ['#4a0c16', '#7a1626', '#a8263a', '#e0505e'] : ['#1c3270', '#2a4aa8', '#3f66d0', '#7f9cf0'],
+    cape: L >= 20 ? ['#2a0610', '#5a0f1c', '#7a1426', '#b02a37'] : ['#4a0c16', '#8a1a28', '#b8283a', '#e0505e'], plume: L >= 15 ? ['#0a5a7a', '#1a9ac0', '#38e0ff', '#c0f8ff'] : ['#7a1020', '#c0283a', '#ff4d5e', '#ffb0b8'], cross: KR.gold };
+  return (R4[m] || KR[m] || steel)[i];
+}
+function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? aSet(id) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : ''); }
+function knightSprite(L) { var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
+function bossSprite(b) { return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
+function eyesOnly(rows) { return rows.map(function (r) { return r.replace(/[^e]/g, '.'); }); }
+function bossEyes(b, fr) { if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
+function bossSprite2(b) { return sprite('b2:' + b.id, b.art2, palFromMap(b.map, b.pal), true); }
+function knightEyes(L) { return sprite('ke64' + (L >= 10 ? 'g' : '') + (L >= 5 ? 'c' : ''), eyesOnly(knightVariant(L).rows), { e: L >= 10 ? '#5df2ff' : '#9fe7ff' }, true); }
+var RCOL = { F: '#ffd54a', B: '#ff3b3b', M: '#4da3ff', C: '#ff9a3c', K: '#ff7ac8', T: '#ffc933' };
+
+function tone(f0, f1, dur, type, vol, delay) {
+  var a = audio(); if (!a) return;
+  try {
+    var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + (delay || 0);
+    o.type = type || 'square'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+    g.gain.setValueAtTime(Math.max(0.0002, (vol || 0.05) * sfxVol()), t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function noise(dur, vol, delay, lowpass) {
+  var a = audio(); if (!a) return;
+  try {
+    var n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    var s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter(), t0 = a.currentTime + (delay || 0);
+    s.buffer = buf; f.type = 'lowpass'; f.frequency.value = lowpass || 4000; g.gain.value = (vol || 0.08) * sfxVol();
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start(t0);
+  } catch (e) {}
+}
+var idleMute = 0;
+function sfxVol() { return (S && S.vol ? S.vol.sfx : 0.8) * (performance.now() < idleMute ? 0.45 : 1); }
+function sfxSwing(type) {
+  if (!S.sound) return; var q = 0.4;
+  if (type === 'sling') { noise(0.12, 0.05 * q, 0, 3000); tone(500, 900, 0.08, 'triangle', 0.03 * q); noise(0.06, 0.09 * q, 0.12, 900); }
+  else if (type === 'hammer') { tone(180, 90, 0.18, 'square', 0.07 * q); noise(0.12, 0.1 * q, 0, 1500); tone(1320, 1250, 0.25, 'triangle', 0.025 * q, 0.01); }
+  else if (type === 'club') { noise(0.14, 0.12 * q, 0, 700); tone(120, 50, 0.16, 'sine', 0.1 * q); }
+  else if (type === 'spear') { noise(0.06, 0.08 * q, 0, 5000); tone(700, 300, 0.08, 'sawtooth', 0.03 * q); }
+  else if (type === 'staff') { [880, 1175, 1568].forEach(function (f, i) { tone(f, f, 0.16, 'triangle', 0.035 * q, i * 0.05); }); }
+  else { noise(0.09, 0.08 * q, 0, 7000); tone(1900, 1500, 0.12, 'sine', 0.03 * q); if (type === 'great') tone(140, 70, 0.14, 'square', 0.05 * q); }
+}
+function sfx(kind) {
+  if (!S.sound) return;
+  if (kind === 'slash') { noise(0.14, 0.09, 0, 6000); tone(1000, 180, 0.16, 'sawtooth', 0.04); }
+  else if (kind === 'boom') { noise(0.4, 0.14, 0, 900); tone(150, 38, 0.38, 'square', 0.07); }
+  else if (kind === 'holy') { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.22, 'triangle', 0.05, i * 0.07); }); }
+  else if (kind === 'zap') { tone(1400, 260, 0.2, 'square', 0.04); noise(0.18, 0.07, 0.02, 7000); tone(900, 200, 0.14, 'sawtooth', 0.03, 0.08); }
+  else if (kind === 'coin') { tone(988, 988, 0.06, 'square', 0.04); tone(1319, 1319, 0.12, 'square', 0.04, 0.06); }
+  else if (kind === 'heal') { [440, 554, 659, 880].forEach(function (f, i) { tone(f, f, 0.2, 'sine', 0.06, i * 0.08); }); }
+  else if (kind === 'crit') { tone(220, 1100, 0.22, 'square', 0.06); noise(0.2, 0.1, 0.05, 5000); }
+  else if (kind === 'hit') { noise(0.1, 0.09, 0, 2500); tone(180, 70, 0.12, 'square', 0.05); }
+  else if (kind === 'launch') { tone(320, 760, 0.16, 'square', 0.05); }
+}
+
+/* ---------- pixel arena: engine ---------- */
+function createArena(cv, o) {
+  var ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  var W = 320, H = 128, FOOT = 116, SC = 2, SZ = 64, KX = 36, BX = 220, bgB = BOSS_BY[o.bossId], L = o.level, rm = reduced();
+  var disp = o.getTarget ? o.getTarget() : { key: 'boss', def: bgB, hp: o.bHp, hud: o.hud, won: o.won, escaped: o.escaped }, boss = disp.def;
+  var kS = knightSprite(L), bS = bossSprite(boss), kW = silhouette(knightKey(L), kS, '#fff'), bW = silhouette('b:' + boss.id, bS, '#fff');
+  var wSling = !!(S.weapons && WBY[S.weapons.eq].type === 'sling'), SWING_LEN = wSling ? 0.6 : 0.35, swingT = 1.2, swingA = -1, skillT = {}, appear = 0, busyUntil = 0, wSpr = weaponSprite(S.weapons ? S.weapons.eq : 'w1'), wFlame = S.weapons && WBY[S.weapons.eq].id === 'w12';
+  var t = 0, last = 0, raf = 0, dead = false;
+  var kHp = o.kHp, bHp = o.bHp, kT = kHp, bT = bHp;
+  var shake = 0, flashB = 0, flashK = 0, kx = 0, recoil = 0, pulse = 0, healAura = 0, critFlash = 0;
+  var fx = [], parts = [], floats = [], sched = [], banner = null, trail = [], stars = [], loot = [], pendGold = 0, pendXp = 0;
+  for (var i = 0; i < 28; i++) stars.push({ x: Math.random() * W, y: Math.random() * 66, s: Math.random() });
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function at(sec, fn) { sched.push({ t: t + sec, fn: fn }); }
+  function burst(x, y, col, n, spd, g) { for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, v = rnd(0.3, 1) * spd; parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.2, life: rnd(0.35, 0.7), max: 0.7, col: col, sz: Math.random() < 0.3 ? 3 : 2, g: g == null ? 160 : g }); } }
+  function bossC() { return { x: BX + 32, y: FOOT - 34 }; }
+  function knightC() { return { x: KX + kx + 32, y: FOOT - 34 }; }
+  function float(txt, x, y, col, big) { floats.push({ txt: txt, x: x, y: y, vy: -22, life: 1.15, col: col, big: big }); }
+  function hit(a) {
+    var c = bossC();
+    flashB = 0.22; recoil = a.crit ? 9 : 5; if (!a.visual) bT = a.hpAfter; busyUntil = t + 0.5;
+    if (!rm) shake = Math.max(shake, a.crit ? 7 : 2.5);
+    burst(c.x, c.y, RCOL[a.realm], a.crit ? 22 : 12, 90);
+    float((a.crit ? 'CRIT ' : a.weak ? 'WEAK ' : a.affinity ? 'AFFINITY ' : '') + '-' + a.dmg + ' DMG!', c.x, FOOT - 58, a.crit ? '#ffd54a' : a.weak ? '#ff9a3c' : '#ffffff', a.crit);
+    if (!a.visual) sfx(a.crit ? 'crit' : 'hit');
+    if (a.kill && !a.crit) banner = { txt: a.skill || 'WIPED OUT!', life: 1.1, col: '#5dffa8' };
+    if (a.skill) banner = { txt: a.skill, life: 1.1, col: RCOL[a.realm] };
+    if (a.phase && !a.crit) banner = { txt: 'ONE SHOT!', life: 1.3, col: '#5dffa8' };
+    if (a.crit) { critFlash = 0.18; banner = { txt: a.sword ? 'SWORD OF THE SPIRIT!' : 'CRITICAL HIT!', life: 1.3, col: a.sword ? '#ffd54a' : '#ff4d63' }; }
+    if (a.kAfter > a.kBefore) { kT = a.kAfter; healAura = 1; float('+HEAL', knightC().x, FOOT - 58, '#5dffa8', false); }
+  }
+  function ring(x, y, col, r1, dur, w) { fx.push({ t0: t, dur: dur, draw: function (p) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - p; ctx.lineWidth = w || 3; ctx.beginPath(); ctx.arc(x, y, 4 + r1 * p, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; } }); }
+  function beam(x, col, dur, w) { fx.push({ t0: t, dur: dur, draw: function (p) { var ww = w * (1 - p * 0.6); ctx.globalAlpha = 1 - p * 0.8; ctx.fillStyle = col; ctx.fillRect(x - ww / 2, 0, ww, FOOT); ctx.fillStyle = '#fff'; ctx.fillRect(x - ww / 5, 0, ww * 0.4, FOOT); ctx.globalAlpha = 1; } }); }
+  function bolt(x1, y1, x2, y2, col, dur) {
+    var pts = [[x1, y1]], n = 6; for (var i = 1; i < n; i++) pts.push([x1 + (x2 - x1) * i / n + rnd(-9, 9), y1 + (y2 - y1) * i / n]); pts.push([x2, y2]);
+    fx.push({ t0: t, dur: dur, draw: function (p) { ctx.globalAlpha = 1 - p; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); pts.forEach(function (q, i) { i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1; } });
+  }
+  function proj(x1, y1, x2, y2, dur, drawFn, onHit) {
+    var f = { t0: t, dur: dur, draw: function (p) { var e = p * p * (3 - 2 * p), x = x1 + (x2 - x1) * e, y = y1 + (y2 - y1) * e - Math.sin(p * 3.14) * 6; drawFn(x, y, p); if (Math.random() < 0.5) parts.push({ x: x, y: y, vx: rnd(-10, 10), vy: rnd(-10, 10), life: 0.3, max: 0.3, col: drawFn.col || '#fff', sz: 2, g: 0 }); } };
+    fx.push(f); at(dur, onHit);
+  }
+  function stoneAt(x, y) { ctx.fillStyle = '#0b0d14'; ctx.fillRect(x - 3, y - 3, 6, 6); ctx.fillStyle = '#a8a8b0'; ctx.fillRect(x - 2, y - 2, 4, 4); ctx.fillStyle = '#e0e0e8'; ctx.fillRect(x - 2, y - 2, 2, 2); }
+  function gearAt(x, y, p) { ctx.save(); ctx.translate(x, y); ctx.rotate(p * 14); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(-4, -4, 8, 8); ctx.fillRect(-7, -2, 14, 4); ctx.fillRect(-2, -7, 4, 14); ctx.fillStyle = '#3a1d05'; ctx.fillRect(-2, -2, 4, 4); ctx.restore(); }
+  function starAt(x, y, p) { ctx.save(); ctx.translate(x, y); ctx.rotate(p * 9); ctx.fillStyle = '#ff7ac8'; ctx.fillRect(-2, -8, 4, 16); ctx.fillRect(-8, -2, 16, 4); ctx.fillStyle = '#5dffa8'; ctx.fillRect(-5, -5, 3, 3); ctx.fillRect(2, -5, 3, 3); ctx.fillRect(-5, 2, 3, 3); ctx.fillRect(2, 2, 3, 3); ctx.restore(); }
+  function runeAt(x, y, p) { ctx.globalAlpha = Math.min(1, p * 4) * (1 - Math.max(0, p - 0.7) * 3); ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = 2; ctx.strokeRect(x - 7, y - 7, 14, 14); ctx.fillStyle = '#bfe1ff'; ctx.fillRect(x - 1, y - 5, 2, 10); ctx.fillRect(x - 4, y - 1, 8, 2); ctx.globalAlpha = 1; }
+
+  var ATK = {
+    F: function (a) {
+      var k = knightC(), b = bossC(); sfx('holy'); ring(k.x, k.y, '#ffd54a', 38, 0.6, 3); at(0.12, function () { ring(k.x, k.y, '#fff3b0', 52, 0.55, 2); });
+      at(0.35, function () { beam(b.x, '#ffd54a', 0.55, 30); burst(b.x, FOOT - 6, '#fff3b0', 14, 70, -40); });
+      at(0.5, function () { hit(a); });
+    },
+    B: function (a) {
+      sfx('slash'); var t0 = t, dist = BX - KX - 58, last = -1;
+      fx.push({ t0: t, dur: 0.75, draw: function (p) { var tt = p * 0.75; kx = tt < 0.16 ? dist * (tt / 0.16) : tt < 0.4 ? dist : dist * (1 - (tt - 0.4) / 0.35); if (kx < 0) kx = 0; if (tt < 0.4 && tt - last > 0.025) { last = tt; trail.push({ x: KX + kx, t: t }); } if (p >= 0.99) kx = 0; } });
+      at(0.17, function () {
+        var b = bossC(); fx.push({ t0: t, dur: 0.3, draw: function (p) { ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(b.x - 30, b.y - 30 + p * 6); ctx.lineTo(b.x + 30, b.y + 30 + p * 6); ctx.stroke(); ctx.strokeStyle = '#ffd0c0'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; } });
+        burst(b.x, b.y, '#ff3b3b', 10, 110); hit(a);
+      });
+    },
+    M: function (a) {
+      var b = bossC(); sfx('zap');
+      [[-34, 18], [0, 8], [34, 22]].forEach(function (r, i) { at(i * 0.06, function () { fx.push({ t0: t, dur: 0.7, draw: function (p) { runeAt(b.x + r[0], r[1] + 8, p); } }); }); });
+      [[-30, 0.3], [0, 0.38], [30, 0.46]].forEach(function (r) { at(r[1], function () { bolt(b.x + r[0], 0, b.x + rnd(-6, 6), b.y + 10, '#7fc4ff', 0.28); burst(b.x + r[0] * 0.3, b.y, '#4da3ff', 5, 70); }); });
+      at(0.48, function () { sfx('zap'); hit(a); });
+    },
+    C: function (a) {
+      var k = knightC(), b = bossC(); sfx('launch');
+      proj(k.x + 24, k.y - 6, b.x - 8, b.y, 0.42, gearAt, function () {
+        sfx('boom'); fx.push({ t0: t, dur: 0.4, draw: function (p) { var r = 6 + p * 26; ctx.globalAlpha = 1 - p; ctx.fillStyle = '#ffb347'; ctx.fillRect(b.x - r / 2, b.y - r / 2, r, r); ctx.fillStyle = '#fff3b0'; ctx.fillRect(b.x - r / 4, b.y - r / 4, r / 2, r / 2); ctx.globalAlpha = 1; } });
+        burst(b.x, b.y, '#ff9a3c', 20, 120); hit(a);
+      });
+    },
+    K: function (a) {
+      var k = knightC(), b = bossC(); sfx('heal'); ring(k.x, k.y, '#5dffa8', 44, 0.7, 3);
+      proj(k.x + 24, k.y, b.x - 8, b.y, 0.4, starAt, function () { ring(b.x, b.y, '#ff7ac8', 40, 0.5, 4); burst(b.x, b.y, '#ff7ac8', 16, 100); hit(a); });
+    },
+    T: function (a) {
+      var b = bossC(); sfx('coin');
+      for (var i = 0; i < 9; i++) (function (i) {
+        var dl = i * 0.07, tx = b.x + rnd(-26, 26), ty = b.y + rnd(-18, 18);
+        at(dl, function () {
+          var sx = tx - 70 - rnd(0, 40), sy = -10; fx.push({ t0: t, dur: 0.32, draw: function (p) { var x = sx + (tx - sx) * p, y = sy + (ty - sy) * p; ctx.fillStyle = '#ffc933'; ctx.fillRect(x - 3, y - 3, 7, 7); ctx.fillStyle = '#fff3b0'; ctx.fillRect(x - 1, y - 2, 2, 4); parts.push({ x: x, y: y, vx: -20, vy: -10, life: 0.25, max: 0.25, col: '#ff9a3c', sz: 2, g: 0 }); } });
+          at(0.32, function () { burst(tx, ty, '#ffc933', 6, 70); if (i % 3 === 0) sfx('coin'); if (i === 8) hit(a); });
+        });
+      })(i);
+    }
+  };
+
+  function drawBg() {
+    var md = sceneMode(); ctx.drawImage(paintScene(worldN() - 1, md), 0, 0);
+    var tt = rm ? 0 : t;
+    if (md === 'night') { stars.forEach(function (s0, i) { if (s0.y > 56 || i % 2) return; ctx.globalAlpha = 0.25 + 0.6 * (Math.sin(tt * 2 + s0.x) * 0.5 + 0.5); ctx.fillStyle = '#fff'; ctx.fillRect(Math.floor(s0.x), Math.floor(s0.y), 1, 1); }); ctx.globalAlpha = 1; }
+    else if (md === 'day') {
+      for (var i = 0; i < 3; i++) { var cx = ((tt * 3 + i * 137) % 380) - 40, cy = 12 + i * 10; ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(cx), cy, 24, 4); ctx.fillRect(Math.round(cx) + 4, cy - 3, 12, 3); ctx.fillRect(Math.round(cx) + 14, cy - 2, 6, 2); ctx.fillStyle = '#d8e4ee'; ctx.fillRect(Math.round(cx) + 2, cy + 3, 20, 1); }
+      ctx.globalAlpha = 1;
+    } else {
+      for (var e = 0; e < 12; e++) { var ex = (e * 29 + tt * (6 + e % 4 * 3)) % W, ey = FOOT - ((tt * (10 + e % 3 * 5) + e * 17) % 96); ctx.globalAlpha = 0.35 + 0.4 * ((e * 7) % 3) / 2; ctx.fillStyle = e % 3 ? '#ffb040' : '#ff6a2a'; ctx.fillRect(Math.round(ex), Math.round(ey), 1, e % 4 ? 1 : 2); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawBar(x, y, w, frac, col, lab) {
+    ctx.fillStyle = '#0a0d16'; ctx.fillRect(x - 2, y - 2, w + 4, 10); ctx.fillStyle = '#39415c'; ctx.fillRect(x, y, w, 6);
+    ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.round(w * frac)), 6); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x, y, Math.max(0, Math.round(w * frac)), 2);
+    ctx.fillStyle = '#fff'; ctx.font = '6px "Press Start 2P", monospace'; ctx.fillText(lab, x, y + 17);
+  }
+  function drawKnight() {
+    var fr = Math.floor(t * 4) % 4, bob = rm ? 0 : [0, 1, 2, 1][fr], lunge = swingA >= 0 && swingA < 0.35 ? [0, 2, 8, 4][Math.min(3, Math.floor(swingA / 0.0875))] : 0;
+    var x = KX + kx + lunge, y = FOOT - SZ;
+    if (S.knight && S.knight.down) { ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(x + 32, FOOT - 10); ctx.rotate(-Math.PI / 2); ctx.drawImage(kS, -32, -40, 64, 64); ctx.restore(); ctx.fillStyle = '#ff6a5f'; ctx.font = '7px "Press Start 2P", monospace'; ctx.fillText('FALLEN', x + 8, FOOT - 46); return; }
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.fillRect(x + 12, FOOT - 3, 40, 4); ctx.globalAlpha = 1;
+    if (L >= 15 || healAura > 0) { var ar = 40 + (rm ? 0 : Math.sin(t * 3) * 3); ctx.globalAlpha = (L >= 15 ? 0.16 : 0) + healAura * 0.28; ctx.fillStyle = healAura > 0 ? '#5dffa8' : '#38e0ff'; ctx.beginPath(); ctx.arc(x + 32, y + 36, ar, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
+    trail.forEach(function (tr) { var age = t - tr.t; if (age < 0.25) { ctx.globalAlpha = 0.35 * (1 - age / 0.25); ctx.drawImage(kW, Math.round(tr.x), y, SZ, SZ); } }); ctx.globalAlpha = 1;
+    // 4-frame breathing: the upper body moves, the legs stay planted
+    ctx.drawImage(kS, 0, 0, 64, 45, x, y + bob, 64, 45); ctx.drawImage(kS, 0, 45, 64, 19, x, y + 45, 64, 19);
+    ctx.save(); ctx.shadowColor = '#5df2ff'; ctx.shadowBlur = rm ? 4 : 5 + Math.sin(t * 4) * 3; ctx.drawImage(knightEyes(L), 0, 0, 64, 45, x, y + bob, 64, 45); ctx.restore();
+    if (flashK > 0) { ctx.globalAlpha = Math.min(1, flashK * 5); ctx.drawImage(kW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
+    if (L >= 25) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
+    // equipped weapon in hand, 4-frame swing
+    var isSling = wSling, hx = x + 45, hy = y + 40 + bob, ang = 0.35 + (rm ? 0 : Math.sin(t * (isSling ? 3.2 : 2)) * (isSling ? 0.28 : 0.06));
+    if (swingA >= 0 && swingA < SWING_LEN) ang = isSling ? (swingA < 0.45 ? -0.6 + swingA / 0.45 * Math.PI * 4 : 1.25) : [-0.9, -1.3, 1.5, 0.8][Math.min(3, Math.floor(swingA / 0.0875))];
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+    if (L >= 10 || wFlame) { ctx.shadowColor = wFlame ? '#ff7a2b' : '#7fe9ff'; ctx.shadowBlur = rm ? 4 : 7 + Math.sin(t * 5) * 3; }
+    ctx.drawImage(wSpr, -8, -40, 16, 44); ctx.restore();
+    if (!rm && wFlame && Math.random() < 0.4) parts.push({ x: hx + Math.sin(ang) * 20 + rnd(-3, 3), y: hy - Math.cos(ang) * 20, vx: rnd(-4, 4), vy: -20, life: 0.4, max: 0.4, col: Math.random() < 0.5 ? '#ff7a2b' : '#ffd54a', sz: 2, g: 0 });
+    var rel = o.relics || []; rel.forEach(function (c, i) { var a = (rm ? 0 : t * 1.6) + i * 2.09, ox = x + 32 + Math.cos(a) * 30, oy = y + 20 + Math.sin(a) * 12; ctx.fillStyle = c; ctx.fillRect(Math.round(ox) - 2, Math.round(oy) - 2, 5, 5); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(ox) - 1, Math.round(oy) - 1, 2, 2); });
+  }
+  function drawBoss() {
+    var fr = Math.floor(t * 4 + 2) % 4, fl = boss.float && !rm ? Math.sin(t * 1.8) * 5 - 6 : 0, br = rm ? 0 : [0, 1, 2, 1][fr], x = BX + recoil, y = FOOT - SZ + fl;
+    var al = appear > 0 ? 1 - appear : 1;
+    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.fillRect(BX + 10, FOOT - 3, 44, 4); ctx.globalAlpha = 1;
+    if (disp.won || disp.escaped) { ctx.globalAlpha = 0.35; ctx.drawImage(bS, BX, FOOT - 54, SZ, 54); ctx.globalAlpha = 1; ctx.fillStyle = disp.won ? '#ffd54a' : '#ff6a5f'; ctx.font = '8px "Press Start 2P", monospace'; ctx.fillText(disp.won ? 'DEFEATED' : 'ESCAPED', BX, 46); return; }
+    if (!rm && boss.pal && Math.random() < 0.2) { var up = boss.id !== 'leviathan'; parts.push({ x: BX + 8 + Math.random() * 48, y: up ? FOOT - 6 - Math.random() * 30 : FOOT - 36, vx: (Math.random() - 0.5) * 8, vy: up ? -(10 + Math.random() * 16) : 10, life: 0.6 + Math.random() * 0.6, max: 1.2, col: boss.pal.c, sz: 1, g: up ? 0 : 60 }); }
+    if (disp.elite && !rm) { var ec = ELITES[disp.elite].pal.c; ctx.globalAlpha = 0.18 + 0.08 * Math.sin(t * 5); ctx.fillStyle = ec; ctx.beginPath(); ctx.arc(x + 32, y + 36, 34, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; if (Math.random() < 0.5) parts.push({ x: x + 6 + Math.random() * 52, y: y + 20 + Math.random() * 40, vx: (Math.random() - 0.5) * 10, vy: -12 - Math.random() * 14, life: 0.7, max: 0.7, col: ec, sz: 2, g: 0 }); }
+    ctx.globalAlpha = al;
+    var fr2 = !!(boss.art2 && !rm && Math.floor(t * 2.2) % 2), bImg = fr2 ? bossSprite2(boss) : bS;
+    ctx.drawImage(bImg, 0, 0, 64, 40, x, y + br + 4 * (1 - al), 64, 40); ctx.drawImage(bImg, 0, 40, 64, 24, x, y + 40 + 4 * (1 - al), 64, 24);
+    ctx.save(); ctx.shadowColor = boss.pal.e; ctx.shadowBlur = rm ? 4 : 6 + Math.sin(t * 4) * 4; ctx.drawImage(bossEyes(boss, fr2), 0, 0, 64, 40, x, y + br, 64, 40); ctx.restore();
+    ctx.globalAlpha = 1;
+    if (flashB > 0) { ctx.globalAlpha = Math.min(1, flashB * 5); ctx.drawImage(bW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
+  }
+  function shatter() {
+    var w = bS.width, h = bS.height, d; try { d = bS.getContext('2d').getImageData(0, 0, w, h).data; } catch (e) { return; }
+    var ox = BX + recoil, oy = FOOT - h;
+    for (var y = 0; y < h; y += 2) for (var x = 0; x < w; x += 2) {
+      var i = (y * w + x) * 4; if (d[i + 3] < 40 || Math.random() < 0.35) continue;
+      parts.push({ x: ox + x, y: oy + y, vx: (x - w / 2) * rnd(2, 4.5) + rnd(-12, 12), vy: (y - h * 0.65) * rnd(1.5, 3) - rnd(40, 90), life: rnd(0.55, 1), max: 1, col: 'rgb(' + d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ')', sz: Math.random() < 0.25 ? 3 : 2, g: 260 });
+    }
+  }
+  function spill(n, kind) {
+    var c = bossC();
+    for (var i = 0; i < n; i++) loot.push({ kind: kind, x: c.x + rnd(-8, 8), y: c.y + rnd(-6, 6), vx: rnd(-70, 50), vy: rnd(-150, -80), age: -i * 0.03, bounced: false });
+  }
+  function drawLoot(dt) {
+    var k = knightC();
+    loot = loot.filter(function (o) {
+      o.age += dt; if (o.age < 0) return true;
+      if (o.age < 0.75) { o.vy += 420 * dt; o.x += o.vx * dt; o.y += o.vy * dt; if (o.y > FOOT - 4 && o.vy > 0) { o.y = FOOT - 4; o.vy *= o.bounced ? -0.2 : -0.45; o.vx *= 0.6; o.bounced = true; } }
+      else { var p = Math.min(1, (o.age - 0.75) * 2.6); o.x += (k.x - o.x) * p; o.y += (k.y - 10 - o.y) * p; if (p >= 1 || Math.abs(o.x - k.x) < 4) { if (o.kind === 'coin' && Math.random() < 0.3) sfx('coin'); burst(k.x, k.y - 10, o.kind === 'coin' ? '#ffd54a' : '#7ad7ff', 2, 30, 0); return false; } }
+      var spin = Math.abs(Math.sin(o.age * 12));
+      if (o.kind === 'coin') { var cw = Math.max(1, Math.round(5 * spin)); ctx.fillStyle = '#b8860b'; ctx.fillRect(Math.round(o.x - cw / 2), Math.round(o.y - 3), cw, 6); ctx.fillStyle = '#ffd54a'; ctx.fillRect(Math.round(o.x - cw / 2), Math.round(o.y - 3), Math.max(1, cw - 1), 5); if (cw > 2) { ctx.fillStyle = '#fff3b0'; ctx.fillRect(Math.round(o.x - cw / 2) + 1, Math.round(o.y - 2), 1, 2); } }
+      else { ctx.globalAlpha = 0.35; ctx.fillStyle = '#7ad7ff'; ctx.fillRect(Math.round(o.x) - 3, Math.round(o.y) - 3, 7, 7); ctx.globalAlpha = 1; ctx.fillStyle = '#bff0ff'; ctx.fillRect(Math.round(o.x) - 2, Math.round(o.y) - 2, 4, 4); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(o.x) - 1, Math.round(o.y) - 1, 2, 2); }
+      return true;
+    });
+  }
+  function drawCamp(tt) {
+    var k = knightC(), x = Math.round(k.x + 20), y = FOOT - 2;
+    ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x - 6, y - 2, 12, 3); ctx.fillStyle = '#3a2410'; ctx.fillRect(x - 5, y - 1, 10, 1);
+    var fl = Math.floor(tt * 8) % 3, hs = [7, 9, 8][fl];
+    ctx.fillStyle = '#ff6a1a'; ctx.fillRect(x - 3, y - 2 - hs + 3, 6, hs - 3); ctx.fillStyle = '#ffd23d'; ctx.fillRect(x - 2, y - hs + 2, 4, hs - 4); ctx.fillStyle = '#fff3b0'; ctx.fillRect(x - 1, y - 4, 2, 2);
+    ctx.globalAlpha = 0.18 + 0.05 * fl; ctx.fillStyle = '#ffb040'; ctx.beginPath(); ctx.arc(x, y - 4, 18, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1;
+    if (fl === 0 && Math.random() < 0.3) parts.push({ x: x + rnd(-2, 2), y: y - hs, vx: rnd(-6, 6), vy: rnd(-30, -18), life: 0.8, max: 0.8, col: '#ffb040', sz: 1, g: 0 });
+  }
+  function swapTarget(nt) {
+    var c = bossC();
+    if (rm) burst(c.x, c.y, boss.pal ? boss.pal.b : '#fff', 18, 90);
+    else { shatter(); burst(c.x, c.y, '#ffffff', 14, 120); ring(c.x, c.y, '#ffd54a', 34, 0.45, 2); shake = Math.max(shake, 3); sfx('boom'); spill(Math.min(14, 4 + Math.ceil((pendGold || 2) / 2)), 'coin'); if (pendXp) spill(Math.min(10, 3 + Math.ceil(pendXp / 10)), 'xp'); }
+    float('+' + (pendGold || '') + ' G', c.x, FOOT - 60, '#ffd54a', false);
+    if (pendXp) float('+' + pendXp + ' XP', c.x, FOOT - 72, '#7ad7ff', false);
+    pendGold = 0; pendXp = 0;
+    disp = nt; boss = nt.def; bS = bossSprite(boss); bW = silhouette('b:' + boss.id, bS, '#fff'); bHp = 1; bT = nt.hp; appear = 1;
+  }
+  function idleFrame(dt) {
+    appear = Math.max(0, appear - dt * 3);
+    if (!o.getTarget) return;
+    if (!sched.length && t > busyUntil) { var nt = o.getTarget(); if (nt.key !== disp.key) swapTarget(nt); else disp = nt; }
+    if (swingA >= 0) { swingA += dt; if (swingA > SWING_LEN) swingA = -1; }
+  }
+  function frame(now) {
+    if (dead) return;
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016; last = now; t += dt;
+    sched = sched.filter(function (s) { if (t >= s.t) { s.fn(); return false; } return true; });
+    idleFrame(dt);
+    kHp += (kT - kHp) * Math.min(1, dt * 4); bHp += (bT - bHp) * Math.min(1, dt * 4);
+    flashB = Math.max(0, flashB - dt); flashK = Math.max(0, flashK - dt); recoil = recoil > 0 ? Math.max(0, recoil - dt * 40) : Math.min(0, recoil + dt * 40); healAura = Math.max(0, healAura - dt * 0.7); critFlash = Math.max(0, critFlash - dt);
+    shake = Math.max(0, shake - dt * 14);
+    ctx.save(); ctx.clearRect(0, 0, W, H);
+    if (shake > 0.2) ctx.translate(Math.round(rnd(-shake, shake)), Math.round(rnd(-shake, shake)));
+    drawBg(); drawBoss(); drawKnight();
+    fx = fx.filter(function (f) { var p = (t - f.t0) / f.dur; if (p >= 1) { f.draw(1); return false; } f.draw(Math.max(0, p)); return true; });
+    drawLoot(dt);
+    if (S.knight && S.knight.camp && !S.knight.down) drawCamp(t);
+    parts = parts.filter(function (p) { p.life -= dt; if (p.life <= 0) return false; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; ctx.globalAlpha = Math.min(1, p.life / p.max * 1.5); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz); ctx.globalAlpha = 1; return true; });
+    drawBar(8, 8, 96, kHp, kHp < 0.4 ? '#ff6a5f' : '#5dffa8', 'KNIGHT'); drawBar(216, 8, 96, bHp, '#ff4d63', disp.key.indexOf('boss') === 0 ? 'BOSS' : 'ENEMY');
+    var topEl = document.getElementById('arenaTop'); if (topEl) { var th = arenaTopHtml(); if (topEl._h !== th) { topEl._h = th; topEl.innerHTML = th; } }
+    floats = floats.filter(function (f) { f.life -= dt; if (f.life <= 0) return false; f.y += f.vy * dt; ctx.globalAlpha = Math.min(1, f.life * 2); ctx.font = (f.big ? '9px' : '7px') + ' "Press Start 2P", monospace'; var w = ctx.measureText(f.txt).width, x = Math.max(4, Math.min(W - w - 4, f.x - w / 2)); ctx.fillStyle = '#10131c'; ctx.fillText(f.txt, x + 1, f.y + 1); ctx.fillStyle = f.col; ctx.fillText(f.txt, x, f.y); ctx.globalAlpha = 1; return true; });
+    if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; else { var s2 = rm ? 1 : 1 + Math.sin(t * 20) * 0.04; ctx.font = '10px "Press Start 2P", monospace'; var bw = ctx.measureText(banner.txt).width; ctx.fillStyle = '#10131c'; ctx.fillText(banner.txt, (W - bw) / 2 + 1, 37 * s2); ctx.fillStyle = banner.col; ctx.fillText(banner.txt, (W - bw) / 2, 36 * s2); } }
+    if (critFlash > 0) { ctx.globalAlpha = critFlash * 2.2; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    ctx.restore();
+    if (!document.body.contains(cv)) { dead = true; return; }
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  return {
+    play: function (a) {
+      if (!a) return;
+      if (a.kill) { pendGold += (a.loot && a.loot.gold) || 0; pendXp += a.xp || 0; }
+      if (rm) { at(0.05, function () { hit(a); }); return; }
+      if (a.crit) at(0, function () { flashK = 0.25; });
+      ATK[a.realm](a);
+    },
+    enemyHit: function (ev) {
+      if (dead) return;
+      if (rm) { kT = ev.kAfter; return; }
+      recoil = -10; at(0.15, function () { flashK = 0.2; kT = ev.kAfter; var k = knightC(); burst(k.x, k.y, '#ff4d63', 6, 60); float('-' + ev.dmg + ' HP' + (ev.tag || ''), k.x, FOOT - 58, ev.el === 'poison' ? '#9dff5a' : ev.el === 'fire' ? '#ff8a2b' : ev.el === 'electric' ? '#6ad0ff' : '#ff6a5f', false); if (ev.stolen) float('-' + ev.stolen + ' G STOLEN', k.x + 10, FOOT - 70, '#c77dff', false); sfx('hit');
+        if (ev.fell) banner = { txt: 'KNIGHT DOWN!', life: 2, col: '#ff4d63' }; });
+    },
+    idleHit: function (ev) {
+      if (ev.killed) pendGold += ev.gold || 0;
+      if (knightInit().down) return;
+      if (dead || disp.won || disp.escaped) return;
+      busyUntil = t + (wSling ? 0.75 : 0.45);
+      if (ev.kind === 'swing') {
+        if (rm) { bT = ev.killed ? 0 : ev.hpAfter; return; }
+        swingA = 0;
+        if (wSling) { sfx('launch'); at(0.42, function () { var kc = knightC(), bc = bossC(); proj(kc.x + 14, kc.y - 16, bc.x - 6, bc.y, 0.18, stoneAt, function () {}); }); }
+        at(wSling ? 0.6 : 0.2, function () { flashB = 0.12; recoil = 3; var c = bossC(); burst(c.x - 10, c.y, '#ffffff', 4, 50); sfxSwing(WBY[S.weapons.eq].type); float('-' + ev.dmg + (ev.crit ? ' CRIT' : ''), c.x, FOOT - 50, ev.crit ? '#ffd23d' : '#c9d4ee', false); if (ev.weak) float('WEAK!', c.x + 8, FOOT - 64, '#7dff7a', false); bT = ev.killed ? 0 : ev.hpAfter; });
+      } else {
+        idleMute = performance.now() + 1600;
+        if (rm) { bT = ev.killed ? 0 : ev.hpAfter; return; }
+        ATK[ev.kind]({ realm: ev.kind, dmg: ev.dmg, skill: SKILLS[ev.kind].name.toUpperCase(), hpAfter: ev.killed ? 0 : ev.hpAfter, kBefore: 1, kAfter: 1 });
+      }
+    },
+    destroy: function () { dead = true; cancelAnimationFrame(raf); }
+  };
+}
+var ARENA = null, ovArena = null, ovTimer = null;
+function equippedColors() { return S.equip.filter(function (id) { return id && isComplete(id); }).map(function (id) { var r = RBY[id]; return getComputedStyle(document.documentElement).getPropertyValue(RAR[r.rarity].v).trim() || '#fff'; }); }
+function arenaOpts(bHp, kHp) {
+  var b = ensureBoss();
+  return { bossId: b.bid, level: levelInfo(S.xp).level, kHp: kHp == null ? knightHpFrac(b) : kHp, bHp: bHp == null ? idleTarget().hp : bHp, relics: equippedColors(), getTarget: idleTarget, won: b.status === 'won', escaped: b.status === 'escaped', hud: b.status === 'won' ? 'BOSS DOWN' : 'RAID ' + Math.min(3, b.steps.filter(Boolean).length + 1) + '/3' };
+}
+function drawAvatar() { var c = $('#hudAv'); if (!c) return; var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 24, 24); g.drawImage(knightSprite(levelInfo(S.xp).level), 0, 0); }
+function stopArena() { if (ARENA) { ARENA.destroy(); ARENA = null; } }
+function initArena() {
+  var cv = $('#arenaCv'); if (!cv) return;
+  var a = pendingAtk; pendingAtk = null;
+  ARENA = createArena(cv, a ? arenaOpts(a.hpBefore, a.kBefore) : arenaOpts());
+  if (a) setTimeout(function () { if (ARENA) ARENA.play(a); }, 350);
+}
+function battleOv(atk) {
+  var el = $('#arena-ov'); if (!el) return;
+  var hc = $('#arenaCv');
+  if (atk && hc) { var rc = hc.getBoundingClientRect(); if (rc.top >= 0 && rc.bottom <= window.innerHeight) { stopArena(); ARENA = createArena(hc, arenaOpts(atk.hpBefore, atk.kBefore)); ARENA.play(atk); return; } }
+  if (ovArena) { ovArena.destroy(); ovArena = null; } clearTimeout(ovTimer);
+  if (!atk) { el.hidden = true; el.innerHTML = ''; return; }
+  var b = ensureBoss(), boss = bossOf(b);
+  el.hidden = false;
+  el.innerHTML = '<div class="arena-card"><canvas id="ovCv" class="arena-cv" width="320" height="128" aria-hidden="true"></canvas><div class="arena-names"><span>Knight</span><span>' + esc(idleTarget().name) + '</span></div></div>';
+  ovArena = createArena($('#ovCv'), arenaOpts(atk.hpBefore, atk.kBefore)); ovArena.play(atk);
+  ovTimer = setTimeout(function () { if (ovArena) { ovArena.destroy(); ovArena = null; } el.hidden = true; el.innerHTML = ''; }, reduced() ? 1500 : 2900);
+}
+function bestCandidate() {
+  var c = [readBest(), bestRemote].filter(function (b) { return b && b.v === 1 && (b.resetAt || 0) >= (S.resetAt || 0) && (b.xp || 0) > (S.xp || 0); });
+  c.sort(function (a, b) { return (b.xp || 0) - (a.xp || 0); });
+  return c[0] || null;
+}
+/* update 20: one-tap backups (copy a save code, download a file, load one back) */
+function saveCode() { var j = JSON.stringify(S); try { return 'WQB1.' + btoa(unescape(encodeURIComponent(j))); } catch (e) { return ''; } }
+function readSaveCode(txt) {
+  txt = (txt || '').trim(); var j = null;
+  try { if (txt.indexOf('WQB1.') === 0) j = JSON.parse(decodeURIComponent(escape(atob(txt.slice(5))))); else j = JSON.parse(txt); } catch (e) { return null; }
+  return j && j.v === 1 ? j : null;
+}
+function savePanel() {
+  var li = levelInfo(S.xp);
+  return '<section class="panel" id="backup"><div class="sec-head"><h2>💾 Save &amp; backup</h2><span class="sub">Level ' + li.level + ' · ' + S.xp + ' XP · ' + S.gold + ' G</span></div>' +
+    '<p class="sub" style="font-size:13px;margin-top:6px">Your game already saves itself to your account and syncs across devices. Make a backup before big changes, or to move your progress to a new version of the game.</p>' +
+    '<div class="wacts" style="margin-top:10px"><button class="btn small" data-act="bkcopy">Copy save code</button><button class="btn ghost small" data-act="bkfile">Download backup file</button></div>' +
+    '<details style="margin-top:10px"><summary class="sub" style="cursor:pointer;font-size:13px">Load a backup</summary><textarea id="bkin" rows="3" style="width:100%;margin-top:8px;font:12px monospace" placeholder="Paste a save code here, or pick a backup file below"></textarea>' +
+    '<div class="wacts" style="margin-top:6px"><input type="file" id="bkfilein" accept=".json,.txt,application/json"><button class="btn small" data-act="bkload">Load backup</button></div>' +
+    '<p class="sub" id="bkmsg" style="font-size:12px;color:var(--muted);margin-top:4px">Loading replaces your current progress on every device. Tap twice to confirm.</p></details></section>';
+}
+var bkArm = 0;
+function bkCopy() {
+  var code = saveCode(); if (!code) return;
+  var done = function () { toast('Save code copied! Keep it in Notes, LINE Keep or Google Drive.'); S.lastBackup = Date.now(); persist(); };
+  try { navigator.clipboard.writeText(code).then(done, function () { fallback(); }); } catch (e) { fallback(); }
+  function fallback() { var ta = document.getElementById('bkin'); if (ta) { ta.closest('details').open = true; ta.value = code; ta.select(); } toast('Select all the text in the box and copy it.'); }
+}
+async function bkFile() {
+  var name = 'wave-quest-backup-' + todayStr() + '.json', data = JSON.stringify(S);
+  try { var dl = window.claude && (await claude.use('downloads')); if (dl) { await dl.save({ filename: name, data: data }); S.lastBackup = Date.now(); persist(); toast('Backup file saved: ' + name); return; } } catch (e) { if (e && e.code === 'dismissed') return; }
+  bkCopy();
+}
+function bkLoad() {
+  var ta = document.getElementById('bkin'), msg = document.getElementById('bkmsg'), j = readSaveCode(ta && ta.value);
+  if (!j) { if (msg) msg.textContent = 'That doesn’t look like a Wave’s Quest Board save. Paste the whole code (it starts with WQB1.) or pick the backup file.'; return; }
+  if (Date.now() - bkArm > 6000) { bkArm = Date.now(); if (msg) msg.textContent = 'Ready: level ' + levelInfo(j.xp || 0).level + ', ' + (j.xp || 0) + ' XP, ' + (j.gold || 0) + ' G. Tap “Load backup” again to replace your current progress.'; return; }
+  bkArm = 0; keepBest && keepBest(); S = hydrate(j); S.savedAt = Date.now(); S.resetAt = Math.max(S.resetAt || 0, Date.now()); persist(); settle(); render(); toast('Backup loaded: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.');
+}
+function restorePanel() {
+  var b = bestCandidate(); if (!b) return '';
+  return '<section class="panel" style="border-color:var(--good)"><div class="sec-head"><h2>Backup found</h2></div><p style="margin-top:8px">A save with more progress exists: level ' + levelInfo(b.xp || 0).level + ', ' + (b.xp || 0) + ' XP, ' + (b.gold || 0) + ' G (saved ' + esc(new Date(b.savedAt || 0).toLocaleString()) + '). Your current save is level ' + levelInfo(S.xp).level + ', ' + S.xp + ' XP.</p><div class="acts" style="margin-top:10px"><button class="btn" data-act="restorebest">Restore the backup</button></div></section>';
+}
+function proofWall() {
+  var items = S.proof.length ? '<ul class="proof">' + S.proof.map(function (p) { return '<li><span class="pd">' + esc(shortDate(p.d)) + '</span>' + esc(p.t) + '</li>'; }).join('') + '</ul>' : '<p class="empty">Nothing yet. Post, build, earn, share or finish a Forge rung and it lands here automatically.</p>';
+  var cnt = {}; Object.keys(S.debriefs).forEach(function (k) { var r = S.debriefs[k]; cnt[r] = (cnt[r] || 0) + 1; });
+  var why = Object.keys(cnt).length ? '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:12px">Why days get missed: ' + REASONS.filter(function (r) { return cnt[r[0]]; }).map(function (r) { return r[1] + ' ×' + cnt[r[0]]; }).join(' · ') + '</p>' : '';
+  return '<section class="panel"><div class="sec-head"><h2>Proof Wall</h2><span class="sub">' + S.proof.length + ' receipt' + (S.proof.length === 1 ? '' : 's') + ' of your potential</span></div>' +
+    '<div class="forge-new" style="margin-top:12px"><input type="text" id="proofText" maxlength="120" placeholder="Did something real? Add it (e.g. fixed a friend’s phone charger)" aria-label="Add to Proof Wall"><button class="btn ghost" data-act="proof-add">Add proof</button></div>' +
+    '<div style="margin-top:12px">' + items + '</div>' + why + '</section>';
+}
+function trophyWall() {
+  var n = Object.keys(S.trophies).length;
+  var cells = BOSSES.map(function (b) {
+    var tro = S.trophies[b.id], r = RBY[b.trophy];
+    return '<div class="troph' + (tro ? ' got' : '') + '"><canvas class="tcv" width="64" height="64" data-boss="' + b.id + '" data-got="' + (tro ? 1 : 0) + '" aria-hidden="true"></canvas>' +
+      '<div class="tn">' + esc(b.name.replace('The ', '')) + '</div>' +
+      '<div class="tr">' + (tro ? esc(r.name) : 'Trophy: ???') + '</div>' +
+      '<div class="tb">' + (tro ? 'Defeated' + (tro.n > 1 ? ' ×' + tro.n : '') : 'Not yet defeated') + '</div></div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Trophy Wall</h2><span class="sub">' + n + ' / ' + BOSSES.length + ' bosses defeated</span></div><div class="troph-grid" style="margin-top:12px">' + cells + '</div></section>';
+}
+function drawTrophies() {
+  document.querySelectorAll('canvas.tcv').forEach(function (c) {
+    var b = BOSS_BY[c.getAttribute('data-boss')], got = c.getAttribute('data-got') === '1', g = c.getContext('2d'), src = bossSprite(b);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 64);
+    g.drawImage(got ? src : silhouette('b:' + b.id, src, '#2a3148'), 0, 0);
+  });
+}
+
+/* ---------- update 11: relic icons, armor, worlds ---------- */
+var ICON_PAL = {'w':'#ffffff','l':'#d8dde6','g':'#9aa3b2','d':'#5a6272','x':'#2a2a38','y':'#f6d7a8','b':'#c0844a','n':'#6b4220','Y':'#ffe27a','G':'#f2b52e','O':'#a8701a','R':'#ff6a5f','r':'#d8382f','m':'#8a1a20','B':'#8fc4ff','u':'#3a78e0','U':'#1e3f8a','E':'#a8ff8a','e':'#3ab84a','v':'#1e6a2a','P':'#d9a8ff','p':'#9a5ae0','q':'#5a2a90','c':'#7ff6ff','C':'#1a9ac0','f':'#ffb04a','F':'#e0641a','k':'#ffaad6','K':'#e0407a','s':'#f0e6d0'};
+var RELIC_ICONS = WQ_ART.RELIC_ICONS;
+var ARMOR_ICONS = {'helmet':['................','.....oooo.......','....o4444o......','...o433332o.....','..o43333332o....','..o43333332o....','..o4333kk32o....','..o433kkkk2o....','..o43355552o....','..o432ooo32o....','..o432o.o32o....','...o2o...o2o....','....o.....o.....','................','................','................'],'breastplate':['................','....oo....oo....','...o44oooo44o...','..o4335555334o..','..o43333333342o.','..o4333553332o..','..o4333553332o..','..o4333333332o..','...o43333332o...','...o43333332o...','...o43355332o...','....o444442o....','.....oooooo.....','................','................','................'],'belt':['................','................','................','................','..oooooooooooo..','.o444444444444o.','.o333335553333o.','.o333335k53333o.','.o222225552222o.','..oooooooooooo..','................','................','................','................','................','................'],'boots':['................','.....oooo.......','....o4444o......','....o4332o......','....o4332o......','....o4332o......','....o4332o......','....o43332o.....','....o433332o....','....o4333332o...','....o55555555o..','....o22222222o..','.....oooooooo...','................','................','................'],'shield':['................','...oooooooooo...','..o4444444444o..','..o4333553332o..','..o4333553332o..','..o4355555532o..','..o4333553332o..','..o4333553332o..','...o43355332o...','...o43333332o...','....o433332o....','.....o4332o.....','......o42o......','.......oo.......','................','................']};
+var _pix = {};
+function pixSvg(key, rows, pal, cls) {
+  var k = key + '|' + (cls || ''); if (_pix[k]) return _pix[k];
+  var by = {};
+  rows.forEach(function (r, y) { for (var x = 0; x < r.length; x++) { var c = pal[r[x]]; if (r[x] === '.' || !c) continue; (by[c] = by[c] || []).push('<rect x="' + x + '" y="' + y + '" width="1" height="1"/>'); } });
+  return (_pix[k] = '<svg class="' + (cls || '') + '" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' + Object.keys(by).map(function (c) { return '<g fill="' + c + '">' + by[c].join('') + '</g>'; }).join('') + '</svg>');
+}
+function relicIcon(r, cls) {
+  if (!r) return icon('gem', cls);
+  var rows = RELIC_ICONS[r.id]; if (!rows) return icon(r.shape, cls);
+  return pixSvg('r:' + r.id, rows, Object.assign({ o: '#1a1420' }, ICON_PAL), cls);
+}
+
+/* armor (update 17): 5 slots x 6 classes x 6 rarities = 180 pieces, forged from blueprints like weapons. Plus the special Armor of God. */
+var ASLOTS = ['helmet', 'breastplate', 'belt', 'boots', 'shield'];
+var ASLOT_LABEL = { helmet: 'Helmet', breastplate: 'Breastplate', belt: 'Belt', boots: 'Boots', shield: 'Shield' };
+var ARAR = ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'];
+var AF = { common: [0.05, 0.03], uncommon: [0.09, 0.05], rare: [0.14, 0.08], epic: [0.2, 0.11], legend: [0.28, 0.15], mythic: [0.4, 0.22] };
+var ASERIES = {
+  F: { common: 'Acolyte’s', uncommon: 'Temple Guard', rare: 'Levite', epic: 'Nazirite', legend: 'Cherubim', mythic: 'Seraphim' },
+  B: { common: 'Shepherd Boy’s', uncommon: 'Peniel Wrestler’s', rare: 'Goliath’s Bronze', epic: 'Samson’s', legend: 'Mighty Men’s', mythic: 'Lion of Judah' },
+  M: { common: 'Apprentice’s', uncommon: 'Breadboard', rare: 'Circuit-Weave', epic: 'Oscilloscope', legend: 'Daniel’s Scholar', mythic: 'Urim' },
+  C: { common: 'Carpenter’s', uncommon: 'Woodworker’s', rare: 'Bronzesmith’s', epic: 'Bezalel’s', legend: 'Hiram’s Temple', mythic: 'Ark-Builder’s' },
+  K: { common: 'Bandage', uncommon: 'Samaritan’s', rare: 'Physician Luke’s', epic: 'Bethesda', legend: 'Balm of Gilead', mythic: 'Tree of Life' },
+  T: { common: 'Peddler’s', uncommon: 'Tentmaker’s', rare: 'Lydia’s Purple', epic: 'Joseph’s Granary', legend: 'Solomon’s Gold', mythic: 'Ophir' }
+};
+var ANOUN = { helmet: 'Helm', breastplate: 'Breastplate', belt: 'Belt', boots: 'Boots', shield: 'Shield' };
+var CLS_RAMP = { F: ['#6a6a7a', '#c8ccd8', '#eef0f8', '#ffffff'], B: ['#5a1414', '#a82a2a', '#e05a4a', '#ffb0a0'], M: ['#10305a', '#2a6ad8', '#6aa8ff', '#d0e6ff'],
+  C: ['#5a3410', '#b8692a', '#e8a060', '#ffe0b8'], K: ['#6a2a4a', '#d0709a', '#f6b0cc', '#fff0f6'], T: ['#4a2a6a', '#8a4ad0', '#c08af0', '#f0dcff'] };
+var CPERK = { F: ['xpR', 'F', 1], B: ['dmgRed', null, 0.5], M: ['idleSpd', null, 1], C: ['idleDmg', null, 1], K: ['maxHp', null, 1], T: ['idleGold', null, 1] };
+var PERKF = { common: 0.02, uncommon: 0.03, rare: 0.045, epic: 0.06, legend: 0.08, mythic: 0.11 };
+var COMBOS = {
+  F: { name: 'Paladin’s Oath', n3: [['xpR', 'F', 0.1]], n5: [['xpAll', null, 0.05], ['resAll', null, 0.1]] },
+  B: { name: 'Brawler’s Grit', n3: [['dmgRed', null, 0.06]], n5: [['maxHp', null, 0.2], ['dmgRed', null, 0.06]] },
+  M: { name: 'Tech Overclock', n3: [['idleSpd', null, 0.08]], n5: [['xpR', 'M', 0.15], ['idleSpd', null, 0.07]] },
+  C: { name: 'Engineer’s Precision', n3: [['idleDmg', null, 0.1]], n5: [['xpR', 'C', 0.15], ['silverDrop', null, 0.2]] },
+  K: { name: 'Medic’s Mercy', n3: [['maxHp', null, 0.15]], n5: [['xpR', 'K', 0.15], ['partDrop', null, 0.15]] },
+  T: { name: 'Merchant’s Fortune', n3: [['idleGold', null, 0.15]], n5: [['goldAll', null, 0.1], ['xpR', 'T', 0.1]] }
+};
+var ASETS = { aog: { name: 'Armor of God', r: 'mythic', forge: true, ramp: ['#8a7a4a', '#e8e2c8', '#ffffff', '#ffffff'], names: ['Helmet of Salvation', 'Breastplate of Righteousness', 'Belt of Truth', 'Shoes of the Gospel of Peace', 'Shield of Faith'], b2: [['resAll', null, 0.1]], b4: [['eliteDmg', null, 0.4], ['xpR', 'F', 0.1]], lore: 'Put on the whole armour of God. (Ephesians 6:11)' } };
+var AOG_VERSE = { belt: 'Having your loins girt about with truth. (Ephesians 6:14)', breastplate: 'Having on the breastplate of righteousness. (Ephesians 6:14)', boots: 'Your feet shod with the preparation of the gospel of peace. (Ephesians 6:15)', shield: 'Above all, taking the shield of faith. (Ephesians 6:16)', helmet: 'And take the helmet of salvation. (Ephesians 6:17)' };
+var ARM_MAT = { helm: 'helmet', steel: 'breastplate', paul: 'breastplate', arm: 'breastplate', vamb: 'breastplate', gorget: 'breastplate', greave: 'boots', knee: 'boots', shield: 'shield', leather: 'belt' };
+var AROLL = [{ common: 65, uncommon: 28, rare: 7 }, { common: 40, uncommon: 35, rare: 20, epic: 5 }, { common: 20, uncommon: 30, rare: 30, epic: 17, legend: 3 }, { common: 8, uncommon: 22, rare: 32, epic: 28, legend: 9, mythic: 1 }, { uncommon: 15, rare: 30, epic: 33, legend: 18, mythic: 4 }, { uncommon: 5, rare: 20, epic: 35, legend: 30, mythic: 10 }, { rare: 10, epic: 35, legend: 40, mythic: 15 }, { epic: 30, legend: 45, mythic: 25 }];
+var ASHOP = { common: 240, uncommon: 960, rare: 2880, epic: 6000, legend: 12000, mythic: 24000 }, APARTS = ['Frame', 'Plates', 'Lining', 'Emblem'];
+var ARMORS = []; ASLOTS.forEach(function (sl) { Object.keys(R).forEach(function (k) { ARAR.forEach(function (r) { ARMORS.push(sl + ':' + k + ':' + r); }); }); });
+function isAog(id) { return /:aog$/.test(id); }
+function aSlot(id) { return id.split(':')[0]; }
+function aCls(id) { return isAog(id) ? 'F' : id.split(':')[1]; }
+function aRar(id) { return isAog(id) ? 'mythic' : id.split(':')[2] || 'common'; }
+function aSet(id) { return isAog(id) ? 'aog' : aCls(id); }
+function aName(id) { if (isAog(id)) return ASETS.aog.names[ASLOTS.indexOf(aSlot(id))]; var p = id.split(':'); return (ASERIES[p[1]] || {})[p[2]] + ' ' + ANOUN[p[0]]; }
+function aRamp(id) { return isAog(id) ? ASETS.aog.ramp : CLS_RAMP[aCls(id)]; }
+function armorStats(id, lvl) {
+  var sl = aSlot(id), r = aRar(id), f = AF[r], up = 1 + 0.06 * ((lvl || 1) - 1), m = f[0] * up, fx = [];
+  if (sl === 'helmet') fx.push(['resSteal', null, m]);
+  if (sl === 'breastplate') fx.push(['dmgRed', null, m * 0.5]);
+  if (sl === 'belt') fx.push(['resPoison', null, m]);
+  if (sl === 'boots') { fx.push(['resFrost', null, m]); fx.push(['idleSpd', null, m * 0.15]); }
+  if (sl === 'shield') fx.push(['resFire', null, Math.min(0.9, m * 1.33)]);
+  fx.push(['maxHp', null, f[1] * up]);
+  var pk = !isAog(id) && CPERK[aCls(id)]; if (pk) fx.push([pk[0], pk[1], PERKF[r] * pk[2] * up]);
+  return fx;
+}
+function armorIcon(id, cls) {
+  var rp = aRamp(id), r = aRar(id), pal = { o: '#1a1420', k: '#1a1420', '1': rp[0], '2': rp[1], '3': rp[2], '4': rp[3], '5': isAog(id) ? '#ffd23d' : WTIER[r].col };
+  return pixSvg('a:' + id, ARMOR_ICONS[aSlot(id)], pal, cls);
+}
+function ensureArmor() {
+  if (!S.armor) S.armor = { own: {}, eq: {}, frag: {} };
+  if (!S.armor.bp) S.armor.bp = {}; if (!S.armor.parts) S.armor.parts = {};
+  if (!S.armorMig) {
+    var map = { ag1: 'belt', ag2: 'breastplate', ag3: 'boots', ag4: 'shield', ag5: 'helmet' };
+    Object.keys(map).forEach(function (k) { var n = S.parts[k] || 0; if (n) { S.armor.frag[map[k]] = Math.max(S.armor.frag[map[k]] || 0, n); delete S.parts[k]; } });
+    delete S.parts.ag6; S.equip = S.equip.map(function (id) { return id && /^ag\d$/.test(id) ? null : id; }); S.armorMig = 1;
+  }
+  if (S.armorMig < 3) {
+    // update 17: the old named sets are refunded as Gold and XP; the Armor of God stays
+    var oldR = { shepherd: 'common', fisherman: 'common', carpenter: 'uncommon', pilgrim: 'uncommon', bronze: 'rare', levite: 'rare', gideon: 'epic', bezalel: 'epic', solomon: 'legend', david: 'legend', seraph: 'mythic', common: 'common', rare: 'rare', epic: 'epic', legend: 'legend', mystical: 'mythic' };
+    var g = 0, x = 0, n = 0, own = {}, eq = {};
+    Object.keys(S.armor.own).forEach(function (id) {
+      var p = id.split(':'); if (p.length === 2 && p[1] === 'aog') { own[id] = S.armor.own[id]; return; }
+      if (p.length === 3) { own[id] = S.armor.own[id]; return; }
+      var rr = BP_DUP[oldR[p[1]] || 'common'], lv = S.armor.own[id] || 1; g += rr[0] * lv; x += rr[1] * lv; n++;
+    });
+    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && own[id]) eq[sl] = id; });
+    S.armor.own = own; S.armor.eq = eq; S.armorMig = 3;
+    if (n) { S.gold += g; addXp(x, 'F'); S.armorRefund = { n: n, g: g, x: x }; log('Armory rebuilt: ' + n + ' old armor pieces refunded for ' + g + ' G and ' + x + ' XP'); }
+  }
+  return S.armor;
+}
+function hasABp(id) { var A = ensureArmor(); return !!(A.bp[id] || A.own[id]) || aRar(id) === 'common'; }
+function giveArmor(id) {
+  var A = ensureArmor();
+  if (isAog(id)) { A.own[id] = A.own[id] || 1; return aName(id); }
+  if (hasABp(id)) { var dp = BP_DUP[aRar(id)], gg = Math.round(dp[0] * 0.5), xx = Math.round(dp[1] * 0.5); S.gold += gg; addXp(xx, aCls(id)); return aName(id) + ' blueprint (duplicate): +' + gg + ' G, +' + xx + ' XP'; }
+  A.bp[id] = 1; return 'Armor blueprint: ' + aName(id) + ' (' + WTIER[aRar(id)].label + ')';
+}
+function rollArmor(boost) {
+  var r = rollFrom(AROLL[Math.min(AROLL.length - 1, worldN() - 1 + (boost || 0))]);
+  return rand(ASLOTS) + ':' + rand(Object.keys(R)) + ':' + r;
+}
+function aLock(id) {
+  var r = aRar(id), L = levelInfo(S.xp).level, prev = ARAR[ARAR.indexOf(r) - 1], A = ensureArmor();
+  if (!hasABp(id)) return 'Blueprint not found yet';
+  if (L < WSHOP[r].lv) return 'Requires level ' + WSHOP[r].lv;
+  if (prev && !Object.keys(A.own).some(function (o) { return !isAog(o) && aSlot(o) === aSlot(id) && aRar(o) === prev; })) return 'Own a ' + WTIER[prev].label + ' ' + ASLOT_LABEL[aSlot(id)] + ' first';
+  return '';
+}
+function forgeArmor(id) {
+  var A = ensureArmor(); if (A.own[id] || isAog(id) || aLock(id)) return;
+  var p = ASHOP[aRar(id)] / 4; if (S.gold < p) return;
+  var n = (A.parts[id] || 0) + 1; S.gold -= p; A.parts[id] = n;
+  if (n >= 4) { delete A.parts[id]; A.own[id] = 1; if (!A.eq[aSlot(id)]) A.eq[aSlot(id)] = id; log('Forged ' + aName(id)); persist(); render(); toast('All 4 parts forged: ' + aName(id) + ' is yours!'); beep(3); return; }
+  persist(); render(); toast(APARTS[n - 1] + ' forged (' + n + '/4) for ' + aName(id)); beep(2);
+}
+function upArmor(id) { var A = ensureArmor(), l = A.own[id] || 0; if (!l || l >= 10) return; var c = wupCost(l), g = Math.round(c.g * 0.6); if (S.gold < g || S.idle.silver < c.s) return; S.gold -= g; S.idle.silver -= c.s; A.own[id] = l + 1; persist(); render(); toast(aName(id) + ' upgraded to +' + l + '!'); beep(2); }
+function aogFrag(n) {
+  var A = ensureArmor(), open = ASLOTS.filter(function (sl) { return !A.own[sl + ':aog']; }); if (!open.length) { S.gold += 20; return 'Armor of God complete: +20 G'; }
+  var sl = rand(open), nm = ASETS.aog.names[ASLOTS.indexOf(sl)]; A.frag[sl] = (A.frag[sl] || 0) + n;
+  if (A.frag[sl] >= 20) { A.own[sl + ':aog'] = 1; log('Armor of God forged: ' + nm); return nm + ' forged!'; }
+  return nm + ' +' + n + ' (' + A.frag[sl] + '/20)';
+}
+function aogSet() { var A = ensureArmor(); return ASLOTS.every(function (sl) { return A.eq[sl] === sl + ':aog'; }); }
+function setCounts() { var A = ensureArmor(), c = {}; ASLOTS.forEach(function (sl) { var id = A.eq[sl]; if (id && A.own[id]) c[aSet(id)] = (c[aSet(id)] || 0) + 1; }); return c; }
+function kmax() { return Math.round(KHP * (1 + buffs().maxHp)); }
+
+/* worlds: beat the weekly raid boss to march to the next one */
+/* update 19: painted backdrops. 6 worlds x (day, night, guardian, boss), pre-rendered once, crisp pixels. */
+var SCENE_CACHE = {};
+function sceneHx(a, b, f) {
+  var pa = [1, 3, 5].map(function (i) { return parseInt(a.substr(i, 2), 16); }), pb = [1, 3, 5].map(function (i) { return parseInt(b.substr(i, 2), 16); });
+  return '#' + pa.map(function (v, i) { return ('0' + Math.round(v + (pb[i] - v) * f).toString(16)).slice(-2); }).join('');
+}
+function paintScene(wi, mode) {
+  var key = wi + ':' + mode; if (SCENE_CACHE[key]) return SCENE_CACHE[key];
+  var W = 320, H = 128, F = 116, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  var g = cv.getContext('2d'), night = mode === 'night';
+  var R = function (x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  var px = function (x, y, c) { R(x, y, 1, 1, c); };
+  var sky = function (cols) { // banded sky with a dithered seam between bands, like old console games
+    var n = cols.length, bh = F / n;
+    for (var i = 0; i < n; i++) { R(0, i * bh, W, bh + 1, cols[i]); if (i) for (var x = (i % 2); x < W; x += 2) px(x, Math.round(i * bh) - 1, cols[i]); }
+  };
+  var tri = function (cx, base, hw, h, c, shade) {
+    for (var i = 0; i <= h; i++) { var w = Math.round(hw * i / h); R(cx - w, base - h + i, w * 2 + 1, 1, c); if (shade) R(cx + 1, base - h + i, w, 1, shade); }
+  };
+  var ell = function (cx, cy, rx, ry, c) { for (var y = -ry; y <= ry; y++) { var w = Math.round(rx * Math.sqrt(1 - (y * y) / (ry * ry))); R(cx - w, cy + y, w * 2 + 1, 1, c); } };
+  var ridge = function (base, amp, f1, f2, ph, c) { for (var x = 0; x < W; x++) { var y = base - amp * (0.6 * Math.sin(x * f1 + ph) + 0.4 * Math.sin(x * f2 + ph * 2)); R(x, y, 1, F - y + 1, c); } };
+  var sun = function (x, y, r, c, glow) { g.globalAlpha = 0.18; ell(x, y, r + 6, r + 6, glow); g.globalAlpha = 0.3; ell(x, y, r + 3, r + 3, glow); g.globalAlpha = 1; ell(x, y, r, r, c); };
+  var moon = function (x, y, r, c, skyc) { g.globalAlpha = 0.15; ell(x, y, r + 5, r + 5, c); g.globalAlpha = 1; ell(x, y, r, r, c); ell(x + Math.round(r * 0.55), y - 1, r, r, skyc); };
+  var palm = function (x, base, h, c, leaf) {
+    for (var i = 0; i < h; i++) R(x + Math.round(Math.sin(i / h * 1.4) * 3), base - i, 2, 1, c);
+    var tx = x + Math.round(Math.sin(1.4) * 3), ty = base - h;
+    [[-9, 3], [-6, -2], [0, -4], [6, -2], [9, 3], [-4, 5], [4, 5]].forEach(function (d) { for (var k = 0; k <= 8; k++) { var f = k / 8; R(tx + d[0] * f, ty + d[1] * f + f * f * 3, 2, 1, leaf); } });
+  };
+  var wall = function (x0, x1, top, c, lite, dark) {
+    R(x0, top, x1 - x0, F - top + 1, c); R(x0, top, x1 - x0, 1, lite);
+    for (var x = x0; x < x1; x += 6) R(x, top - 3, 3, 3, c);
+    for (var y = top + 4; y < F; y += 4) for (var xx = x0 + ((y / 4) % 2 ? 0 : 4); xx < x1; xx += 8) R(xx, y, 1, 3, dark);
+  };
+  var torch = function (x, y) { R(x, y, 1, 4, '#3a2410'); R(x - 1, y - 3, 3, 3, '#ff8a2b'); px(x, y - 4, '#ffd23d'); g.globalAlpha = 0.18; ell(x, y - 2, 6, 6, '#ffb040'); g.globalAlpha = 1; };
+  var tents = function (y, c, d) { [[30, 5], [52, 4], [70, 6], [246, 5], [268, 4], [292, 5]].forEach(function (t) { tri(t[0], y, t[1], t[1] + 1, c, d); }); };
+  var ground = function (top, line, speck) { R(0, F, W, H - F, top); R(0, F, W, 1, line); for (var x = 3; x < W; x += 11) px(x, F + 3 + (x % 5), speck), px(x + 5, F + 7 + (x % 3), speck); };
+  var stars0 = function (n, c) { for (var i = 0; i < n; i++) px((i * 97) % W, (i * 53) % 60, c); };
+
+  var w = wi + 1;
+  if (w === 1) { // EGYPT: pyramids, dunes, palms, the Nile
+    if (mode === 'day') { sky(['#4a90d0', '#6aa8dc', '#8cc0e0', '#b8d4dc', '#e8d8b0', '#f6d090']); sun(258, 26, 9, '#fff6c0', '#ffe080'); }
+    else if (night) { sky(['#0a0a24', '#141838', '#1e2448', '#2a2c58', '#3a3060', '#503a68']); stars0(30, '#8890c0'); moon(254, 22, 7, '#f0ecd0', '#141838'); }
+    else if (mode === 'guard') { sky(['#2a0a14', '#4a1420', '#7a2420', '#a83a20', '#d0602a', '#e88a3a']); sun(160, 70, 18, '#ffb04a', '#ff6a2a'); }
+    else { sky(['#0a0208', '#1a0410', '#2a0814', '#3a0c14', '#521414', '#6a1a14']); ell(160, 28, 12, 12, '#a81a1a'); g.globalAlpha = 0.25; ell(160, 28, 20, 20, '#ff2a2a'); g.globalAlpha = 1; }
+    var far = night ? '#2a2448' : mode === 'day' ? '#d8b888' : mode === 'guard' ? '#7a3424' : '#2a0c12', farD = night ? '#1a1834' : mode === 'day' ? '#b89060' : mode === 'guard' ? '#5a2018' : '#1a060a';
+    tri(90, 92, 30, 30, far, farD); tri(140, 92, 20, 20, far, farD); tri(228, 94, 36, 36, far, farD);
+    if (mode === 'guard' || mode === 'boss') { [[118, 34], [202, 34]].forEach(function (o) { R(o[0], 92 - o[1], 6, o[1], farD); tri(o[0] + 3, 92 - o[1], 3, 3, farD); }); torch(116, 70); torch(210, 70); }
+    if (mode === 'boss') { R(146, 50, 28, 42, '#1a060a'); ell(160, 48, 12, 10, '#1a060a'); R(150, 60, 4, 4, '#ff3b3b'); R(166, 60, 4, 4, '#ff3b3b'); }
+    ridge(100, 5, 0.03, 0.07, 1, night ? '#2a2040' : mode === 'day' ? '#e0b878' : mode === 'guard' ? '#8a4a2a' : '#30100e');
+    if (mode === 'day' || night) R(0, 104, W, 3, night ? '#2a3a6a' : '#4a9ac0'), R(0, 104, W, 1, night ? '#4a5a8a' : '#8ad0e8');
+    ridge(110, 3, 0.05, 0.11, 3, night ? '#3a2a40' : mode === 'day' ? '#d8a868' : mode === 'guard' ? '#6a3220' : '#22080a');
+    var trunk = night ? '#1a1420' : mode === 'boss' ? '#0e0408' : '#5a3a1a', lf = night ? '#1a3020' : mode === 'boss' ? '#120608' : mode === 'guard' ? '#3a2a14' : '#2a7a3a';
+    palm(14, 112, 26, trunk, lf); palm(302, 112, 22, trunk, lf); palm(184, 106, 14, trunk, lf);
+    ground(night ? '#3a2c34' : mode === 'day' ? '#c89a58' : mode === 'guard' ? '#5a2a1a' : '#2a0c0c', night ? '#5a4a50' : mode === 'day' ? '#e8c080' : '#8a4a2a', night ? '#2a1e24' : '#9a7040');
+  }
+  if (w === 2) { // THE WILDERNESS: mesas, Sinai, Israel's tents; pillar of cloud by day, pillar of fire by night
+    if (mode === 'day') { sky(['#5a9ad8', '#7ab0dc', '#a0c4d8', '#c8d0c0', '#e0c8a0', '#e8b880']); }
+    else if (night) { sky(['#08081c', '#10102c', '#1a1838', '#241e40', '#302440', '#3a2a40']); stars0(40, '#a0a8d0'); }
+    else if (mode === 'guard') { sky(['#1a0808', '#3a1008', '#6a2008', '#a03a10', '#d06018', '#f09030']); }
+    else { sky(['#06060e', '#0e0e1a', '#161624', '#1e1c2a', '#28222c', '#322a2c']); }
+    var mz = night ? '#2a2034' : mode === 'day' ? '#b07a50' : mode === 'guard' ? '#7a2a14' : '#1a1418', mzD = night ? '#1a1424' : mode === 'day' ? '#8a5a38' : mode === 'guard' ? '#5a1a0a' : '#100c10';
+    tri(250, 98, 44, 46, mz, mzD); if (mode === 'boss') { g.globalAlpha = 0.5; ell(250, 50, 30, 8, '#3a3a4a'); g.globalAlpha = 1; }
+    [[20, 70, 40], [96, 78, 34]].forEach(function (m) { R(m[0], m[1], m[2], 98 - m[1], mz); R(m[0] + m[2] - 8, m[1], 8, 98 - m[1], mzD); R(m[0], m[1], m[2], 1, mode === 'day' ? '#d09a68' : mz); });
+    if (mode === 'day') { for (var i = 0; i < 9; i++) ell(186 + (i % 2) * 3, 92 - i * 8, 6 + (i % 3), 5, i % 2 ? '#f0f0f0' : '#dcdce4'); }
+    if (night) { for (var j = 0; j < 9; j++) { ell(186 + (j % 2) * 2, 92 - j * 8, 5 + (j % 3), 5, j % 2 ? '#ff7a1a' : '#ffb030'); } g.globalAlpha = 0.07; ell(186, 60, 14, 42, '#ff8a2a'); g.globalAlpha = 1; }
+    if (mode === 'guard') { R(160, 56, 2, 46, '#c08040'); R(150, 60, 22, 2, '#c08040'); for (var s = 0; s < 6; s++) R(156 + (s % 2) * 6, 62 + s * 6, 6, 3, '#e0a050'); }
+    if (mode === 'boss') { g.globalAlpha = 0.18; ell(160, 76, 30, 20, '#ffb020'); g.globalAlpha = 1; R(144, 86, 32, 12, '#3a2a20'); R(144, 86, 32, 1, '#5a4a30'); ell(162, 78, 11, 5, '#ffd23d'); R(156, 81, 2, 5, '#e0a820'); R(168, 81, 2, 5, '#e0a820'); ell(150, 73, 4, 3, '#ffd23d'); R(147, 69, 1, 2, '#fff0a0'); R(152, 69, 1, 2, '#fff0a0'); R(173, 76, 3, 1, '#e0a820'); px(148, 73, '#3a2a20'); }
+    ridge(104, 4, 0.04, 0.09, 2, night ? '#2a2030' : mode === 'day' ? '#c89068' : mode === 'guard' ? '#5a1c0e' : '#18141a');
+    if (mode !== 'boss') tents(108, night ? '#4a3a40' : mode === 'day' ? '#e8d8b8' : '#8a4a2a', night ? '#2a2028' : '#a89070');
+    ground(night ? '#3a2a30' : mode === 'day' ? '#a87048' : mode === 'guard' ? '#4a1a0c' : '#1a1418', night ? '#5a4448' : '#d0905a', night ? '#2a1c22' : '#8a5a38');
+  }
+  if (w === 3) { // JERICHO: green plain, palms, the walled city
+    if (mode === 'day') sky(['#4a98e0', '#68b0e4', '#90c8e8', '#b8dce8', '#d8ecd8', '#e8f0c8']);
+    else if (night) { sky(['#060a1e', '#0c1430', '#121c3c', '#18264a', '#203056', '#2a3a5c']); stars0(36, '#9ab0d8'); moon(60, 22, 6, '#e8f0ff', '#0c1430'); }
+    else if (mode === 'guard') sky(['#1a1a2a', '#2a2a3a', '#4a3a3a', '#7a5040', '#a87050', '#c89060']);
+    else { sky(['#140a08', '#2a120c', '#3a1a10', '#5a2a14', '#7a3a18', '#9a5020']); }
+    ridge(98, 5, 0.025, 0.06, 4, night ? '#14223a' : mode === 'day' ? '#6aa060' : mode === 'guard' ? '#4a4a3a' : '#3a2010');
+    var wc = night ? '#3a3a4a' : mode === 'day' ? '#c8a878' : mode === 'guard' ? '#8a7058' : '#6a4028', wl = night ? '#5a5a6a' : '#e8c898', wd = night ? '#24242e' : '#9a7a50';
+    wall(120, 300, 72, wc, wl, wd); [[124, 56], [196, 50], [276, 58]].forEach(function (t) { wall(t[0], t[0] + 16, t[1], wc, wl, wd); });
+    R(204, 92, 14, 24, night ? '#1a1a24' : '#5a3a20'); ell(211, 92, 7, 6, night ? '#1a1a24' : '#5a3a20');
+    if (night || mode === 'guard') { torch(130, 70); torch(202, 66); torch(282, 72); }
+    if (mode === 'boss') { for (var cr = 0; cr < 5; cr++) { var cx = 150 + cr * 30; R(cx, 74 + cr % 3 * 6, 1, 18, '#1a0a06'); R(cx + 1, 84 + cr % 3 * 4, 4, 1, '#1a0a06'); } g.globalAlpha = 0.4; for (var d = 0; d < 7; d++) ell(130 + d * 26, 112, 14, 6, '#c8a070'); g.globalAlpha = 1; }
+    var tr = night ? '#14141e' : '#5a3a1a', lf3 = night ? '#10281e' : mode === 'boss' ? '#3a2a10' : '#2a8a3a';
+    palm(20, 112, 28, tr, lf3); palm(48, 110, 20, tr, lf3); palm(96, 112, 24, tr, lf3);
+    ridge(110, 2, 0.06, 0.13, 1, night ? '#1a2a2a' : mode === 'day' ? '#5a9a4a' : mode === 'guard' ? '#3a3a2a' : '#2a160a');
+    ground(night ? '#1e2a24' : mode === 'day' ? '#6a8a3a' : mode === 'guard' ? '#4a3a2a' : '#3a2010', night ? '#3a4a40' : '#9ab060', night ? '#141e18' : '#4a6a2a');
+  }
+  if (w === 4) { // BABYLON: ziggurat, Ishtar blue gate, hanging gardens
+    if (mode === 'day') sky(['#3a7ad0', '#5a94d8', '#80b0dc', '#a8c8d8', '#d0d8c8', '#e8d8b0']);
+    else if (night) { sky(['#04041a', '#0a0a2a', '#12123a', '#1a1a4a', '#24225a', '#302a60']); stars0(40, '#c0c8ff'); moon(40, 24, 7, '#fff0c0', '#0a0a2a'); }
+    else if (mode === 'guard') sky(['#0a0a2a', '#14143a', '#1e2050', '#283066', '#30407a', '#3a508a']);
+    else sky(['#1a0400', '#3a0a00', '#6a1a00', '#a03000', '#d05008', '#f08020']);
+    var zc = night ? '#2a2a48' : mode === 'day' ? '#c8a070' : mode === 'guard' ? '#2a3a6a' : '#3a1400', zd = night ? '#1a1a30' : mode === 'day' ? '#9a7448' : mode === 'guard' ? '#1a244a' : '#240a00';
+    for (var z = 0; z < 5; z++) { var zw = 90 - z * 16, zy = 98 - (z + 1) * 9; R(200 - zw / 2, zy, zw, 9, zc); R(200 + zw / 2 - 6, zy, 6, 9, zd); R(200 - zw / 2, zy, zw, 1, mode === 'day' ? '#e8c090' : zc); }
+    R(196, 38, 8, 15, zc); tri(200, 38, 4, 4, zd);
+    var gc = mode === 'boss' ? '#5a1a00' : night ? '#1a2a6a' : '#2a5ad0', gl = mode === 'boss' ? '#ffb020' : '#ffd23d';
+    R(60, 64, 56, 40, gc); R(76, 76, 24, 28, night || mode === 'boss' ? '#0a0a14' : '#1a1a2a'); ell(88, 76, 12, 9, night || mode === 'boss' ? '#0a0a14' : '#1a1a2a');
+    for (var gx = 62; gx < 114; gx += 7) R(gx, 60, 4, 4, gc); for (var a = 0; a < 3; a++) { R(64 + a * 18, 68, 6, 3, gl); R(66 + a * 18, 66, 2, 2, gl); }
+    if (mode === 'day' || night) for (var hg = 0; hg < 6; hg++) { R(128 + hg * 6, 88 - hg % 2 * 4, 4, 10 + hg % 3 * 3, night ? '#14301e' : '#3a8a3a'); }
+    if (mode === 'boss') { R(140, 70, 30, 34, '#2a0a00'); R(146, 78, 18, 20, '#ff8a1a'); R(149, 82, 12, 14, '#ffd23d'); g.globalAlpha = 0.3; ell(155, 86, 34, 26, '#ff6a00'); g.globalAlpha = 1; }
+    if (mode === 'guard') { for (var col = 0; col < 6; col++) { R(12 + col * 54, 20, 10, 96, '#1a244a'); R(12 + col * 54, 20, 10, 4, '#ffd23d'); } torch(40, 60); torch(280, 60); }
+    ground(night ? '#1e1e34' : mode === 'day' ? '#b89060' : mode === 'guard' ? '#1a2a5a' : '#2a0a00', night ? '#3a3a5a' : mode === 'guard' ? '#ffd23d' : '#e0b880', night ? '#14142a' : '#8a6a40');
+  }
+  if (w === 5) { // NINEVEH: the sea and the great city
+    if (mode === 'day') sky(['#3a8ad0', '#5aa4dc', '#80bce4', '#a8d4ec', '#c8e4ec', '#e0eee8']);
+    else if (night) { sky(['#020814', '#06101e', '#0a1a2a', '#0e2236', '#122a40', '#16324a']); stars0(36, '#a0c0e0'); moon(270, 24, 7, '#eaf4ff', '#06101e'); }
+    else if (mode === 'guard') { sky(['#0e1214', '#161c20', '#1e262a', '#263034', '#2e3a3e', '#364448']); }
+    else { sky(['#1a0408', '#2a080c', '#3a0c10', '#4a1014', '#5a1418', '#6a181c']); }
+    if (mode !== 'boss') {
+      var cc = night ? '#1a2a3a' : mode === 'day' ? '#b8a088' : '#2a3438';
+      [[150, 12, 18], [166, 10, 26], [180, 14, 20], [198, 8, 30], [210, 16, 16], [230, 10, 22]].forEach(function (b) { R(b[0], 86 - b[2], b[1], b[2], cc); });
+      R(140, 86, 110, 2, cc);
+      var sea = night ? ['#0a1a30', '#0e2440', '#123050'] : mode === 'day' ? ['#2a7ab0', '#3a92c4', '#5aaad4'] : ['#1a2a30', '#22343a', '#2a3e44'];
+      R(0, 88, W, 30, sea[0]); for (var wy = 90; wy < F; wy += 5) for (var wx = (wy * 7) % 13; wx < W; wx += 13) R(wx, wy, 6, 1, sea[2]);
+      if (mode === 'guard') { g.globalAlpha = 0.6; for (var cl = 0; cl < 6; cl++) ell(30 + cl * 55, 24 + (cl % 2) * 8, 34, 12, '#3a4448'); g.globalAlpha = 1; R(120, 30, 1, 20, '#e0f0ff'); R(121, 50, 3, 1, '#e0f0ff'); R(123, 50, 1, 18, '#e0f0ff'); }
+      R(0, 110, W, 6, night ? '#c8b890' : '#e0d0a0');
+    } else {
+      for (var rb = 0; rb < 7; rb++) { var rx = 20 + rb * 46; for (var yy = 0; yy < 90; yy++) R(rx + Math.round(Math.sin(yy / 30) * 6), yy, 5, 1, '#c8a8a0'); }
+      R(0, 0, W, 8, '#3a0a10'); g.globalAlpha = 0.25; ell(160, 70, 80, 40, '#ff6a6a'); g.globalAlpha = 1;
+      R(0, 96, W, 20, '#4a1018'); for (var wv = 0; wv < W; wv += 9) R(wv, 98 + (wv % 4), 5, 1, '#7a2a30');
+    }
+    ground(night ? '#3a3628' : mode === 'day' ? '#d8c088' : mode === 'guard' ? '#3a3a34' : '#5a1820', night ? '#5a5440' : '#f0dca8', night ? '#28261a' : '#a89060');
+  }
+  if (w === 6) { // ROME: aqueduct, columns, cypress; the Colosseum for big fights
+    if (mode === 'day') sky(['#4a8ad8', '#68a4e0', '#8cbce4', '#b4d4e4', '#d8e4e0', '#f0e8d0']);
+    else if (night) { sky(['#08061a', '#100c26', '#181432', '#201c3c', '#2a2244', '#342a4a']); stars0(36, '#c0b8e0'); moon(60, 22, 7, '#fff4e0', '#100c26'); }
+    else if (mode === 'guard') sky(['#3a2a1a', '#5a3a20', '#7a5028', '#9a6a34', '#c08a44', '#e0aa58']);
+    else { sky(['#100408', '#200810', '#300c14', '#401018', '#54141c', '#681a20']); }
+    if (mode === 'day' || night) {
+      var aq = night ? '#2a2638' : '#d8c8a8', aqd = night ? '#1a1828' : '#a89878';
+      R(0, 58, W, 6, aq); R(0, 58, W, 1, night ? '#3a364a' : '#f0e4c8');
+      for (var ax = 0; ax < W; ax += 24) { R(ax, 64, 6, 36, aq); R(ax + 5, 64, 1, 36, aqd); }
+      for (var bx = 6; bx < W; bx += 24) ell(bx + 9, 66, 9, 3, aqd);
+      var cy = night ? '#101a14' : '#2a5a32';
+      [18, 104, 236, 300].forEach(function (x) { for (var cyy = 0; cyy < 30; cyy++) { var cw = Math.round(4 * Math.sin(cyy / 30 * Math.PI) + 1); R(x - cw, 112 - 30 + cyy, cw * 2, 1, cy); } R(x - 1, 112, 2, 4, '#3a2a1a'); });
+    } else {
+      var st = mode === 'guard' ? '#a8885a' : '#3a1418', std = mode === 'guard' ? '#7a6040' : '#24080c';
+      for (var tier = 0; tier < 3; tier++) { var ty = 20 + tier * 22; R(0, ty, W, 20, tier % 2 ? std : st); for (var arx = 4; arx < W; arx += 16) { R(arx, ty + 6, 9, 14, mode === 'guard' ? '#4a3420' : '#0e0204'); ell(arx + 4, ty + 6, 4, 3, mode === 'guard' ? '#4a3420' : '#0e0204'); } }
+      for (var cr2 = 0; cr2 < 60; cr2++) px((cr2 * 37) % W, 24 + (cr2 * 13) % 60, mode === 'guard' ? '#e0c090' : '#8a3a3a');
+      R(0, 86, W, 4, std); if (mode === 'boss') { [40, 160, 280].forEach(function (x) { R(x - 6, 6, 12, 20, '#a81a1a'); R(x - 6, 6, 12, 2, '#ffd23d'); }); torch(100, 82); torch(220, 82); }
+    }
+    ground(night ? '#2a2630' : mode === 'day' ? '#b8a080' : mode === 'guard' ? '#d0b080' : '#4a2018', night ? '#4a4450' : '#e0cca8', night ? '#1e1a24' : '#8a7458');
+  }
+  // a soft vignette so the fighters stay readable
+  g.globalAlpha = 0.18; R(0, 0, W, 6, '#000'); R(0, 0, 4, H, '#000'); R(W - 4, 0, 4, H, '#000'); g.globalAlpha = 1;
+  return (SCENE_CACHE[key] = cv);
+}
+function sceneMode() {
+  var I = S && S.idle; if (I && isWB()) return 'boss'; if (I && I.guard) return 'guard';
+  var h = new Date().getHours(); return h >= 6 && h < 18 ? 'day' : 'night';
+}
+
+function arenaTopHtml() {
+  var k = S.knight || {}, I = S.idle; if (!I) return '';
+  var n = worldN(), md = sceneMode(), head = '<small>' + esc(WORLDS[n - 1].name.replace(/^The /, '')) + (md === 'day' ? ' · Day' : md === 'night' ? ' · Night' : '') + '</small>';
+  if (k.down) return head + '<b class="bad">Fallen</b><span>Do the Revival quest</span>';
+  if (k.camp) return head + '<b>🏕️ Camping</b><span>Resting to 50% HP</span>';
+  if (isWB()) return head + '<b>' + esc(WBOSS[n - 1].name) + '</b><span>' + (I.wbReady ? 'Final Strike ready!' : 'Wear it down') + '</span>';
+  var l1 = 'Stage ' + I.stage + ' / ' + wLen();
+  if (I.guard) return head + '<b>' + l1 + '</b><span class="g">🐍 Guardian fight</span>';
+  var el = I.elite && ELITES[I.elite];
+  return head + '<b>' + l1 + '</b><span>' + (el ? el.icon + ' ' + el.label + ' · ' : '') + 'Enemy ' + Math.min(KILLS_PER_STAGE, I.kills + 1) + ' / ' + KILLS_PER_STAGE + '</span>';
+}
+var WORLDS = [
+  { name: 'Egypt', sub: 'Out of bondage', bg: ['#1e1430', '#a8643a', '#4a3020'] },
+  { name: 'The Wilderness', sub: 'Forty years of manna', bg: ['#160e28', '#8a4a2a', '#5a3a20'] },
+  { name: 'Jericho', sub: 'The walls will fall', bg: ['#0e1a30', '#3a7a5a', '#24402a'] },
+  { name: 'Babylon', sub: 'Stand like Daniel', bg: ['#0a0a24', '#2e3a8a', '#20183a'] },
+  { name: 'Nineveh', sub: 'Jonah’s second chance', bg: ['#081a24', '#1a6070', '#0e3030'] },
+  { name: 'Rome', sub: 'Paul’s final road', bg: ['#240a0a', '#7a2a2a', '#3a2a2a'] }
+];
+function worldN() { return Math.max(1, Math.min(WORLDS.length, (S && S.world && S.world.n) || 1)); }
+function wHp() { return Math.pow(1.8, worldN() - 1); }
+function wLoot() { return 1 + 0.6 * (worldN() - 1); }
+function wDmg() { return 1 + 0.25 * (worldN() - 1); }
+function advanceWorld() {
+  if (!S.world) S.world = { n: 1 };
+  ensureIdle();
+  if (S.world.n >= WORLDS.length) { S.world.done = true; S.idle.stage = wLen() - 1; S.idle.kills = 0; spawnEnemy(); return ' You have conquered every world! More worlds are coming in a future update.'; }
+  S.world.n++; S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
+  var w = WORLDS[S.world.n - 1]; log('Marched on to World ' + S.world.n + ': ' + w.name);
+  return ' World ' + S.world.n + ' unlocked: ' + w.name + ' (' + w.sub + '), ' + wLen() + ' stages. Tougher enemies, better loot.';
+}
+function worldMap() {
+  var n = worldN(), I = ensureIdle(), pc = Math.min(100, Math.round((I.stage - 1 + I.kills / KILLS_PER_STAGE) / wLen() * 100));
+  return '<section class="panel"><div class="sec-head"><h2>World map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ' · stage ' + I.stage + ' / ' + wLen() + '</span></div>' +
+    '<div class="bar" style="margin-top:10px" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '" aria-label="World progress"><i style="width:' + pc + '%"></i></div>' +
+    '<div class="wmap">' + WORLDS.map(function (w, i) { var st = i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'; return '<div class="wnode ' + st + '"><b>' + (i + 1) + '</b><span>' + esc(w.name) + '</span><small>' + (st === 'done' ? 'Conquered' : st === 'here' ? esc(w.sub) : wLen(i + 1) + ' stages') + '</small></div>'; }).join('') +
+    '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). At the last stage waits the World Boss, ' + esc(WBOSS[n - 1].name) + ': wear it down in battle, then finish it with a real-life Final Strike quest. Each world brings tougher enemies, harder hits and better loot.</p></section>';
+}
+
+/* ---------- update 8: idle waves, weapons, skills, manna bounties ---------- */
+var ENEMY_ART = WQ_ART.ENEMY_ART;
+Object.assign(ENEMY_ART, WQ_ART.ENEMY_EXTRA);
+var WEAP_ART = WQ_ART.WEAP_ART;
+var STAGES = [
+  ['locust', 'Locust of Distraction'], ['frog', 'Frog of Excuses'], ['gnat', 'Gnat of Procrastination'],
+  ['idol', 'Bronze Idol'], ['wisp', 'Wisp of Overthinking'], ['phantom', 'Phantom of “What If I Lose Money”'],
+  ['shield', 'Philistine Shield-Bearer'], ['spear', 'Spearman of Doubt'], ['champion', 'Champion of Perfection']
+].map(function (a, i) { return { stage: i + 1, name: a[1], def: Object.assign({ id: 'e:' + a[0], full: true, map: ENEMY_ART[a[0]].map, float: ['locust', 'gnat', 'wisp', 'phantom'].indexOf(a[0]) >= 0 }, ENEMY_ART[a[0]]) }; });
+var KILLS_PER_STAGE = 50, IDLE_CAP = 8 * 3600, SWING = 2.4;
+function wLen(n) { return 200 + 100 * ((n || worldN()) - 1); }
+function wOffset(n) { var o = 0; for (var i = 1; i < (n || worldN()); i++) o += wLen(i); return o; }
+function stageHp(s) { return Math.round(1800 * Math.pow(1.0015, wOffset() + Math.min(s, wLen()) - 1)); }
+function isWB() { return S && S.idle && S.idle.stage >= wLen(); }
+var WBOSS = [
+  { name: 'Pharaoh’s Hardened Heart', type: 'golem', pal: { a: '#3a3a44', b: '#6a6a78', c: '#d8382f', e: '#ff4d2b' }, realm: 'F', quest: 'Let My People Go: finish one task you have been putting off for over a month, start to finish.' },
+  { name: 'The Golden Calf', type: 'idol', pal: { a: '#9a6a10', b: '#ffd23d', c: '#fff0a0', e: '#ff4d63' }, realm: 'M', quest: 'No Other Gods: lock or delete your biggest time-waster app for one full day.' },
+  { name: 'Wall Titan of Jericho', type: 'giant', pal: { a: '#7a5a3a', b: '#c8a070', c: '#f0d8a8', e: '#ff8a2b' }, realm: 'B', quest: 'Seven Laps: clear seven quests in a single day.' },
+  { name: 'Golden Statue of Babylon', type: 'champion', pal: { a: '#8a6a10', b: '#ffd978', c: '#3a78e0', e: '#ff2a4a' }, realm: 'F', quest: 'Stand Like Daniel: say no to one thing that pulls you away from God, and tell someone you trust.' },
+  { name: 'The Great Fish', type: 'serpent', pal: { a: '#0a3a5a', b: '#1a7a9a', c: '#8fe0f0', e: '#ffffff' }, realm: 'K', quest: 'Go to Nineveh: share your faith or testimony with one person you have been avoiding.' },
+  { name: 'Spirit of the Colosseum', type: 'shield', pal: { a: '#5a0a10', b: '#a82a2a', c: '#f2c14e', e: '#ff4d2b' }, realm: 'C', quest: 'Finish the Race: write a letter about what this whole journey changed in you. (2 Timothy 4:7)' }
+];
+function wbMax() { return stageHp(wLen()) * 80; }
+function wbDef() { var w = WBOSS[worldN() - 1], src = ENEMY_ART[w.type]; return { id: 'wb:' + worldN(), full: true, art: src.art, map: src.map, pal: Object.assign({}, src.pal, w.pal) }; }
+var ENEMY_TYPES = {fumeimp: 'Solder-Fume Imp', scarab: 'Scarab of Hoarding', taskmaster: 'Taskmaster of Overwork', chariot: 'Chariot Wraith', courtserpent: 'Serpent of Pharaoh’s Court', quail: 'Grumbling Quail', slime: 'Snooze-Alarm Slime', dustwraith: 'Dust Wraith of Doomscrolling', raider: 'Amalekite Raider', scorpion: 'Wilderness Scorpion', fieryserpent: 'Fiery Serpent',
+   locust: 'Locust of Distraction', frog: 'Frog of Excuses', gnat: 'Gnat of Procrastination', rat: 'Rat of Hoarding', moth: 'Moth of the Midnight Screen',
+  idol: 'Bronze Idol', wisp: 'Wisp of Overthinking', phantom: 'Phantom of “What If I Lose Money”', golem: 'Clay Golem of Comparison', serpent: 'Serpent of Envy',
+  shield: 'Philistine Shield-Bearer', spear: 'Spearman of Doubt', champion: 'Champion of Perfection', giant: 'Anakim Brute', pharisee: 'Pharisee of Pride' };
+var BANDS = [['locust', 'frog', 'gnat', 'rat', 'moth'], ['idol', 'wisp', 'phantom', 'golem', 'serpent'], ['shield', 'spear', 'champion', 'giant', 'pharisee']];
+var FLOATERS = ['locust', 'gnat', 'wisp', 'phantom', 'moth', 'dustwraith'];
+var ELITES = {
+  poison: { label: 'Poison', icon: '☠️', counter: 'K', pal: { a: '#3a6b1a', b: '#7ad13a', c: '#c47aff', e: '#d6ff3a' }, what: 'Every strike adds poison damage. Medic counters it.' },
+  fire: { label: 'Fire', icon: '🔥', counter: 'C', pal: { a: '#8a2a0a', b: '#ff6a1a', c: '#ffd23d', e: '#fff3b0' }, what: 'Half its strikes burn for big extra damage. Engineer counters it.' },
+  electric: { label: 'Electric', icon: '⚡', counter: 'M', pal: { a: '#1a3a8a', b: '#4ab0ff', c: '#fff36a', e: '#ffffff' }, what: 'Shocks you with a second jolt on every strike. Tech counters it.' },
+  pride: { label: 'Prideful', icon: '👑', counter: 'F', pal: { a: '#5a1a6a', b: '#c050d0', c: '#ffd23d', e: '#ffe9ff' }, what: 'Takes half damage from everyone except a Paladin. Pride goes before a fall.' },
+  thief: { label: 'Thief', icon: '🗝️', counter: 'T', pal: { a: '#1a1030', b: '#4a2a70', c: '#8a5ad0', e: '#ff2a4a' }, what: 'Steals Gold on every strike. Merchant counters it.' },
+  buffed: { label: 'Buffed', icon: '💪', counter: 'B', pal: { a: '#6a1a1a', b: '#d83a2a', c: '#ffb070', e: '#ffff60' }, what: '5× HP and double damage, the toughest elite. Brawler hits it twice as hard.' },
+  golden: { label: 'Golden', icon: '✨', counter: null, pal: { a: '#9a6a10', b: '#ffd23d', c: '#fff0a0', e: '#ffffff' }, what: 'Harmless and rare. Triple loot.' }
+};
+var ELITE_W = [['poison', 2], ['fire', 2], ['electric', 2], ['pride', 2], ['thief', 2], ['buffed', 1.5], ['golden', 0.5]];
+var EWEAK = { locust: 'M', frog: 'B', gnat: 'C', rat: 'T', moth: 'K', idol: 'F', wisp: 'M', phantom: 'T', golem: 'K', serpent: 'K', shield: 'B', spear: 'F', champion: 'C', giant: 'F', pharisee: 'K',
+  fumeimp: 'C', scarab: 'T', taskmaster: 'K', chariot: 'F', courtserpent: 'F', quail: 'K', slime: 'B', dustwraith: 'M', raider: 'B', scorpion: 'K', fieryserpent: 'K' };
+var STANCE = { F: 'Holy Zeal: +50% damage vs elites', B: 'Iron Skin: take 25% less damage', M: 'Overclock: 15% chance to crit for double damage', C: 'Power Tools: +20% attack speed', K: 'Second Wind: regenerate 2% HP every minute', T: 'Golden Touch: +30% Gold from battle' };
+var STANCE_FULL = { F: '+100% vs elites', B: 'take 40% less damage', M: '30% crit chance', C: '+40% attack speed', K: 'regenerate 4% HP a minute', T: '+60% Gold' };
+function raidBlueprint(boss) {
+  var weak = boss.weak || ['F'], tb = worldN() >= 2 ? { epic: 60, legend: 32, mythic: 8 } : { rare: 60, epic: 30, legend: 9, mythic: 1 }, t = rollFrom(tb);
+  if (Math.random() < 0.5) {
+    var pool = WEAPONS.filter(function (w) { return weak.indexOf(w.el) >= 0 && w.tier === t && w.id !== 'w13' && w.id !== 'w38'; }), fresh = pool.filter(function (w) { return !hasBp(w.id); });
+    return giveWeapon(rand(fresh.length ? fresh : pool).id);
+  }
+  return giveArmor(rand(ASLOTS) + ':' + rand(weak) + ':' + t);
+}
+function useSigil(kind, id) {
+  if ((S.sigils || 0) < 4) return;
+  if (kind === 'w') { if (hasBp(id)) return; if (!S.weapons.bp) S.weapons.bp = {}; S.weapons.bp[id] = 1; }
+  else { if (hasABp(id)) return; ensureArmor().bp[id] = 1; }
+  S.sigils -= 4; log('Traded 4 Raid Sigils for a blueprint'); persist(); render(); toast('4 Raid Sigils traded: blueprint unlocked for ' + (kind === 'w' ? WBY[id].name : aName(id)) + '!'); beep(3);
+}
+function stanceCls() { return (WBY[S.weapons.eq] || WEAPONS[0]).el; }
+function fullStance() { var c = stanceCls(), sc = setCounts(); return (sc[c] || 0) >= 3; }
+var _plan = {};
+function stagePlan(st) {
+  var key = worldN() + ':' + st; if (_plan[key]) return _plan[key];
+  var r = seeded('plan-' + key), p = [], ch = 0.05 + 0.01 * (worldN() - 1), tot = ELITE_W.reduce(function (a, x) { return a + x[1]; }, 0);
+  for (var i = 0; i < KILLS_PER_STAGE; i++) {
+    var e = null;
+    if (st >= 2 && i > 0 && r() < ch) { var q = r() * tot; for (var j = 0; j < ELITE_W.length; j++) { q -= ELITE_W[j][1]; if (q <= 0) { e = ELITE_W[j][0]; break; } } }
+    p.push(e);
+  }
+  return (_plan[key] = p);
+}
+function hitInfo() {
+  var I = S.idle, c = stanceCls(), m = 1, weak = false, bf = buffs(), crit = false;
+  if (I.elite && ELITES[I.elite] && ELITES[I.elite].counter === c) { weak = true; m *= I.elite === 'buffed' ? 2 : 1.5; }
+  else if (!I.elite && EWEAK[I.etype] === c) { weak = true; m *= 1.5; }
+  if (I.elite === 'pride' && c !== 'F') m *= 0.5;
+  if (bf.crit && Math.random() < bf.crit) { crit = true; m *= 2; }
+  return { m: m, weak: weak, crit: crit, avg: m / (crit ? 2 : 1) * (1 + (bf.crit || 0)) };
+}
+function stageStrip() {
+  var I = S.idle; if (!I || isWB()) return '<div class="sstrip" id="sstrip"></div>';
+  var p = stagePlan(I.stage), c = stanceCls(), marks = '', nxt = -1;
+  p.forEach(function (e, i) { if (e) { marks += '<span class="sx' + (i < I.kills ? ' gone' : '') + '" style="left:' + (i / (KILLS_PER_STAGE - 1) * 100).toFixed(1) + '%" title="' + ELITES[e].label + ' elite">' + ELITES[e].icon + '</span>'; if (i >= I.kills && nxt < 0) nxt = i; } });
+  if (isGuardStage()) { marks += '<span class="sx g" style="left:100%" title="Guardian">🐍</span>'; }
+  var txt;
+  if (I.guard) txt = '<b>Guardian!</b> ' + esc(ENEMY_TYPES[I.etype]) + ' · weak to ' + R[EWEAK[I.etype] || 'F'].klass;
+  else if (nxt >= 0) { var e = ELITES[p[nxt]], ok = e.counter && e.counter === c; txt = (nxt === I.kills ? '<b>Now:</b> ' : '<b>Next:</b> ') + e.icon + ' ' + e.label + (nxt === I.kills ? '' : ' in ' + (nxt - I.kills)) + (e.counter ? ' · counter: ' + R[e.counter].klass + (ok ? ' ✓' : '') : ''); }
+  else txt = isGuardStage() ? 'Guardian waits at the end of this stage' : 'No elites left in this stage';
+  return '<div class="sstrip" id="sstrip"><div class="sbar"><i style="width:' + (I.kills / KILLS_PER_STAGE * 100).toFixed(1) + '%"></i>' + marks + '</div><div class="stxt"><span>' + txt + '</span><span class="stance" title="' + esc(STANCE[c]) + '">' + R[c].klass + ' stance' + (fullStance() ? ' · FULL' : '') + '</span></div></div>';
+}
+function updateStrip() { var el = document.getElementById('sstrip'); if (el) el.outerHTML = stageStrip(); }
+var _edef = {};
+function enemyDef(type, elite) {
+  var key = 'e:' + type + (elite ? ':' + elite : ''); if (_edef[key]) return _edef[key];
+  var src = ENEMY_ART[type] || ENEMY_ART.locust;
+  return (_edef[key] = { id: key, full: true, float: FLOATERS.indexOf(type) >= 0, art: src.art, art2: src.art2, map: src.map, pal: elite ? Object.assign({}, src.pal, ELITES[elite].pal) : src.pal });
+}
+var WROSTER = [
+  ['frog', 'locust', 'fumeimp', 'scarab', 'scarab', 'taskmaster', 'taskmaster', 'chariot', 'chariot'],
+  ['quail', 'slime', 'rat', 'dustwraith', 'dustwraith', 'raider', 'raider', 'scorpion', 'scorpion'],
+  ['shield', 'spear', 'champion', 'pharisee'], ['golem', 'wisp', 'idol', 'phantom'], ['moth', 'gnat', 'wisp', 'serpent'], ['pharisee', 'champion', 'shield', 'spear']
+];
+var WGUARD = ['courtserpent', 'fieryserpent', 'giant', 'serpent', 'champion', 'giant'];
+var GUARD_EVERY = 50;
+function bandOf(stage) { return WROSTER[Math.min(WROSTER.length, worldN()) - 1]; }
+function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen(); }
+function enemyMax() { var el = S.idle.elite && ELITES[S.idle.elite] ? S.idle.elite : null; return isWB() ? wbMax() : stageHp(S.idle.stage) * (S.idle.guard ? 20 : el === 'buffed' ? 5 : el ? 3 : 1); }
+function spawnEnemy() { var I = S.idle; I.guard = false; if (I.stage >= wLen()) { I.etype = null; I.elite = null; I.ehp = wbMax(); return; } if (isGuardStage() && I.kills === KILLS_PER_STAGE - 1) { I.etype = WGUARD[worldN() - 1]; I.elite = null; I.guard = true; I.ehp = enemyMax(); return; } I.etype = rand(bandOf(I.stage)); I.elite = stagePlan(I.stage)[I.kills] || null; I.ehp = enemyMax(); }
+function enemyStrike() {
+  var b = buffs(), I = S.idle, el = I.elite && ELITES[I.elite] ? I.elite : null, c = stanceCls(), ctr = el && ELITES[el].counter === c ? 0.5 : 1;
+  var base = ENEMY_DMG * wDmg() * (I.guard ? 2 : 1) * (el && el !== 'golden' ? 2 : 1) * (el === 'buffed' ? 2 : 1), dmg = base, stolen = 0, tag = '';
+  if (el === 'poison') { dmg += 4 * wDmg() * (1 - Math.min(1, b.resPoison)) * ctr; tag = ' POISON'; }
+  if (el === 'fire' && Math.random() < 0.5) { dmg += 8 * wDmg() * (1 - Math.min(1, b.resFire)) * ctr; tag = ' FIRE'; }
+  if (el === 'electric') { dmg += base * (1 - Math.min(1, b.resFrost)) * ctr; tag = ' SHOCK'; }
+  if (el === 'thief' && c !== 'T') { stolen = Math.min(S.gold, Math.round(5 * wDmg() * (1 - Math.min(1, b.resSteal)))); S.gold -= stolen; }
+  dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.6, b.dmgRed))));
+  return { dmg: dmg, stolen: stolen, el: el, tag: tag, fell: hurtKnight(dmg) };
+}
+
+var WTIER = { common: { label: 'Common', m: 1, col: '#c9d1dc' }, uncommon: { label: 'Uncommon', m: 1.4, col: '#7fe07a' }, rare: { label: 'Rare', m: 2, col: '#5aa8ff' }, epic: { label: 'Epic', m: 2.9, col: '#c77dff' }, legend: { label: 'Legendary', m: 4.2, col: '#ffc23d' }, mythic: { label: 'Mythical', m: 6, col: '#ff5a6e' } };
+var WEAPONS = [
+  ['w1', 'Shepherd’s Sling', 'common', 'sling', 'F', 'The one David carried. Small, but it dropped a giant.'],
+  ['w14', 'Fisherman’s Oar', 'common', 'club', 'B', 'Peter rowed all night. Then he swung.'],
+  ['w15', 'Ezekiel’s Measuring Reed', 'common', 'spear', 'M', 'It measured the temple. Now it measures enemies.'],
+  ['w2', 'Carpenter’s Mallet', 'common', 'hammer', 'C', 'Honest work, honest hits.'],
+  ['w16', 'Shepherd’s Crook', 'common', 'staff', 'K', 'For rescuing strays, not just sheep.'],
+  ['w17', 'Matthew’s Ledger Knife', 'common', 'dagger', 'T', 'He left the tax booth. He kept the letter opener.'],
+  ['w3', 'Gideon’s Torch Blade', 'uncommon', 'sword', 'F', 'Three hundred were enough.'],
+  ['w18', 'Shamgar’s Ox Goad', 'uncommon', 'spear', 'B', 'Six hundred Philistines, one farm tool. (Judges 3:31)'],
+  ['w19', 'Multimeter Mace', 'uncommon', 'hammer', 'M', 'Reads the voltage. Then delivers it.'],
+  ['w4', 'Solder-Iron Shortsword', 'uncommon', 'sword', 'C', 'Hot tip, clean joints.'],
+  ['w20', 'Balm of Gilead Staff', 'uncommon', 'staff', 'K', 'Is there no balm in Gilead? (Jeremiah 8:22)'],
+  ['w21', 'Zacchaeus’ Sycamore Club', 'uncommon', 'club', 'T', 'He climbed up for a better view and came down generous.'],
+  ['w22', 'Ehud’s Double-Edged Dagger', 'rare', 'dagger', 'F', 'A cubit long, with two edges. (Judges 3:16)'],
+  ['w5', 'Samson’s Jawbone', 'rare', 'club', 'B', 'Not pretty. Extremely effective.'],
+  ['w23', 'Tesla Coil Spear', 'rare', 'spear', 'M', 'Crackles. Constantly.'],
+  ['w6', 'Riff-Forged Greatsword', 'rare', 'great', 'C', 'Tuned to drop D. Every swing is a breakdown.'],
+  ['w24', 'Good Shepherd’s Staff', 'rare', 'staff', 'K', 'I am the good shepherd. (John 10:11)'],
+  ['w25', 'Lydia’s Purple Blade', 'rare', 'sword', 'T', 'A seller of purple, doing business the right way. (Acts 16:14)'],
+  ['w26', 'Sword of the LORD’s Host', 'epic', 'great', 'F', 'As captain of the host of the LORD am I now come. (Joshua 5:14)'],
+  ['w27', 'Benaiah’s Lion-Slayer Spear', 'epic', 'spear', 'B', 'He slew a lion in a pit in the time of snow. (2 Samuel 23:20)'],
+  ['w8', 'Oscilloscope Halberd', 'epic', 'spear', 'M', 'It reads the enemy’s waveform before it strikes.'],
+  ['w7', 'Nehemiah’s Trowel Sword', 'epic', 'trowel', 'C', 'Build with one hand, hold the sword in the other.'],
+  ['w28', 'Bronze Serpent Staff', 'epic', 'staff', 'K', 'Everyone who looked upon it lived. (Numbers 21:9)'],
+  ['w29', 'Joseph’s Granary Axe', 'epic', 'axe', 'T', 'Seven good years, seven lean years, one sharp axe.'],
+  ['w10', 'Jericho Horn Hammer', 'legend', 'hammer', 'F', 'Seven laps, one shout, no walls.'],
+  ['w9', 'Sword of Goliath', 'legend', 'great', 'B', 'There is none like it. Give it to me.'],
+  ['w30', 'Daniel’s Interpreter Blade', 'legend', 'sword', 'M', 'It can read the writing on the wall.'],
+  ['w31', 'Bezalel’s Masterwork Hammer', 'legend', 'hammer', 'C', 'Filled with wisdom and knowledge in all workmanship. (Exodus 31:3)'],
+  ['w32', 'Elisha’s Mantle Staff', 'legend', 'staff', 'K', 'Let a double portion of thy spirit be upon me. (2 Kings 2:9)'],
+  ['w33', 'Solomon’s Judgment Sword', 'legend', 'sword', 'T', 'Bring me a sword. (1 Kings 3:24)'],
+  ['w12', 'Flaming Sword of Eden', 'mythic', 'sword', 'F', 'It guarded the way to the tree of life.'],
+  ['w34', 'Jael’s Tent-Peg Hammer', 'mythic', 'hammer', 'B', 'Blessed above women shall Jael be. (Judges 5:24)'],
+  ['w35', 'Ezekiel’s Wheel Halberd', 'mythic', 'spear', 'M', 'A wheel in the middle of a wheel. (Ezekiel 1:16)'],
+  ['w36', 'Noah’s Ark-Builder Axe', 'mythic', 'axe', 'C', 'Built the ark before the first drop of rain.'],
+  ['w11', 'Staff of Moses', 'mythic', 'staff', 'K', 'Seas part. Rocks give water. Enemies give up.'],
+  ['w37', 'Gold of Ophir Greatsword', 'mythic', 'great', 'T', 'Treasure from the far port of Ophir. (1 Kings 9:28)'],
+  ['w39', 'Watchman’s Staff', 'common', 'staff', 'F', 'I have made thee a watchman (Ezekiel 3:17).'],
+  ['w40', 'Pilgrim’s Shortbow', 'common', 'bow', 'F', 'For the long road up to Zion.'],
+  ['w41', 'Rope-Belt Whip', 'common', 'whip', 'B', 'Samson snapped new ropes like thread. This one held.'],
+  ['w42', 'Threshing Flail', 'common', 'flail', 'B', 'Gideon was threshing wheat when the angel came (Judges 6:11).'],
+  ['w43', 'Ten-Cubit Rule Rod', 'common', 'rod', 'M', 'Measure twice, strike once.'],
+  ['w44', 'Breadboard Mace', 'common', 'mace', 'M', 'Jumper wires wrapped around the grip.'],
+  ['w45', 'Splitting Maul', 'common', 'hammer', 'C', 'Every bed frame starts with one.'],
+  ['w46', 'Chisel Dagger', 'common', 'dagger', 'C', 'Honed on a whetstone after Sunday service.'],
+  ['w47', 'Bandage Whip', 'common', 'whip', 'K', 'Wraps wounds first, enemies second.'],
+  ['w48', 'Lamp-Oil Rod', 'common', 'rod', 'K', 'The wise took oil in their vessels (Matthew 25:4).'],
+  ['w49', 'Abacus Mace', 'common', 'mace', 'T', 'Every bead counts.'],
+  ['w50', 'Market Scale Sickle', 'common', 'khopesh', 'T', 'A just weight is his delight (Proverbs 11:1).'],
+  ['w51', 'Jonathan’s Bow', 'uncommon', 'bow', 'F', 'The bow of Jonathan turned not back (2 Samuel 1:22).'],
+  ['w52', 'Psalmist’s Blade', 'uncommon', 'sword', 'F', 'David played, and the darkness left the room.'],
+  ['w53', 'Ox-Yoke Flail', 'uncommon', 'flail', 'B', 'Take my yoke upon you (Matthew 11:29).'],
+  ['w54', 'Peniel Wrestler’s Mace', 'uncommon', 'mace', 'B', 'Jacob wrestled until the breaking of the day (Genesis 32:24).'],
+  ['w55', 'Logic-Gate Trident', 'uncommon', 'trident', 'M', 'AND, OR, NOT. Three prongs, three gates.'],
+  ['w56', 'Breadboard Bow', 'uncommon', 'bow', 'M', 'Strung with 22 AWG wire.'],
+  ['w57', 'Ark-Pitch Axe', 'uncommon', 'axe', 'C', 'Pitch it within and without (Genesis 6:14).'],
+  ['w58', 'Hand-Plane Cleaver', 'uncommon', 'khopesh', 'C', 'Shaves an enemy like a cedar board.'],
+  ['w59', 'Healer’s Lancet', 'uncommon', 'dagger', 'K', 'Sharp enough to heal.'],
+  ['w60', 'Rod of Comfort', 'uncommon', 'rod', 'K', 'Thy rod and thy staff they comfort me (Psalm 23:4).'],
+  ['w61', 'Talent-Weight Flail', 'uncommon', 'flail', 'T', 'Five talents, swung with interest (Matthew 25:16).'],
+  ['w62', 'Merchant’s Scimitar', 'uncommon', 'khopesh', 'T', 'Bought in the markets of Tyre.'],
+  ['w63', 'Elijah’s Altar Mace', 'rare', 'mace', 'F', 'The fire of the LORD fell (1 Kings 18:38).'],
+  ['w64', 'Trumpet-Spear of Jericho', 'rare', 'spear', 'F', 'When ye hear the sound of the trumpet, shout.'],
+  ['w65', 'Abishai’s Spear', 'rare', 'spear', 'B', 'He lifted up his spear against three hundred (2 Samuel 23:18).'],
+  ['w66', 'Lion-Tamer Whip', 'rare', 'whip', 'B', 'Samson rent the lion as he would have rent a kid (Judges 14:6).'],
+  ['w67', 'Oscilloscope Bow', 'rare', 'bow', 'M', 'Locks onto the waveform, then the target.'],
+  ['w68', 'Op-Amp Rod', 'rare', 'rod', 'M', 'Gain of one thousand.'],
+  ['w69', 'Tabernacle Carving Trident', 'rare', 'trident', 'C', 'A three-pronged fork from the tabernacle workshop.'],
+  ['w70', 'Reciprocating Saw-Scythe', 'rare', 'scythe', 'C', 'It hums before it cuts.'],
+  ['w71', 'Samaritan’s Oil Flail', 'rare', 'flail', 'K', 'Pouring in oil and wine (Luke 10:34).'],
+  ['w72', 'Bethesda Trident', 'rare', 'trident', 'K', 'Whosoever first stepped in was made whole (John 5:4).'],
+  ['w73', 'Zacchaeus’ Fourfold Axe', 'rare', 'axe', 'T', 'I restore him fourfold (Luke 19:8).'],
+  ['w74', 'Silversmith’s Rod', 'rare', 'rod', 'T', 'Demetrius, a silversmith, made silver shrines (Acts 19:24).'],
+  ['w75', 'Bow of Jehu', 'epic', 'bow', 'F', 'Jehu drew a bow with his full strength (2 Kings 9:24).'],
+  ['w76', 'Ark-Bearer’s Halberd', 'epic', 'spear', 'F', 'Carried on the shoulders of the Levites.'],
+  ['w77', 'Spear of Josheb', 'epic', 'spear', 'B', 'He lift up his spear against eight hundred (2 Samuel 23:8).'],
+  ['w78', 'Samson’s Pillar Mace', 'epic', 'mace', 'B', 'He bowed himself with all his might (Judges 16:30).'],
+  ['w79', 'Solomon’s Wisdom Rod', 'epic', 'rod', 'M', 'God gave Solomon wisdom exceeding much (1 Kings 4:29).'],
+  ['w80', 'Phased-Array Bow', 'epic', 'bow', 'M', 'Steers every arrow with interference.'],
+  ['w81', 'Hiram’s Bronze Trident', 'epic', 'trident', 'C', 'Hiram cast the two pillars of brass (1 Kings 7:15).'],
+  ['w82', 'Ark-Keel Scythe', 'epic', 'scythe', 'C', 'Three hundred cubits of gopher wood, sharpened.'],
+  ['w83', 'Dorcas’ Needle Dagger', 'epic', 'dagger', 'K', 'Full of good works and almsdeeds (Acts 9:36).'],
+  ['w84', 'Siloam Water Whip', 'epic', 'whip', 'K', 'Go, wash in the pool of Siloam (John 9:7).'],
+  ['w85', 'Hezekiah’s Treasury Mace', 'epic', 'mace', 'T', 'He shewed them all the house of his treasures (2 Kings 20:13).'],
+  ['w86', 'Queen of Sheba’s Scimitar', 'epic', 'khopesh', 'T', 'Spices, and very much gold, and precious stones (1 Kings 10:2).'],
+  ['w87', 'Bow of the Covenant', 'legend', 'bow', 'F', 'I do set my bow in the cloud (Genesis 9:13).'],
+  ['w88', 'Gabriel’s Herald Mace', 'legend', 'mace', 'F', 'I am Gabriel, that stand in the presence of God (Luke 1:19).'],
+  ['w89', 'Javelin of Saul', 'legend', 'spear', 'B', 'Saul cast the javelin (1 Samuel 18:11).'],
+  ['w90', 'Mighty Men’s Flail', 'legend', 'flail', 'B', 'These be the names of the mighty men (2 Samuel 23:8).'],
+  ['w91', 'Antikythera Trident', 'legend', 'trident', 'M', 'Gears within gears, predicting the heavens.'],
+  ['w92', 'Superconductor Scythe', 'legend', 'scythe', 'M', 'Zero resistance.'],
+  ['w93', 'Lampstand Rod', 'legend', 'rod', 'C', 'Of beaten work, with seven lamps (Exodus 25:31).'],
+  ['w94', 'Temple Builder’s Khopesh', 'legend', 'khopesh', 'C', 'Neither hammer nor axe was heard in the house (1 Kings 6:7).'],
+  ['w95', 'Bow of Mercy', 'legend', 'bow', 'K', 'Mercy rejoiceth against judgment (James 2:13).'],
+  ['w96', 'Hem of the Garment Whip', 'legend', 'whip', 'K', 'If I may but touch his garment, I shall be whole (Matthew 9:21).'],
+  ['w97', 'Joseph’s Signet Dagger', 'legend', 'dagger', 'T', 'Pharaoh put his ring upon Joseph’s hand (Genesis 41:42).'],
+  ['w98', 'Solomon’s Ivory Flail', 'legend', 'flail', 'T', 'A great throne of ivory, overlaid with gold (1 Kings 10:18).'],
+  ['w99', 'Sword of the Faithful and True', 'mythic', 'great', 'F', 'Out of his mouth goeth a sharp sword (Revelation 19:15).'],
+  ['w100', 'Chariot-Fire Trident', 'mythic', 'trident', 'F', 'A chariot of fire, and horses of fire (2 Kings 2:11).'],
+  ['w101', 'Weaver’s Beam Spear', 'mythic', 'spear', 'B', 'The staff of his spear was like a weaver’s beam (1 Samuel 17:7).'],
+  ['w102', 'Leviathan-Hook Whip', 'mythic', 'whip', 'B', 'Canst thou draw out leviathan with an hook? (Job 41:1)'],
+  ['w103', 'Urim and Thummim Rod', 'mythic', 'rod', 'M', 'Judgment of Urim before the LORD (Numbers 27:21).'],
+  ['w104', 'Entanglement Bow', 'mythic', 'bow', 'M', 'Spooky action at a distance.'],
+  ['w105', 'Tubal-cain’s Forge Mace', 'mythic', 'mace', 'C', 'An instructer of every artificer in brass and iron (Genesis 4:22).'],
+  ['w106', 'City-Builder’s Scythe', 'mythic', 'scythe', 'C', 'Whose builder and maker is God (Hebrews 11:10).'],
+  ['w107', 'Leaf of Healing Rod', 'mythic', 'rod', 'K', 'The leaves of the tree were for the healing of the nations (Revelation 22:2).'],
+  ['w108', 'Grave-Cloth Whip', 'mythic', 'whip', 'K', 'Loose him, and let him go (John 11:44).'],
+  ['w109', 'Streets of Gold Trident', 'mythic', 'trident', 'T', 'The street of the city was pure gold (Revelation 21:21).'],
+  ['w110', 'Pearl Gate Khopesh', 'mythic', 'khopesh', 'T', 'Every several gate was of one pearl (Revelation 21:21).'],
+  ['w38', 'Star of Bethlehem Staff', 'mythic', 'staff', 'F', 'It led wise men across a desert. Christmas pass reward, 2026.'],
+  ['w13', 'Sword of the Spirit', 'mythic', 'great', 'F', 'Which is the word of God. Granted for wearing the whole armor of God.']
+].map(function (a) { return { id: a[0], name: a[1], tier: a[2], type: a[3], el: a[4], blurb: a[5] }; });
+var WBY = {}; WEAPONS.forEach(function (w) { WBY[w.id] = w; });
+var WSHOP = { common: { price: 600, lv: 1 }, uncommon: { price: 2400, lv: 6 }, rare: { price: 7200, lv: 12 }, epic: { price: 15000, lv: 16 }, legend: { price: 30000, lv: 22 }, mythic: { price: 60000, lv: 28 } }, WPARTS = ['Grip', 'Guard', 'Head', 'Gem'];
+var BP_DUP = { common: [60, 10], uncommon: [150, 20], rare: [400, 35], epic: [900, 60], legend: [2000, 100], mythic: [4000, 150] };
+var WPRICE = {};
+WEAPONS.forEach(function (w) { if (w.id !== 'w1' && w.id !== 'w13') WPRICE[w.id] = 1; });
+function hasBp(id) { return !!(S.weapons.bp && S.weapons.bp[id]) || WBY[id].tier === 'common' || !!weaponLv(id); }
+function wShopLock(id) {
+  var w = WBY[id], sh = WSHOP[w.tier], L = levelInfo(S.xp).level, ord = ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'], prev = ord[ord.indexOf(w.tier) - 1];
+  if (!hasBp(id)) return 'Blueprint not found yet';
+  if (L < sh.lv) return 'Requires level ' + sh.lv;
+  if (prev && !WEAPONS.some(function (x) { return x.tier === prev && weaponLv(x.id); })) return 'Own a ' + WTIER[prev].label + ' weapon first';
+  return '';
+}
+var WDROP = { low: { common: 85, uncommon: 15 }, mid: { common: 40, uncommon: 45, rare: 15 }, high: { uncommon: 40, rare: 45, epic: 13, legend: 2 }, boss: { rare: 50, epic: 39, legend: 10, mythic: 1 } };
+var SKILLS = {
+  F: { name: 'Jericho Shout', req: 2, cd: 20, m: 6, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
+  B: { name: 'Samson’s Cleave', req: 2, cd: 9, m: 2.5, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
+  M: { name: 'Elijah’s Fire', req: 3, cd: 14, m: 4, kind: 'active', what: 'Fire from heaven every 14 seconds.' },
+  C: { name: 'Bezalel’s Turret', req: 3, kind: 'passive', what: 'A turret built by the master craftsman: +10% idle damage per level.' },
+  K: { name: 'Good Samaritan', req: 2, kind: 'passive', what: 'Mercy pays forward: +20% relic part and Refiner’s Silver drops per level.' },
+  T: { name: 'Parable of Talents', req: 2, kind: 'passive', what: 'Put it to work: +10% idle Gold per level.' }
+};
+
+function ensureIdle() {
+  var wk = mondayOf(todayStr());
+  if (!S.idle) S.idle = { wk: wk, stage: 1, kills: 0, ehp: stageHp(1), last: Date.now(), gf: 0, silver: 0, speedUntil: 0, tot: { kills: 0, gold: 0 } };
+  if (S.idle.wk !== wk) S.idle.wk = wk;
+  if (!S.vol) S.vol = { sfx: 0.8, music: 0.35 };
+  if (!S.world) S.world = { n: 1 };
+  ensureArmor();
+  if (S.musicOn == null) S.musicOn = true;
+  if (!S.weapons) S.weapons = { own: { w1: 1 }, eq: 'w1' };
+  if (!S.skills) S.skills = {};
+  if (!S.bounty) S.bounty = { p: -1, done: [] };
+  return S.idle;
+}
+function realmLv(k) { return Math.floor((S.realmXp[k] || 0) / 150) + 1; }
+function skillLv(k) { var l = S.skills[k] || 0; return realmLv(k) >= SKILLS[k].req ? Math.max(1, l) : 0; }
+function weaponLv(id) { return S.weapons.own[id] || 0; }
+function weaponPower(id) { var w = WBY[id]; return WTIER[w.tier].m * (1 + 0.12 * (Math.max(1, weaponLv(id)) - 1)); }
+function idleDps() {
+  ensureIdle();
+  var L = levelInfo(S.xp).level, extra = 0;
+  ['F', 'B', 'M'].forEach(function (k) { var l = skillLv(k); if (l) extra += SKILLS[k].m * (1 + 0.4 * (l - 1)) / SKILLS[k].cd; });
+  var bf = buffs();
+  return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + bf.idleDmg) * (1 + bf.idleSpd) * (S.idle.speedUntil > Date.now() ? 1.1 : 1) * (1 + extra);
+}
+function goldPerKill(st) { return stageHp(st) * 0.0007 * (1 + 0.1 * skillLv('T')) * (1 + buffs().idleGold); }
+function rollFrom(tab) { var tot = 0, k; for (k in tab) tot += tab[k]; var r = Math.random() * tot; for (k in tab) { r -= tab[k]; if (r < 0) return k; } return Object.keys(tab)[0]; }
+function rollWeapon(src) { var tier = rollFrom(WDROP[src]); return rand(WEAPONS.filter(function (w) { return w.tier === tier && w.id !== 'w13' && w.id !== 'w38'; })).id; }
+function giveWeapon(id) {
+  var w = WBY[id];
+  if (!S.weapons.bp) S.weapons.bp = {};
+  if (hasBp(id)) { var dp = BP_DUP[w.tier]; S.gold += dp[0]; addXp(dp[1], w.el); return w.name + ' blueprint (duplicate): +' + dp[0] + ' G, +' + dp[1] + ' XP'; }
+  S.weapons.bp[id] = 1; return 'Blueprint found: ' + w.name + ' (' + WTIER[w.tier].label + ')';
+}
+function idleKill(st) {
+  var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.2 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
+  I.tot.kills++; st.kills++;
+  if (!I.kc) I.kc = {}; if (I.etype) I.kc[I.etype] = (I.kc[I.etype] || 0) + 1; if (el) { I.kc['el:' + el] = (I.kc['el:' + el] || 0) + 1; }
+  I.gf += goldPerKill(s) * (el ? 3 : 1) * lm; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; st.gold += g; }
+  var r = Math.random();
+  if (r < 0.06 * dm * (1 + bf.partDrop)) { var rc = rollRelic('common'), n1 = 1 + Math.floor(Math.random() * 2); applyParts(rc, n1); st.parts += n1; }
+  else if (r < 0.072 * dm * (1 + bf.partDrop)) { var rr = rollRelic('rare'); applyParts(rr, 1); st.parts += 1; }
+  if (Math.random() < 0.036 * dm * (1 + bf.silverDrop)) { I.silver++; st.silver++; }
+  if (Math.random() < 0.035 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
+  var prog = (wOffset() + s) / 2700;
+  if (Math.random() < 0.0075 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
+  if (el) {
+    st.elites++; I.tot.elites = (I.tot.elites || 0) + 1;
+    var rc2 = rollRelic(Math.random() < 0.25 ? 'epic' : 'rare'), n2 = (3 + Math.floor(Math.random() * 4)) * lm; applyParts(rc2, n2); st.parts += n2;
+    if (Math.random() < 0.35 * lm) st.armor.push(aogFrag(3 + Math.floor(Math.random() * 4)));
+    if (Math.random() < 0.25 * lm) st.armor.push(giveArmor(rollArmor(1)));
+    I.silver += 2; st.silver += 2;
+    if (Math.random() < 0.03 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
+    log('Defeated an elite: ' + ELITES[el].label + ' ' + ENEMY_TYPES[I.etype]);
+  }
+  if (I.guard) {
+    var gn = ENEMY_TYPES[I.etype], gg = 100 * worldN(); I.kc['g:' + I.etype] = (I.kc['g:' + I.etype] || 0) + 1;
+    S.gold += gg; st.gold += gg; S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() });
+    var bpm = giveWeapon(rollWeapon(worldN() === 1 ? 'mid' : worldN() === 2 ? 'high' : 'boss'));
+    st.guards.push(gn); st.weapons.push(bpm); I.guard = false;
+    log('Guardian defeated: ' + gn + '. ' + bpm);
+    if (ARENA) setTimeout(function () { toast('Guardian down: ' + gn + '! +' + gg + ' G, a chest, and ' + bpm + '.'); }, 1200);
+  }
+  if (I.stage < wLen()) { I.kills++; if (I.kills >= KILLS_PER_STAGE) { I.stage++; I.kills = 0; st.stage = I.stage; if (I.stage % 10 === 0 || I.stage === wLen()) log('Idle: reached stage ' + I.stage + ' of ' + wLen() + (I.stage === wLen() ? '. The World Boss awaits' : '')); } }
+  spawnEnemy();
+}
+function idleAdvance(sec, st) {
+  var I = ensureIdle(), pool = idleDps() * sec, guard = 0;
+  while (pool > 0 && guard++ < 20000) { if (isWB()) { wbDamage(pool); pool = 0; break; } var am = hitInfo().avg; if (pool * am >= I.ehp) { pool -= I.ehp / am; idleKill(st); } else { I.ehp -= pool * am; pool = 0; } }
+  if (!isWB()) I.ehp = Math.max(1, I.ehp);
+}
+function newStats() { return { kills: 0, gold: 0, parts: 0, silver: 0, weapons: [], stage: 0, elites: 0, armor: [], guards: [] }; }
+function idleTarget() {
+  var I = ensureIdle(), b = ensureBoss();
+  if (isWB()) { var wb = WBOSS[worldN() - 1]; return { key: 'wb:' + worldN(), def: wbDef(), hp: I.ehp / wbMax(), hud: 'W' + worldN() + ' · WORLD BOSS' + (I.wbReady ? ' · FINAL STRIKE!' : ''), name: wb.name, elite: 'golden' }; }
+  if (false) { var bo = bossOf(b); return { key: 'boss:' + b.bid, def: bo, hp: bossHpFrac(b), hud: b.status === 'won' ? 'BOSS DOWN' : 'W' + worldN() + ' · STAGE 10 · RAID ' + Math.min(3, b.steps.filter(Boolean).length + 1) + '/3', name: bo.name.replace('The ', ''), won: b.status === 'won', escaped: b.status === 'escaped' }; }
+  if (I.elite && !ELITES[I.elite]) I.elite = null;
+  if (!I.etype || !ENEMY_TYPES[I.etype]) { I.etype = rand(bandOf(I.stage)); I.elite = null; I.guard = false; }
+  if (I.guard) return { key: 'g:' + I.stage + ':' + I.etype, def: enemyDef(I.etype, null), hp: I.ehp / enemyMax(), hud: 'GUARDIAN · W' + worldN() + ' · STAGE ' + I.stage + '/' + wLen(), name: 'Guardian: ' + ENEMY_TYPES[I.etype], elite: 'golden' };
+  if (I.ehp > enemyMax()) I.ehp = enemyMax();
+  return { key: 'e:' + I.stage + ':' + I.kills + ':' + I.etype + (I.elite || ''), def: enemyDef(I.etype, I.elite), hp: I.ehp / enemyMax(), hud: (I.elite ? 'ELITE · ' : '') + 'W' + worldN() + ' · STAGE ' + I.stage + '/' + wLen() + ' · ' + (I.kills + 1) + '/' + KILLS_PER_STAGE, name: (I.elite ? ELITES[I.elite].label + ' ' : '') + ENEMY_TYPES[I.etype], elite: I.elite };
+}
+function idleBurst(atk, realm, xp) {
+  var I = ensureIdle(), w = WBY[S.weapons.eq];
+  if (knightInit().down) return atk;
+  if (!atk) { var b = ensureBoss(); atk = { realm: realm, dmg: Math.max(5, Math.round(xp || 10)), crit: false, kBefore: knightHpFrac(b), kAfter: knightHpFrac(b) }; }
+  if (!atk) return null;
+  atk.xp = Math.round(xp || 0);
+  if (w.el === realm) { atk.dmg = Math.round(atk.dmg * 1.25); atk.affinity = true; }
+  if (isWB()) { atk.hpBefore = I.ehp / wbMax(); wbDamage(wbMax() * 0.04); atk.hpAfter = I.ehp / wbMax(); }
+  else { var st = newStats(); atk.hpBefore = I.ehp / enemyMax(); idleKill(st); atk.hpAfter = 0; atk.kill = true; atk.loot = st; }
+  return atk;
+}
+var idleSaveAt = 0, liveSwing = SWING, liveSkill = {}, liveEnemy = ENEMY_EVERY;
+function baseDps() { ensureIdle(); var L = levelInfo(S.xp).level; return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + buffs().idleDmg); }
+function wbDamage(dmg) {
+  var I = S.idle; I.ehp = Math.max(1, I.ehp - dmg);
+  I.gf += dmg * 0.0007; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; }
+  if (I.ehp <= 1 && !I.wbReady) { I.wbReady = true; log('The World Boss is on its knees. Finish it with the Final Strike quest'); ensureDay(todayStr()); setTimeout(function () { toast('The World Boss is down to 1 HP! The Final Strike quest is on your board.'); render(); }, 900); }
+}
+function idleHit(dmg, kind) {
+  var I = S.idle, st = newStats(), killed = false;
+  if (isWB()) { wbDamage(dmg); if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: false, hpAfter: idleTarget().hp }); return st; }
+  var hi = hitInfo(); dmg *= hi.m;
+  I.ehp -= dmg;
+  if (I.ehp <= 0) { idleKill(st); killed = true; updateStrip(); }
+  if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: killed, gold: st.gold, weak: hi.weak, crit: hi.crit, hpAfter: idleTarget().hp });
+  return st;
+}
+function idleTick() {
+  if (!S || document.hidden) return;
+  var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
+  if (gap > 90) { catchUp(); return; }
+  I.last = now; if (gap <= 0) return;
+  if (knightInit().down) return;
+  var kk = knightInit(), KM0 = kmax(), bfr = buffs();
+  if (bfr.regen && kk.hp < KM0) kk.hp = Math.min(KM0, kk.hp + bfr.regen * KM0 * gap / 60);
+  if (kk.camp) {
+    kk.hp = Math.min(KM0, kk.hp + CAMP_REGEN * KM0 * gap / 3600);
+    if (breakCamp()) toast('Your Knight broke camp and is back in the fight!');
+    var hb0 = document.getElementById('hudHpBar'); if (hb0) hb0.style.width = Math.round(knightHpFrac() * 100) + '%';
+    if (now - (idleSaveAt || 0) > 30000) { idleSaveAt = now; persist(); }
+    return;
+  }
+  liveEnemy -= gap;
+  if (liveEnemy <= 0) {
+    liveEnemy += ENEMY_EVERY; var es = enemyStrike(), fell = es.fell;
+    if (ARENA && ARENA.enemyHit) ARENA.enemyHit({ dmg: es.dmg, kAfter: knightHpFrac(), fell: fell, stolen: es.stolen, el: es.el, tag: es.tag });
+    if (fell) { ensureDay(todayStr()); persist(); setTimeout(render, 1600); toast('Your Knight has fallen! Do the Revival quest on the Quests tab.'); return; }
+    if (kk.campNote) { kk.campNote = false; persist(); setTimeout(render, 1200); toast('Your Knight is at 25% HP and made camp. He rests back to 50% (about 2 hours), or heal him now with a quest or a potion.'); return; }
+  }
+  var bf = buffs(), spd = (I.speedUntil > now ? 1.1 : 1) * (1 + bf.idleSpd) * 1, before = I.stage, found = [], d0 = baseDps() * (I.elite ? 1 + bf.eliteDmg : 1);
+  liveSwing -= gap * spd;
+  while (liveSwing <= 0) { liveSwing += SWING; found = found.concat(idleHit(d0 * SWING, 'swing').weapons); }
+  ['F', 'B', 'M'].forEach(function (k) {
+    var l = skillLv(k); if (!l) return;
+    if (liveSkill[k] == null) liveSkill[k] = SKILLS[k].cd * (0.3 + 0.7 * Math.random());
+    liveSkill[k] -= gap * spd;
+    if (liveSkill[k] <= 0) { liveSkill[k] = SKILLS[k].cd; found = found.concat(idleHit(d0 * SKILLS[k].m * (1 + 0.4 * (l - 1)), k).weapons); }
+  });
+  var gEl = document.getElementById('hudGold'); if (gEl) gEl.textContent = S.gold + ' G';
+  var hb = document.getElementById('hudHpBar'); if (hb) hb.style.width = Math.round(knightHpFrac() * 100) + '%';
+  var nEl = document.getElementById('tgtName'); if (nEl) nEl.textContent = idleTarget().name;
+  if (found.length) toast(found[0] + '!');
+  if (!idleSaveAt) idleSaveAt = now;
+  if (I.stage !== before || found.length || now - idleSaveAt > 30000) { idleSaveAt = now; persist(); }
+}
+function catchUp() {
+  var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
+  if (gap < 60) { I.last = now; return; }
+  var k = knightInit(), st = newStats(), from = I.stage, fought = 0, camped = 0, campAt = -1, KM = kmax(), b = buffs();
+  var perSec = ENEMY_DMG * wDmg() * 1.4 * (1 - Math.min(0.6, b.dmgRed)) / ENEMY_EVERY;
+  if (!k.down) {
+    var left = Math.min(gap, 72 * 3600);
+    while (left > 0) {
+      var dt = Math.min(300, left); left -= dt;
+      if (b.regen) k.hp = Math.min(KM, k.hp + b.regen * KM * dt / 60);
+      if (k.camp) { camped += dt; k.hp = Math.min(KM, k.hp + CAMP_REGEN * KM * dt / 3600); if (k.hp >= KM * 0.5) k.camp = false; continue; }
+      if (fought >= IDLE_CAP) continue;
+      idleAdvance(dt, st); fought += dt; k.hp = Math.max(1, k.hp - perSec * dt);
+      if (k.hp <= KM * 0.25) { k.camp = true; if (campAt < 0) campAt = fought; }
+    }
+    k.hp = Math.round(k.hp); k.campNote = false;
+  }
+  I.last = now; persist();
+  if (!st.kills && !camped) return;
+  var fmt = function (sec) { var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return (h ? h + 'h ' : '') + m + 'm'; };
+  var msg = 'Your Knight fought for ' + fmt(fought) + (fought >= IDLE_CAP ? ' (8h max)' : '') + ': ' + st.kills + ' enemies down, +' + st.gold + ' G' +
+    (st.parts ? ', +' + st.parts + ' relic parts' : '') + (st.silver ? ', +' + st.silver + ' Refiner’s Silver' : '') + (st.elites ? ', ' + st.elites + ' elite' + (st.elites > 1 ? 's' : '') + ' slain' : '') + (st.guards && st.guards.length ? ', GUARDIAN DEFEATED: ' + st.guards.join(', ') : '') +
+    (st.weapons.length ? '. Found: ' + st.weapons.join('; ') : '') + (st.armor.length ? '. Armor: ' + st.armor.join('; ') : '') +
+    (I.stage > from ? '. Now on stage ' + I.stage + ' of ' + wLen() + '.' : '.') +
+    (camped ? ' 🏕️ He made camp at 25% HP and rested for ' + fmt(camped) + (k.camp ? '. Still resting: heal him with a quest or potion, or let him rest to 50%.' : ', then went back to the fight.') : '') + ' HP: ' + k.hp + ' / ' + KM + '.';
+  if ($('#ov').hidden) { showText('WHILE YOU WERE AWAY', msg); render(); } else toast(msg);
+}
+
+/* manna bounties: a 5-hour clock that only runs from 7 AM to midnight */
+var BOUNTY_POOL = [
+  ['n1', 'F', 'Quick scripture check: read today’s verse card twice, then say it once without looking.', 5], ['n2', 'F', 'One-minute prayer for the first person who crossed your mind today.', 3],
+  ['n3', 'F', 'Read one Psalm out loud.', 5], ['n4', 'F', 'Write one line of thanks to God on a sticky note.', 3],
+  ['n5', 'B', 'Hydration break: a full glass of water, then 20 squats.', 5], ['n6', 'B', 'Stretch reset: 5 minutes of hips, hamstrings and shoulders.', 5],
+  ['n7', 'B', 'Max push-ups in one set. Log the number.', 5], ['n8', 'B', '10-minute walk, phone in your pocket.', 10],
+  ['n9', 'M', 'Flip through today’s class notes for 10 minutes.', 10], ['n10', 'M', 'Solve one physics problem you skipped.', 15],
+  ['n11', 'M', 'Watch a 10-minute electronics or medical-device video and write one takeaway.', 12], ['n12', 'M', 'Notification sweep: clear 10 messages or alerts.', 10],
+  ['n13', 'C', '10-minute guitar riff drill with a metronome.', 10], ['n14', 'C', '5-item room tidy: put away five things that are out of place.', 5],
+  ['n15', 'C', 'Sketch one gadget idea as three boxes.', 10], ['n16', 'C', 'Workbench reset: every tool back in its place.', 10],
+  ['n17', 'K', 'Send a friend a voice message just to check in.', 5], ['n18', 'K', 'Help someone at home with one task before they ask.', 10],
+  ['n19', 'K', 'Refill the stray-feeding kit.', 5], ['n20', 'K', 'Leave a genuinely kind comment for a friend.', 3],
+  ['n21', 'T', 'Log today’s spending in your Cash tab.', 5], ['n22', 'T', 'Write one way your skills could earn money this month.', 5],
+  ['n23', 'T', 'Check one subscription or expense: keep it or cut it.', 5], ['n24', 'T', 'Message one possible tutoring student or parent.', 10]
+].map(function (a) { return { id: a[0], realm: a[1], text: a[2], mins: a[3] }; });
+var BPERIOD = 18000, AWAKE_START = 7 * 3600, AWAKE_LEN = 17 * 3600;
+function awakeSec(ms) {
+  var d = new Date(ms), mid = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  var D = Math.round((mid - new Date(2026, 0, 1).getTime()) / 86400000), s = (ms - mid) / 1000;
+  return D * AWAKE_LEN + Math.min(Math.max(s - AWAKE_START, 0), AWAKE_LEN);
+}
+function bountyPeriod() { return Math.floor(awakeSec(Date.now()) / BPERIOD); }
+function bountySet(p) {
+  var rng = seeded('manna' + p), realms = shuffle(Object.keys(R), rng).slice(0, 3);
+  return realms.map(function (k) { var pool = BOUNTY_POOL.filter(function (b) { return b.realm === k; }); return pool[Math.floor(rng() * pool.length)]; });
+}
+function ensureBounty() { ensureIdle(); var p = bountyPeriod(); if (S.bounty.p !== p) S.bounty = { p: p, done: [] }; return S.bounty; }
+function bountyLeft() { var a = awakeSec(Date.now()); return BPERIOD - (a % BPERIOD); }
+function isNight() { return new Date().getHours() < 7; }
+function fmtHMS(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + 'h ' + pad(Math.floor(s % 3600 / 60)) + 'm ' + pad(s % 60) + 's'; }
+function claimBounty(id) {
+  var bs = ensureBounty(); if (bs.done.indexOf(id) >= 0) return;
+  var q = BOUNTY_POOL.filter(function (b) { return b.id === id; })[0]; if (!q || bountySet(bs.p).indexOf(q) < 0) return;
+  undoSnap = JSON.stringify(S);
+  var xp = Math.round(12 * mult()); addXp(xp, q.realm); S.gold += 25; S.idle.silver += 2;
+  S.idle.speedUntil = Math.max(Date.now(), S.idle.speedUntil) + 3600000;
+  bs.done.push(id); S.stats.quests++;
+  log('Manna bounty cleared: ' + q.text);
+  var atk = idleBurst(makeAtk(q.realm, xp, isGolden(), false), q.realm, xp);
+  persist(); render(); battleOv(atk);
+  toast('Bounty cleared! +' + xp + ' XP · +25 G · +2 Refiner’s Silver · +10% idle speed for 1h', true); beep(2);
+}
+
+/* armory actions */
+function wupCost(l) { return { g: Math.round(40 * Math.pow(1.55, l - 1)), s: l }; }
+function skCost(l) { return 80 * Math.pow(2, l - 1); }
+function buyWeapon(id) {
+  if (!WPRICE[id] || S.weapons.own[id] || wShopLock(id)) return;
+  var p = WSHOP[WBY[id].tier].price / 4; if (S.gold < p) return;
+  if (!S.weapons.parts) S.weapons.parts = {};
+  var n = (S.weapons.parts[id] || 0) + 1; S.gold -= p; S.weapons.parts[id] = n;
+  if (n >= 4) { delete S.weapons.parts[id]; S.weapons.own[id] = 1; log('Forged ' + WBY[id].name); persist(); render(); toast('All 4 parts forged: ' + WBY[id].name + ' is yours! Equip it to swing it.'); beep(3); return; }
+  log('Forged the ' + WPARTS[n - 1] + ' of ' + WBY[id].name); persist(); render(); toast(WPARTS[n - 1] + ' forged (' + n + '/4). ' + (4 - n) + ' more part' + (n === 3 ? '' : 's') + ' to go.'); beep(2);
+}
+function upWeapon(id) { var l = weaponLv(id); if (!l || l >= 10) return; var c = wupCost(l); if (S.gold < c.g || S.idle.silver < c.s) return; S.gold -= c.g; S.idle.silver -= c.s; S.weapons.own[id] = l + 1; persist(); render(); toast(WBY[id].name + ' upgraded to +' + l + '!'); beep(2); }
+function equipWeapon(id) { if (!S.weapons.own[id]) return; S.weapons.eq = id; persist(); render(); toast('Equipped ' + WBY[id].name); }
+function upSkill(k) { var l = skillLv(k); if (!l || l >= 5) return; var c = skCost(l); if (S.gold < c) return; S.gold -= c; S.skills[k] = l + 1; persist(); render(); toast(SKILLS[k].name + ' is now level ' + (l + 1) + '!'); beep(2); }
+
+/* views */
+var armTab = 'w', wFilt = 'all', aFilt = 'all', aSlotF = 'helmet';
+function weapCanvas(id, big) { return '<canvas class="wcv' + (big ? ' big' : '') + '" width="16" height="44" data-weap="' + id + '" aria-hidden="true"></canvas>'; }
+function weaponSprite(id) {
+  var w = WBY[id], a = WEAP_ART[w.type], tc = WTIER[w.tier].col, ec = RCOL[w.el] || '#ff8a2b', p = { o: '#0b0d14', e: ec };
+  Object.keys(a.map).forEach(function (ch) { var m = a.map[ch][0], t = +a.map[ch][1]; p[ch] = m === 'blade' ? ramp4(tc)[t] : m === 'gem' ? ramp4(ec)[t] : (KR[m] || KR.gold)[t]; });
+  return sprite('w64:' + id, a.rows, p, true);
+}
+function drawWeapons() { document.querySelectorAll('canvas[data-weap]').forEach(function (c) { var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, c.width, c.height); g.drawImage(weaponSprite(c.getAttribute('data-weap')), 0, 0); }); }
+function viewWeapons() {
+  ensureIdle();
+  var eq = WBY[S.weapons.eq], dps = idleDps();
+  var head = '<section class="panel"><div class="sec-head"><h2>Weapons</h2><span class="sub">Idle damage: ' + dps.toFixed(1) + ' per second · Refiner’s Silver: ' + S.idle.silver + ' · Raid Sigils: ' + (S.sigils || 0) + '</span></div>' +
+    '<div class="weq">' + weapCanvas(eq.id, true) + '<div><div class="wn">' + esc(eq.name) + ' +' + (weaponLv(eq.id) - 1) + '</div><div class="sub" style="color:var(--muted);font-size:13px">' + WTIER[eq.tier].label + ' · ' + R[eq.el].klass + ' stance · ' + esc(STANCE[eq.el]) + (fullStance() ? ' · FULL (3+ armor): ' + STANCE_FULL[eq.el] : ' · wear 3 ' + R[eq.el].klass + ' armor for FULL: ' + STANCE_FULL[eq.el]) + '. Quests of this class burst 25% harder.</div><div class="sub" style="font-size:13px;margin-top:4px">' + esc(eq.blurb) + '</div></div></div></section>';
+  var cardFor = function (w) {
+    var own = weaponLv(w.id), t = WTIER[w.tier], acts = '';
+    if (own) {
+      if (S.weapons.eq !== w.id) acts += '<button class="btn small" data-act="wequip" data-id="' + w.id + '">Equip</button>';
+      else acts += '<span class="stamp s">EQUIPPED</span>';
+      if (own < 10) { var c = wupCost(own); acts += '<button class="btn ghost small" data-act="wup" data-id="' + w.id + '"' + (S.gold < c.g || S.idle.silver < c.s ? ' disabled' : '') + '>Upgrade · ' + c.g + ' G + ' + c.s + ' silver</button>'; }
+    } else if (WPRICE[w.id]) {
+      var lock = wShopLock(w.id), pn = (S.weapons.parts || {})[w.id] || 0, pp = WSHOP[w.tier].price / 4;
+      if (hasBp(w.id)) acts += '<div class="wparts" aria-label="' + pn + ' of 4 parts forged">' + WPARTS.map(function (nm, i) { return '<span class="' + (i < pn ? 'on' : '') + '">' + nm + '</span>'; }).join('') + '</div>';
+      if (!hasBp(w.id) && (S.sigils || 0) >= 4) acts += '<button class="btn ghost small" data-act="sigil" data-k="w" data-id="' + w.id + '">Use 4 Raid Sigils</button>';
+      acts += lock ? '<span class="sub" style="color:var(--muted);font-size:12px">🔒 ' + lock + (hasBp(w.id) ? ' · ' + WSHOP[w.tier].price + ' G in 4 parts' : ' · drops from Guardians, chests and battle') + '</span>'
+        : '<button class="btn small" data-act="wbuy" data-id="' + w.id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + WPARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
+    }
+    else acts += '<span class="sub" style="color:var(--muted);font-size:12px">Drops from idle battle, elites and boss chests</span>';
+    return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + weapCanvas(w.id) + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + R[w.el].klass + '</div><div class="wn">' + (own || WPRICE[w.id] || w.tier === 'common' ? esc(w.name) : '???') + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
+      '<div class="sub" style="color:var(--muted);font-size:12px">Power ×' + weaponPower(w.id).toFixed(2) + (own ? '' : ' at +0') + '</div><div class="wacts">' + acts + '</div></div></div>';
+  };
+  return head + filterBar('wf', wFilt) + ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'].map(function (t) {
+    var list = WEAPONS.filter(function (w) { return w.tier === t && (wFilt === 'all' || w.el === wFilt); }), have = list.filter(function (w) { return weaponLv(w.id); }).length;
+    return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[t].col + '">' + WTIER[t].label + '</h2><span class="sub">' + have + ' / ' + list.length + ' owned · three for every class</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
+  }).join('');
+}
+function viewSkills() {
+  var cards = Object.keys(SKILLS).map(function (k) {
+    var sk = SKILLS[k], l = skillLv(k), rl = realmLv(k), c = l && l < 5 ? skCost(l) : 0;
+    return '<div class="skcard' + (l ? '' : ' locked') + '" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
+      '<div class="sub" style="font-size:13px">' + esc(sk.what) + '</div>' +
+      (l ? (l < 5 ? '<button class="btn small" data-act="skup" data-k="' + k + '"' + (S.gold < c ? ' disabled' : '') + '>Level up · ' + c + ' G</button>' : '<span class="stamp s">MAX</span>') :
+        '<div class="sub" style="color:var(--muted);font-size:12px">Unlocks at ' + R[k].klass + ' level ' + sk.req + ' (you are level ' + rl + ')</div>') + '</div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Skills</h2><span class="sub">Unlocked by your real-life class levels. Actives fire on their own during idle battles.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
+}
+/* daily login rewards: a 7-day calendar, missing a day restarts it */
+var LOGIN = [['30 G', 'coin'], ['2 silver', 'gem'], ['50 G', 'coin'], ['Chest', 'chest'], ['3 silver + 50 G', 'gem'], ['Shield', 'shield'], ['Gold chest + 100 G', 'crown']];
+function loginState() {
+  ensureIdle(); if (!S.login) S.login = { last: '', day: 0 };
+  var t = todayStr(), y = addDays(t, -1);
+  return { ready: S.login.last !== t, day: S.login.last === t ? S.login.day : (S.login.last === y ? S.login.day % 7 + 1 : 1), broke: !!S.login.last && S.login.last !== t && S.login.last !== y };
+}
+function loginGrid(ls) {
+  return '<div class="login-grid">' + LOGIN.map(function (r, i) { var d = i + 1, st = d < ls.day || (d === ls.day && !ls.ready) ? ' got' : d === ls.day ? ' today' : ''; return '<div class="lc' + st + '">' + icon(r[1]) + '<b>DAY ' + d + '</b><span>' + esc(r[0]) + '</span></div>'; }).join('') + '</div>';
+}
+function showLogin() {
+  var ls = loginState(); if (!ls.ready) return;
+  $('#ov').hidden = false;
+  $('#ov').innerHTML = '<div class="ov-card wide"><div class="rar">DAILY LOGIN REWARD</div><h2>Day ' + ls.day + ' of 7</h2>' + loginGrid(ls) +
+    '<p class="sub" style="color:var(--muted);font-size:13px">' + (ls.broke ? 'You missed a day, so the calendar restarted at day 1. ' : '') + 'Come back tomorrow for day ' + (ls.day % 7 + 1) + '. Miss a day and it restarts.</p>' +
+    '<div class="acts"><button class="btn" data-act="loginclaim">Claim day ' + ls.day + '</button><button class="btn ghost" data-act="closeov">Later</button></div></div>';
+}
+function claimLogin() {
+  var ls = loginState(); if (!ls.ready) return;
+  var d = ls.day, msg = LOGIN[d - 1][0];
+  if (d === 1) S.gold += 30;
+  else if (d === 2) S.idle.silver += 2;
+  else if (d === 3) S.gold += 50;
+  else if (d === 4) S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() });
+  else if (d === 5) { S.idle.silver += 3; S.gold += 50; }
+  else if (d === 6) { if (S.shields < 2) S.shields++; else { S.gold += 40; msg = '40 G (your shields were full)'; } }
+  else { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr() }); S.gold += 100; }
+  S.login = { last: todayStr(), day: d };
+  log('Daily login, day ' + d + ': ' + msg);
+  persist(); closeOv(); render(); toast('Day ' + d + ' login reward: ' + msg + '!'); beep(3);
+}
+/* update 15: daily scroll of great quotes */
+var QUOTES = [
+  ['Be strong and of a good courage; be not afraid.', 'Joshua 1:9'],
+  ['Whatsoever ye do, do it heartily, as to the Lord, and not unto men.', 'Colossians 3:23'],
+  ['Let us not be weary in well doing: for in due season we shall reap, if we faint not.', 'Galatians 6:9'],
+  ['Commit thy works unto the LORD, and thy thoughts shall be established.', 'Proverbs 16:3'],
+  ['Iron sharpeneth iron; so a man sharpeneth the countenance of his friend.', 'Proverbs 27:17'],
+  ['For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.', '2 Timothy 1:7'],
+  ['For who hath despised the day of small things?', 'Zechariah 4:10'],
+  ['Go to the ant, thou sluggard; consider her ways, and be wise.', 'Proverbs 6:6'],
+  ['By perseverance the snail reached the ark.', 'Charles Spurgeon'],
+  ['Thou hast made us for thyself, O Lord, and our heart is restless until it finds its rest in thee.', 'Augustine, Confessions'],
+  ['Expect great things from God. Attempt great things for God.', 'William Carey'],
+  ['He is no fool who gives what he cannot keep to gain that which he cannot lose.', 'Jim Elliot'],
+  ['Never be afraid to trust an unknown future to a known God.', 'Corrie ten Boom'],
+  ['Character is what you are in the dark.', 'D. L. Moody'],
+  ['God’s work done in God’s way will never lack God’s supply.', 'Hudson Taylor'],
+  ['Courage is not simply one of the virtues, but the form of every virtue at the testing point.', 'C. S. Lewis'],
+  ['If you can’t fly, then run. If you can’t run, then walk. If you can’t walk, then crawl. But whatever you do, you have to keep moving forward.', 'Martin Luther King Jr.'],
+  ['Every saint has a past, and every sinner has a future.', 'Oscar Wilde'],
+  ['We are what we repeatedly do. Excellence, then, is not an act, but a habit.', 'Will Durant, on Aristotle'],
+  ['The impediment to action advances action. What stands in the way becomes the way.', 'Marcus Aurelius'],
+  ['Waste no more time arguing about what a good man should be. Be one.', 'Marcus Aurelius'],
+  ['It is not that we have a short time to live, but that we waste a lot of it.', 'Seneca'],
+  ['First say to yourself what you would be; and then do what you have to do.', 'Epictetus'],
+  ['No man is free who is not master of himself.', 'Epictetus'],
+  ['Never give in, never give in, never, never, never.', 'Winston Churchill'],
+  ['If I have seen further it is by standing on the shoulders of Giants.', 'Isaac Newton'],
+  ['Life is like riding a bicycle. To keep your balance you must keep moving.', 'Albert Einstein'],
+  ['Nothing in life is to be feared, it is only to be understood.', 'Marie Curie'],
+  ['The first principle is that you must not fool yourself, and you are the easiest person to fool.', 'Richard Feynman'],
+  ['Work as if you were to live a hundred years. Pray as if you were to die tomorrow.', 'Benjamin Franklin'],
+  ['Well done is better than well said.', 'Benjamin Franklin'],
+  ['We ought not to be weary of doing little things for the love of God.', 'Brother Lawrence']
+];
+var quoteShift = 0;
+function quoteScroll() {
+  var t = todayStr(), i = (Math.floor(seeded('quote-' + t)() * QUOTES.length) + quoteShift) % QUOTES.length, q = QUOTES[i];
+  return '<section class="panel scroll"><div class="scroll-in"><p class="scroll-k">Today’s scroll</p><blockquote>“' + esc(q[0]) + '”</blockquote><p class="scroll-by">— ' + esc(q[1]) + '</p></div><button class="btn ghost small" data-act="quote" aria-label="Unroll another quote">Another</button></section>';
+}
+
+/* update 15: Christmas event pass (Dec 1-25 earns stars, claim until Dec 31) */
+var ADVENT = [
+  ['50 G', function () { S.gold += 50; }], ['2 Refiner’s Silver', function () { S.idle.silver += 2; }], ['Skip token', function () { S.skips += 1; }],
+  ['100 G', function () { S.gold += 100; }], ['Standard chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() }); }],
+  ['3 Refiner’s Silver', function () { S.idle.silver += 3; }], ['Armor piece', function () { return giveArmor(rollArmor(1)); }], ['150 G', function () { S.gold += 150; }],
+  ['Streak shield', function () { S.shields = Math.min(2, S.shields + 1); }], ['Golden chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr() }); }],
+  ['5 Refiner’s Silver', function () { S.idle.silver += 5; }], ['200 G', function () { S.gold += 200; }], ['Rare+ armor piece', function () { return giveArmor(rollArmor(2)); }],
+  ['Weapon roll', function () { return giveWeapon(rollWeapon('high')); }], ['Boss chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr() }); }],
+  ['300 G', function () { S.gold += 300; }], ['8 Refiner’s Silver', function () { S.idle.silver += 8; }], ['Rare+ armor piece', function () { return giveArmor(rollArmor(2)); }],
+  ['2 Boss chests', function () { for (var k = 0; k < 2; k++) S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr() }); }],
+  ['Star of Bethlehem Staff blueprint', function () { return giveWeapon('w38'); }]
+];
+function adventNeed(i) { return Math.ceil((i + 1) * 1.5); }
+function adventOn() { var t = todayStr(); return t >= '2026-12-01' && t <= '2026-12-31'; }
+function adventStars() { var n = 0; for (var d = '2026-12-01'; d <= '2026-12-25'; d = addDays(d, 1)) { var day = S.days[d]; if (!day) continue; if (day.cleared) n++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) n++; } return n; }
+function adventPanel() {
+  if (!adventOn()) return '';
+  if (!S.advent) S.advent = { got: 0 };
+  var st = adventStars(), got = S.advent.got, left = Math.max(0, Math.round((parse('2026-12-25') - parse(todayStr())) / 86400000));
+  var tiles = ADVENT.map(function (a, i) {
+    var need = adventNeed(i), has = i < got, ready = i === got && st >= need, fin = i === ADVENT.length - 1;
+    return '<div class="adv' + (has ? ' got' : ready ? ' ready' : '') + (fin ? ' fin' : '') + '"><span class="adv-n">' + (i + 1) + '</span><span class="adv-r">' + esc(a[0]) + '</span><span class="adv-s">' + (has ? '✓ Claimed' : need + '★') + '</span>' + (ready ? '<button class="btn small" data-act="advent">Claim</button>' : '') + '</div>';
+  }).join('');
+  return '<section class="panel advent"><div class="sec-head"><h2>🎄 Christmas Pass</h2><span class="sub"><b>' + st + '★</b> · ' + got + '/' + ADVENT.length + ' claimed · ' + (left ? left + ' day' + (left === 1 ? '' : 's') + ' to Christmas' : 'Merry Christmas! Claim until Dec 31') + '</span></div>' +
+    '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:6px">Earn 1★ for every cleared day and 1★ for every Luke chapter, Dec 1–25. Tier 20 unlocks the blueprint for the Mythical Star of Bethlehem Staff.</p>' +
+    '<div class="adv-track" tabindex="0" aria-label="Christmas pass rewards">' + tiles + '</div></section>';
+}
+function claimAdvent() {
+  if (!S.advent || !adventOn()) return; var i = S.advent.got; if (i >= ADVENT.length || adventStars() < adventNeed(i)) return;
+  var msg = ADVENT[i][1](); S.advent.got++; log('Christmas Pass tier ' + (i + 1) + ': ' + ADVENT[i][0]); persist(); render();
+  toast('Tier ' + (i + 1) + ' claimed: ' + (msg || ADVENT[i][0]) + '!'); beep(i === ADVENT.length - 1 ? 3 : 2);
+}
+
+/* update 15: bestiary */
+var FOE_LORE = { fumeimp: 'Lives in your workshop. Breathes rosin smoke straight into your face. Open a window and it gets weaker.', scarab: 'Rolls every cable, screw and “maybe useful” part into one giant ball. Never throws anything away.', taskmaster: 'More bricks, less straw, no rest (Exodus 5:7). He wants you busy, not fruitful.', chariot: 'A charioteer of Pharaoh’s host, still riding after the sea closed over him (Exodus 14:28).', courtserpent: 'The staff of Pharaoh’s sorcerers, turned to a serpent. Aaron’s staff swallowed it (Exodus 7:12).', quail: 'You asked for meat and got quail. It still complains (Numbers 11:31).', slime: 'Formed from every snooze button you ever pressed. Very comfortable. Very sticky.', dustwraith: 'A sandstorm with a feed for a face. It never runs out of things to show you.', raider: 'Attacked the stragglers at the back (Deuteronomy 25:18). Keep your arms raised like Moses.', scorpion: 'From that great and terrible wilderness, wherein were fiery serpents, and scorpions (Deuteronomy 8:15).', fieryserpent: 'Its bite burned. Those who looked at the bronze serpent lived (Numbers 21:8).', locust: 'Swarms in whenever a notification pings. Weak to phones left in other rooms.', frog: 'Croaks “tomorrow” on repeat and hops away from every deadline.', gnat: 'Tiny, constant, and always there the moment you sit down to work.', rat: 'Hoards half-finished projects and cables you “might need someday”.', moth: 'Drawn to a glowing screen at 1 AM. Grayscale mode singes its wings.',
+  idol: 'Shiny, polished and hollow. Takes your time and gives nothing back.', wisp: 'Runs the same thought in circles. Banished by writing it down.', phantom: 'Whispers worst-case prices. Fades when you check the real numbers.', golem: 'Built from other people’s highlight reels. Crumbles when you look at your own progress.', serpent: 'Hisses whenever a friend wins. Silenced by a sincere congrats.',
+  shield: 'Blocks every first step. Push through the first 2 minutes and it drops its guard.', spear: 'Throws “are you sure?” from far away. Answered by action, not argument.', champion: 'Refuses to ship anything below 100%. Falls to “done beats perfect”.', giant: 'Huge and loud, like the giants the spies feared. Joshua and Caleb were not impressed. (Numbers 14:9)', pharisee: 'Keeps score of everyone’s sins except his own. Undone by humility.' };
+function foeCanvas(key) { return '<canvas class="foe-cv" width="64" height="64" data-foe="' + key + '" aria-hidden="true"></canvas>'; }
+function drawFoes() {
+  document.querySelectorAll('canvas[data-foe]').forEach(function (c) {
+    var k = c.getAttribute('data-foe'), seen = c.hasAttribute('data-seen'), g = c.getContext('2d'), p = k.split(':'), def;
+    if (p[0] === 'wb') def = (function () { var w = WBOSS[+p[1]], src = ENEMY_ART[w.type]; return { id: 'wbx:' + p[1], full: true, art: src.art, map: src.map, pal: Object.assign({}, src.pal, w.pal) }; })();
+    else def = enemyDef(p[0], p[1] || null);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, 64, 64);
+    var spr = bossSprite(def); g.drawImage(seen ? spr : silhouette('sil:' + k, spr, '#1a1420'), 0, 0, 64, 64);
+  });
+}
+function bestiary() {
+  var I = ensureIdle(), kc = I.kc || {}, found = 0, total = 0, groups = '';
+  var tile = function (key, n, title, sub, cls) { total++; if (n) found++; return '<div class="foe' + (cls || '') + (n ? '' : ' unseen') + '">' + foeCanvas(key).replace('data-foe', n ? 'data-seen data-foe' : 'data-foe') + '<div><div class="wn">' + title + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + sub + '</div></div></div>'; };
+  WORLDS.forEach(function (w, wi) {
+    var seen = {}, tiles = '';
+    WROSTER[wi].forEach(function (k) { if (seen[k]) return; seen[k] = 1; var n = kc[k] || 0; tiles += tile(k, n, n ? esc(ENEMY_TYPES[k]) : '???', n ? n + ' defeated · <b>Weak to ' + R[EWEAK[k] || 'F'].klass + '</b> · ' + esc(FOE_LORE[k] || '') : 'Not met yet. Keep marching.'); });
+    var gk = WGUARD[wi], gn = kc['g:' + gk] || 0;
+    tiles += tile(gk, gn, (gn || worldN() === wi + 1 ? esc(ENEMY_TYPES[gk]) : '???') + ' <small style="color:var(--gold)">GUARDIAN</small>', gn ? gn + ' defeated · ' + esc(FOE_LORE[gk] || '') : 'Blocks the road every ' + GUARD_EVERY + ' stages. Drops blueprints.', ' boss');
+    var beat = worldN() > wi + 1 || (S.world && S.world.done);
+    tiles += tile('wb:' + wi, beat ? 1 : 0, beat || worldN() === wi + 1 ? esc(WBOSS[wi].name) : '???', 'World Boss · ' + (beat ? 'Conquered' : worldN() === wi + 1 ? 'Waiting at stage ' + wLen(wi + 1) : 'Locked'), ' boss');
+    groups += '<h3 class="foe-w">World ' + (wi + 1) + ' · ' + esc(w.name) + '</h3><div class="foes">' + tiles + '</div>';
+  });
+  var etiles = Object.keys(ELITES).map(function (e) { var n = kc['el:' + e] || 0; return tile('golem:' + e, n, n ? esc(ELITES[e].label) + ' elites' : '??? elite', n ? n + ' defeated · ' + esc(ELITES[e].what) : 'Rare. Hits hard. Drops Armor of God fragments.'); }).join('');
+  return '<details class="panel bestiary"><summary class="sec-head"><h2>Bestiary</h2><span class="sub">' + found + ' / ' + (total + Object.keys(ELITES).length) + ' discovered · tap to open</span></summary>' + groups + '<h3 class="foe-w">Elites</h3><div class="foes">' + etiles + '</div></details>';
+}
+function safePanel(fn) { try { return fn(); } catch (e) { console.error(e); return ''; } }
+function loginPanel() {
+  var ls = loginState(); if (!ls.ready) return '';
+  return '<section class="panel login-ready"><div class="sec-head"><h2>Daily login reward</h2><span class="sub">Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</span></div><div class="acts" style="margin-top:10px"><button class="btn" data-act="loginopen">Claim</button></div></section>';
+}
+var addqOpen = false;
+function viewBounties() {
+  var bs = ensureBounty(), set = bountySet(bs.p), night = isNight();
+  var cards = set.map(function (q) {
+    var done = bs.done.indexOf(q.id) >= 0;
+    return '<div class="q r-' + R[q.realm].cls + (done ? ' done' : '') + '" style="--rc:var(--' + R[q.realm].cls + ')"><div class="q-top"><span class="chip realm">' + R[q.realm].klass + ' · ' + R[q.realm].name + '</span><span class="chip t-e">Bounty</span><span class="mins">' + q.mins + ' min</span></div>' +
+      '<p class="q-text">' + esc(q.text) + '</p><div class="q-foot"><span class="xp">+25 G · +2 silver · +10% speed 1h</span><div class="acts">' + (done ? '<span class="stamp">DONE</span>' : '<button class="btn goldbtn" data-act="bounty" data-id="' + q.id + '">' + goldSvg() + 'Claim</button>') + '</div></div></div>';
+  }).join('');
+  var realmOpts = Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].klass + ' · ' + R[k].name + '</option>'; }).join('');
+  var mine = S.custom.filter(function (c) { return !c.done; });
+  var mineList = mine.length ? '<div class="list" style="margin-top:10px">' + mine.map(function (c) { return '<div class="item"><div><div class="t">' + esc(c.text) + '</div><div class="meta"><span class="chip realm r-' + R[c.realm].cls + '" style="--rc:var(--' + R[c.realm].cls + ')">' + R[c.realm].klass + '</span><span class="chip t-' + c.tier + '">' + TIER[c.tier][0] + '</span><span>' + (c.due ? 'Due ' + shortDate(c.due) + ' · shows up on your board from 2 days before' : 'In the daily rotation') + '</span></div></div><button class="btn ghost small" data-act="cdel" data-id="' + esc(c.id) + '" aria-label="Remove ' + esc(c.text) + '">Remove</button></div>'; }).join('') + '</div>' : '';
+  return '<section class="panel"><div class="sec-head"><h2>Manna Bounties</h2><span class="sub btimer" id="bountyTimer">' + (night ? 'Paused until 7:00 AM' : 'New bounties in ' + fmtHMS(bountyLeft())) + '</span></div>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Fresh every 5 hours, like manna. The clock only runs from 7 AM to midnight. Bounties pay Gold, Refiner’s Silver for weapon upgrades, and +10% idle speed. They don’t count toward clearing the day.</p></section>' +
+    '<div class="quests">' + cards + '</div>' +
+    '<section class="panel"><div class="sec-head"><h2>Your quests</h2><button class="btn ghost small addq" data-act="addq" aria-expanded="' + addqOpen + '" aria-controls="addq" aria-label="Add a quest">＋</button></div>' +
+    '<form class="form" id="addq" data-form="add" style="margin-top:10px"' + (addqOpen ? '' : ' hidden') + '>' +
+    '<label for="f-title">Quest<input id="f-title" type="text" maxlength="140" required placeholder="What needs doing?"></label>' +
+    '<div class="grid"><label for="f-realm">Class<select id="f-realm">' + realmOpts + '</select></label>' +
+    '<label for="f-tier">Size<select id="f-tier"><option value="e">Easy · 10 XP</option><option value="m" selected>Medium · 25 XP</option><option value="h">Hard · 50 XP</option><option value="x">Epic · 100 XP</option></select></label>' +
+    '<label for="f-due">Due date (optional)<input id="f-due" type="date"></label></div>' +
+    '<div><button class="btn" type="submit">Add to my rotation</button></div></form>' +
+    (mineList || '<p class="empty" style="margin-top:8px">Tap ＋ to add your own quest to the daily rotation. Give it a due date and it is guaranteed on your board before then.</p>') + '</section>';
+}
+
+/* ---------- music: a tiny live chiptune sequencer ---------- */
+var MUS = { gain: null, timer: null, step: 0, next: 0, track: 'calm' };
+var TRACKS = {
+  calm: { bpm: 78, chords: [[62, 66, 69], [57, 61, 64], [59, 62, 66], [55, 59, 62]], scale: [62, 64, 66, 69, 71, 74, 76, 78] },
+  battle: { bpm: 140, chords: [[64, 67, 71], [60, 64, 67], [62, 66, 69], [59, 63, 66]], scale: [64, 67, 69, 71, 74, 76, 79, 81] }
+};
+function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function mNote(a, f, t0, dur, type, vol) {
+  var o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(MUS.gain); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function mNoise(a, t0, dur, vol, hp) {
+  var n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  var src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); src.buffer = buf; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(MUS.gain); src.start(t0);
+}
+function wantTrack() { return tab === 'boss' || (S && S.idle && (S.idle.elite || isWB()) && !(S.knight && S.knight.down)) ? 'battle' : 'calm'; }
+function musicStep(a, st, t0) {
+  var T = TRACKS[MUS.track], e8 = 60 / T.bpm / 2, bar = Math.floor(st / 8), pos = st % 8, ch = T.chords[bar % 4], rng = seeded('mus' + MUS.track + (bar % 16));
+  if (MUS.track === 'calm') {
+    if (pos === 0) { mNote(a, mf(ch[0] - 24), t0, e8 * 7, 'triangle', 0.09); ch.forEach(function (n) { mNote(a, mf(n), t0, e8 * 8, 'sine', 0.018); }); }
+    if (pos === 4) mNote(a, mf(ch[0] - 12), t0, e8 * 3, 'triangle', 0.06);
+    mNote(a, mf(ch[pos % 3] + 12), t0, e8 * 0.9, 'square', 0.012);
+    if (pos % 2 === 0) { for (var k = 0; k < pos; k++) rng(); if (rng() < 0.45) mNote(a, mf(T.scale[Math.floor(rng() * T.scale.length)] + 12), t0, e8 * 1.8, 'triangle', 0.035); }
+  } else {
+    mNote(a, mf(ch[0] - 24), t0, e8 * 0.8, 'sawtooth', 0.04);
+    mNoise(a, t0, 0.03, 0.03, 7000);
+    if (pos % 4 === 0) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(150, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.12); g.gain.setValueAtTime(0.18, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15); o.connect(g); g.connect(MUS.gain); o.start(t0); o.stop(t0 + 0.2); }
+    if (pos % 4 === 2) mNoise(a, t0, 0.1, 0.07, 1500);
+    for (var k2 = 0; k2 < pos; k2++) rng();
+    if (rng() < 0.6) mNote(a, mf(T.scale[Math.floor(rng() * T.scale.length)]), t0, e8 * 0.9, 'square', 0.025);
+  }
+}
+function musicStart() {
+  if (MUS.timer || !S || !S.musicOn || document.hidden) return;
+  var a = audio(); if (!a) return;
+  if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.connect(a.destination); }
+  MUS.gain.gain.value = (S.vol ? S.vol.music : 0.35) * 0.9;
+  MUS.next = a.currentTime + 0.1; MUS.track = wantTrack();
+  MUS.timer = setInterval(function () {
+    var T = TRACKS[MUS.track];
+    while (MUS.next < a.currentTime + 0.25) {
+      if (MUS.step % 32 === 0) MUS.track = wantTrack();
+      try { musicStep(a, MUS.step, MUS.next); } catch (e) {}
+      MUS.next += 60 / TRACKS[MUS.track].bpm / 2; MUS.step++;
+    }
+  }, 60);
+}
+function musicStop() { if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = null; } }
+function setMusicVol() { if (MUS.gain && S.vol) MUS.gain.gain.value = S.vol.music * 0.9; }
+document.addEventListener('pointerdown', function () { if (S && S.musicOn && !MUS.timer) musicStart(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) musicStop(); else if (S && S.musicOn && actx) musicStart(); });
+
+/* ---------- rendering ---------- */
+var tab = 'today';
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'stats'].indexOf(h) >= 0 ? h : 'today'; }
+function slotHtml(i) {
+  var id = S.equip[i], r = id && RBY[id];
+  if (r && isComplete(id)) return '<button class="slot filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" aria-label="Slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '<span class="sn">' + esc(r.name) + '</span><span class="sb">' + esc(r.fx.map(effShort).join(' · ')) + '</span></button>';
+  return '<button class="slot" data-act="slot" data-i="' + i + '" aria-label="Equip slot ' + (i + 1) + '"><span class="sn">Empty slot</span><span class="sb">Tap to equip a relic</span></button>';
+}
+function renderHud() {
+  var li = levelInfo(S.xp), m = mult(), pct = Math.round(li.into / li.need * 100), chests = S.chests.length;
+  $('#hud').innerHTML =
+    (function () {
+      var dd = S.days[todayStr()], v = 0; if (dd) dd.done.forEach(function (id) { if (dd.skipped.indexOf(id) < 0) v += questById(id, todayStr()).realm === 'F' ? 2 : 1; });
+      var k = knightInit(), KM = kmax(), hpc = Math.round(k.hp / KM * 100);
+      return '<div class="cbar"><div class="cb-top"><h1>Wave’s Quest Board</h1><span class="date">' + esc(niceDate(todayStr())) + '</span></div>' +
+        '<div class="cb-main"><div class="lvl-badge sm" title="' + esc(titleFor(li.level)) + '"><small>LV</small><b>' + li.level + '</b></div><div class="cb-bars">' +
+        '<div class="cb-line"><span class="cb-k">XP</span><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i></div><span class="cb-v">' + li.into + '/' + li.need + '</span></div>' +
+        '<div class="cb-line"><span class="cb-k">HP</span><div class="bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + k.hp + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i></div><span class="cb-v" id="hudHp">' + (k.down ? '<b style="color:var(--bad)">FALLEN</b>' : Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div></div>' +
+        '<div class="cb-chips"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="XP multiplier">×' + m.toFixed(2) + '</span><span class="cs" title="Streak shields">' + icon('shield') + S.shields + '/2</span><span class="cs" title="Chests">' + icon('chest') + chests + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>' +
+        '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
+    })() +
+    (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
+    '<div class="slots" aria-label="Equipped relics">' + [0, 1, 2].map(slotHtml).join('') + '</div>' +
+    (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
+  var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
+  var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
+  $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
+}
+function microHtml(q, day, P) {
+  var micro = MICRO[q.id]; if (!micro) return '';
+  var ms = day.micro[q.id] || [false, false, false];
+  return '<div class="micro">' + micro.map(function (m, i) {
+    var done = ms[i], ready = !done && ms.slice(0, i).every(Boolean);
+    return '<div class="mstep' + (done ? ' done' : '') + '"><span class="mt">Step ' + (i + 1) + ': ' + esc(m.t) + '</span><span class="mp">+' + Math.round(P.xp * m.f) + ' XP · +' + Math.round(P.gold * m.f) + ' G</span>' +
+      (done ? '<span class="stamp s">HIT</span>' : '<button class="btn small" data-act="mstep" data-id="' + esc(q.id) + '" data-s="' + i + '"' + (ready ? '' : ' disabled') + '>Done</button>') + '</div>';
+  }).join('') + '</div>';
+}
+var verseShown = false;
+function verseHtml(swordNow) {
+  var v = verseFor(todayStr()), n = S.scrip.last === todayStr() ? S.scrip.n : (S.scrip.last === addDays(todayStr(), -1) ? S.scrip.n : 0);
+  return '<div class="verse"><div class="vref">' + esc(v[0]) + ' (KJV)</div><p class="vtxt" id="vtxt"' + (verseShown ? '' : ' hidden') + '>' + esc(v[1]) + '</p>' +
+    '<button class="btn ghost small" data-act="verse" aria-expanded="' + verseShown + '" aria-controls="vtxt">' + (verseShown ? 'Hide verse' : 'Reveal verse') + '</button>' +
+    '<p class="vnote">Try it from memory first, then reveal to check. The verse changes every 3 days. Scripture streak: ' + n + ' day' + (n === 1 ? '' : 's') + '.</p>' +
+    (swordNow ? '<p class="sword">Day 3 in a row: Sword of the Spirit! +50% XP and Gold, plus a critical holy strike on the boss.</p>' : '<p class="vnote">Every 3rd day in a row pays +50% XP and Gold and strikes the boss with a critical Holy Light.</p>') + '</div>';
+}
+function questCard(q, i, day) {
+  var done = day.done.indexOf(q.id) >= 0, P = payout(q), rc = R[q.realm].cls, skipped = day.skipped.indexOf(q.id) >= 0;
+  var micro = MICRO[q.id], ms = day.micro[q.id] || [], remF = 1;
+  if (micro) { remF = 0; micro.forEach(function (m, k) { if (!ms[k]) remF += m.f; }); }
+  var gold = Math.round(P.gold * remF), xp = Math.round(P.xp * remF);
+  var dyn = q.id === 'chain' || q.id === 'forge' || q.id === 'comeback';
+  var free = 1 + buffs().rerolls, rerollable = !SPECIAL[q.id] && !dyn && !done && !(micro && ms.some(Boolean));
+  var rl = day.rerolls >= free ? 'Reroll (-' + REROLL_COST + ' G)' : 'Reroll (free)';
+  var swordNow = q.id === 'scripture' && !done && scripNext(todayStr()) % 3 === 0;
+  if (swordNow) { gold = Math.round(gold * 1.5); xp = Math.round(xp * 1.5); }
+  var canSkip = S.skips > 0 && !done && !dyn && !SPECIAL[q.id] && !micro;
+  var extra = '';
+  if (HELPS[q.id]) extra += '<p class="q-help">Helps: ' + esc(HELPS[q.id]) + '</p>';
+  if (q.id === 'workout') { var bsn = bodyStreak(todayStr()); extra += '<p class="q-help">Body streak: ' + bsn + ' day' + (bsn === 1 ? '' : 's') + ' · Your record: ' + (S.bestBody || 0) + (bsn >= (S.bestBody || 0) && bsn > 0 && !done ? ' · Clear it to set a new record!' : '') + '</p>'; }
+  if (ANCHOR_IDS.indexOf(q.id) >= 0) {
+    var ai = anchorInfo(q.id), fl = ai.flames;
+    extra += '<p class="q-help flame' + (fl ? ' lit' : '') + '">' + (fl ? '🔥'.repeat(fl) + ' ' : '') + 'Anchor streak: ' + ai.n + ' day' + (ai.n === 1 ? '' : 's') +
+      (fl ? ' · +' + 5 * fl + ' G flame bonus' : ai.prior > 0 ? ' · ' + (7 - ai.prior % 7) + ' more for a flame' : '') + '</p>';
+    if (ai.yMiss) extra += '<p class="q-help" style="color:var(--bad);font-weight:600">🛡️ Missed yesterday. Never miss twice: clear it today and the streak lives.</p>';
+  }
+  if (q.id === 'ledger') extra += '<p class="q-help"><a href="' + SHEET_URL + '" target="_blank" rel="noopener">Open your Life Report sheet ↗</a></p>';
+  if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
+  var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
+  return '<article class="q r-' + rc + (done ? ' done' : '') + '" data-qid="' + esc(q.id) + '">' +
+    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
+    '<p class="q-text">' + esc(q.text) + '</p>' + (q.why ? '<p class="q-why">' + esc(q.why) + '</p>' : '') + extra +
+    (micro && !done ? microHtml(q, day, P) : '') + (q.id === 'scripture' && !done ? verseHtml(swordNow) : '') +
+    '<div class="q-foot"><span class="xp">+' + xp + ' XP</span>' +
+    (done ? '<span class="stamp">' + (skipped ? 'SKIPPED' : 'CLEARED') + '</span>' : '<div class="acts">' +
+      (canSkip ? '<button class="btn ghost small" data-act="skip" data-id="' + esc(q.id) + '">Skip token (' + S.skips + ')</button>' : '') +
+      (rerollable ? '<button class="btn ghost small" data-act="reroll" data-i="' + i + '"' + (day.rerolls >= free && S.gold < REROLL_COST ? ' disabled' : '') + '>' + rl + '</button>' : '') +
+      '<button class="btn goldbtn" data-act="claim" data-id="' + esc(q.id) + '" aria-label="One shot: claim for ' + gold + ' gold and ' + xp + ' XP">' + goldSvg() + '+' + gold + ' G</button></div>') +
+    '</div></article>';
+}
+function viewToday() {
+  var t = todayStr(), day = ensureDay(t), n = day.board.length, dn = day.done.length;
+  var segs = '';
+  for (var i = 0; i < n; i++) segs += '<span class="' + (i < dn ? 'on' : (i === (day.need || 4) - 1 ? 'gate' : '')) + '"></span>';
+  var gh = isGolden() ? ' Golden Hour is live: every claim is a critical hit on the boss.' : '';
+  var need = day.need || 4, ready = (dn >= need ? 'Day cleared! Every extra quest upgrades tonight’s loot chest.' : (need - dn) + ' more quest' + (need - dn === 1 ? '' : 's') + ' to clear the day. Miss it and the raid boss hits back.') + gh;
+  var chestBtns = S.chests.map(function (c) {
+    return '<button class="btn cbtn" data-act="open" data-cid="' + c.id + '">' + icon('chest') + 'Open ' + chestLabel(c) + '</button>';
+  }).join('');
+  var banner = S.chests.length ? '<section class="panel banner"><div class="sec-head"><h2>Loot ready</h2><span class="sub">Open the daily chest last, after your final quest, so it is as good as it can be.</span></div><div class="row">' + chestBtns + '</div></section>' : '';
+  var ch = S.chain, chLocked = '';
+  if (ch && ch.unlockOn > t) {
+    var cd = CHAINS[ch.idx % CHAINS.length];
+    chLocked = '<section class="panel"><div class="sec-head"><h2>Quest chain</h2><span class="sub">' + esc(cd.name) + ': day ' + (ch.step + 1) + ' of 3 unlocks tomorrow</span></div></section>';
+  }
+  var db = S.debrief, debrief = '';
+  if (db && !db.reason) {
+    var lost = ['that day’s chest' + (db.n > 1 ? ' (×' + db.n + ' days)' : '')];
+    if (db.streak > 0) lost.push('your ' + db.streak + '-day streak');
+    if (db.boss) lost.push(db.boss);
+    debrief = '<section class="panel debrief"><div class="sec-head"><h2>Debrief · ' + esc(shortDate(db.d)) + '</h2><span class="sub">No blame, just data</span></div>' +
+      '<p class="lost">What you missed: ' + esc(lost.join(', ')) + (db.shielded ? '. A shield saved your streak.' : '.') + '</p>' +
+      '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">What broke? One tap, and you get a 2-minute comeback quest.</p>' +
+      '<div class="row" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + REASONS.map(function (r) { return '<button class="btn ghost small" data-act="debrief" data-r="' + r[0] + '">' + esc(r[1]) + '</button>'; }).join('') + '</div></section>';
+  }
+  var wcNow = weekClears(t), ghost = S.bestWeek || 0;
+  var ghostLine = '<p class="ghost">This week: <b>' + wcNow + '</b> clear' + (wcNow === 1 ? '' : 's') + ' · Ghost of your best week: <b>' + ghost + '</b>' + (ghost && wcNow >= ghost ? ' · <span class="beat">' + (wcNow > ghost ? 'Ghost beaten!' : 'Tied. One more clear beats it.') + '</span>' : ghost ? ' · ' + (ghost - wcNow + 1) + ' more to beat it' : '') + '</p>';
+  var fg = S.forge, forgePanel = '';
+  var rungs = ''; for (var ri = 0; ri < 6; ri++) rungs += '<span class="' + (fg.proj && ri < fg.rung ? 'on' : '') + '"></span>';
+  if (!fg.proj) {
+    forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">' + fg.done + ' project' + (fg.done === 1 ? '' : 's') + ' forged</span></div>' +
+      '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Pick the next idea sitting in your Ideas tab. The Forge turns it into 6 tiny daily rungs, from one sentence to a v0.2 someone has seen. Ugly is allowed.</p>' +
+      '<div class="forge-new"><input type="text" id="forgeName" maxlength="80" placeholder="e.g. posture-alert gadget, physics TikTok series" aria-label="Next forge project"><button class="btn" data-act="forge-new">Light the forge</button></div></section>';
+  } else if (fg.unlockOn > t || day.done.indexOf('forge') >= 0) {
+    forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">Rung ' + (fg.rung + 1) + ' of 6 unlocks tomorrow</span></div><p class="fp">' + esc(fg.proj) + '</p><div class="meter" aria-hidden="true">' + rungs + '</div></section>';
+  }
+  return safePanel(quoteScroll) + safePanel(adventPanel) + loginPanel() + banner + debrief +
+    '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + '</section>' +
+    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel +
+    '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
+    '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
+    '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
+    '<li>Streak bonus: +5% XP per day, up to ×2.0 at 20 days. A longer streak also improves chest odds.</li>' +
+    '<li>Miss a day and you lose that day’s chest, your streak resets, and the weekly boss counter-attacks (heals a phase, or drains 15 G if it has none to heal).</li>' +
+    '<li>A shield keeps the streak alive but not the chest. You earn one every 7-day streak (max 2) or buy one in the shop.</li>' +
+    '<li>One free reroll a day. After that each reroll costs ' + REROLL_COST + ' G.</li>' +
+    '<li>Quests with steps (big builds and chains) pay out as you tick each step. The Body anchor is a new calisthenics challenge every day.</li>' +
+    '<li>Every quest you claim sends your Knight against the weekly boss. Each realm has its own attack. Claims during Golden Hour (4 to 7 PM), the quest that clears the day, and a Sword of the Spirit scripture day are critical hits.</li>' +
+    '<li>Goofy music quests are 5 minutes and pay bonus Gold.</li>' +
+    '<li>Realms are classes: Paladin (Faith), Brawler (Body), Tech (Mind), Engineer (Craft), Medic (Kindness), Merchant (Treasury). Some missions only spawn on weekends.</li>' +
+    '<li>Chains: clear day 1 to unlock day 2 tomorrow, and day 3 drops a guaranteed Rare or better chest.</li>' +
+    '<li>Chests drop relic parts. Equip up to 3 finished relics for passive perks.</li>' +
+    '<li>Prototype Forge: one rung a day turns an idea into a v0.2 someone has seen. Research is capped at 20 minutes, ugly versions earn +25 G, and finishing drops a Rare-or-better chest.</li>' +
+    '<li>After a missed day you get a debrief: tap what broke and a 2-minute comeback quest appears.</li>' +
+    '<li>Ghost rival: beat your best week of clears for +20 G.</li>' +
+    '<li>Idle battle: your Knight fights 10 stages a week by himself (up to 8 hours while you are away). Idle earns Gold and loot, never XP. Every quest you claim wipes out the current enemy, and the raid boss at stage 10 still needs real-life Strikes.</li>' +
+    '<li>Enemies hit back: your Knight loses a little HP every minute he fights, about 8 hours from full to zero. Every quest heals 15% (Medic quests 30%), and a missed day costs 25%. At 0 HP he falls and stops fighting until you finish the Revival quest.</li>' +
+    '<li>Your weapon’s class is your battle stance (Paladin: +50% vs elites · Brawler: −25% damage taken · Tech: crits · Engineer: +20% speed · Medic: regen · Merchant: +30% Gold). Wear 3 armor pieces of that class for FULL stance (doubled). Every enemy is weak to one class (+50%, shown in the Bestiary).</li>' +
+    '<li>Elites hit twice as hard: ☠️ Poison (Medic counters), 🔥 Fire (Engineer), ⚡ Electric (Tech), 👑 Prideful (only a Paladin hits it fully), 🗝️ Thief (Merchant), 💪 Buffed (5× HP, Brawler hits it double), ✨ Golden (harmless, triple loot). The strip under the battle shows where they wait in this stage.</li>' +
+    '<li>Make Camp: your Knight never dies in battle. At 25% HP he camps and rests back to 50% (about 2 hours); quests and potions heal him faster. Only a fully missed day can knock him out.</li>' +
+    '<li>Daily login reward: open the board each day for a 7-day calendar of Gold, silver, chests and a shield. Missing a day restarts it at day 1. It never gives XP.</li>' +
+    '<li>Every 50 stages a Guardian blocks the road (20× HP, hits twice as hard). Beat it for Gold, a chest and a weapon blueprint. Weapons must be unlocked by blueprint before you can forge them; duplicate blueprints turn into Gold and XP.</li>' +
+    '<li>Worlds: Egypt (200 stages), the Wilderness (300), Jericho (400), Babylon (500), Nineveh (600), Rome (700). Each stage is 50 enemies. A World Boss waits at the end: wear it down in battle, then finish it with a real-life Final Strike quest. The weekly raid boss is separate and gives trophies and chests.</li>' +
+    '<li>Armor (in the Armory): 180 pieces, 5 slots × 6 classes × 6 rarities, found and forged like weapons. Each piece adds defense plus a small perk for its class. Wear 3 or 5 of one class for a COMBO bonus. Elites drop fragments of the secret Armor of God.</li>' +
+    '<li>Weapons and skills live in the Armory. Manna Bounties refresh every 5 waking hours on the Bounties tab.</li></ul></details></section>';
+}
+function counterText(boss) {
+  var c = boss.counter;
+  return c.heal ? 'regenerates ' + c.heal + ' phase' + (c.heal > 1 ? 's' : '') + ' (or drains ' + c.drain + ' G if there is nothing to heal)' : 'drains ' + c.drain + ' G';
+}
+function realmChip(r) { return '<span class="chip realm r-' + R[r].cls + '" style="--rc:var(--' + R[r].cls + ')">' + R[r].klass + ' · ' + R[r].name + '</span>'; }
+function viewBoss() {
+  var b = ensureBoss(), boss = bossOf(b), wk = mondayOf(todayStr()), li = levelInfo(S.xp);
+  var left = Math.max(0, Math.round((parse(addDays(wk, 7)) - parse(todayStr())) / 86400000));
+  var status = b.status === 'won' ? '<span class="stamp">DEFEATED</span>' : b.status === 'escaped' ? '<span class="chip">Escaped</span>' : '<span class="sub" style="color:var(--muted);font-size:13px">' + left + ' day' + (left === 1 ? '' : 's') + ' left this week</span>';
+  var steps = boss.phases.map(function (p, i) {
+    var done = b.steps[i], weak = boss.weak.indexOf(p.r) >= 0, idx = p.t.indexOf(':'), head = p.t.slice(0, idx), rest = p.t.slice(idx + 1).trim();
+    return '<div class="step' + (done ? ' done' : '') + '"><div class="t"><small>Phase ' + (i + 1) + ' · ' + esc(head) + ' · ' + R[p.r].name + (weak ? ' · weak spot' : '') + '</small>' + esc(rest) + '</div>' +
+      (done ? '<span class="stamp">HIT</span>' : '<button class="btn small" data-act="boss" data-s="' + i + '"' + (b.status !== 'active' ? ' disabled' : '') + '>Strike</button>') + '</div>';
+  }).join('');
+  var idx0 = (weekdayOf(todayStr()) + 6) % 7, dl = Math.max(0, 4 - idx0);
+  var early = b.status === 'active' ? (dl > 0 ? 'Defeat it today for +' + (20 * dl) + '% parts in the boss chest. The bonus drops by 20% each day, and is gone from Friday.' : 'The early bonus is gone. Defeat it before Friday next week for extra parts.') : '';
+  var tr = RBY[boss.trophy], owned = !!S.trophies[boss.id];
+  return worldMap() + safePanel(bestiary) +
+    '<section class="panel"><div class="sec-head"><h2>Raid boss ' + (BOSSES.indexOf(boss) + 1) + ' of ' + BOSSES.length + '</h2>' + status + '</div>' +
+    '<p class="boss-name" style="margin-top:10px">' + esc(boss.name) + '</p><p class="sub" style="color:var(--ink);margin-top:2px;font-weight:600">' + esc(boss.title) + '</p>' +
+    '<p class="sub" style="color:var(--muted);margin-top:6px">' + esc(boss.lore) + '</p>' +
+    '<div class="chips" style="margin-top:10px"><span class="sub" style="color:var(--muted);font-size:13px;align-self:center">Weak to:</span>' + boss.weak.map(realmChip).join('') + '</div>' +
+    '<div class="steps" style="margin-top:12px">' + steps + '</div>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:12px">Each phase pays 20 XP and 15 G. Every quest you claim on the Today tab also chips the boss, and hits its weak realms for 50% more damage. Defeat it for 150 XP, 100 G and a boss chest of 25 to 40 parts, weighted to Epic and better.</p>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:6px">' + esc(early) + '</p>' +
+    '<p style="color:var(--bad);font-size:13px;margin-top:6px;font-weight:600">Counter-attack: on any day you do not clear 5 quests, it ' + esc(counterText(boss)) + '.</p>' +
+    '<p style="font-size:13px;margin-top:10px"><b>Exclusive drop:</b> ' + esc(tr.name) + ' (' + esc(tr.fx.map(effText).join(', ')) + '). ' + (owned ? 'Already in your Relics tab.' : 'Only dropped by this boss.') + '</p>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:6px">Critical hits (double damage): any claim during Golden Hour (4 to 7 PM), the quest that clears your day, and the Sword of the Spirit scripture bonus.' + (isGolden() ? ' <b style="color:var(--gold)">Golden Hour is live now.</b>' : '') + '</p></section>';
+}
+function backlogItem(it) {
+  var p = backlogPay(it), late = p.late;
+  var days = it.due ? Math.round((parse(it.due) - parse(todayStr())) / 86400000) : null;
+  var when = it.due ? (late ? '<span class="late-tag">Rescue: ' + Math.abs(days) + ' day' + (Math.abs(days) === 1 ? '' : 's') + ' overdue (+50%)</span>' : '<span>Due ' + shortDate(it.due) + ' · ' + days + ' day' + (days === 1 ? '' : 's') + ' left</span>') : '<span>No deadline</span>';
+  return '<div class="item' + (late ? ' late' : '') + '"><div><div class="t">' + esc(it.title) + '</div><div class="meta"><span class="chip realm r-' + R[it.realm].cls + '" style="--rc:var(--' + R[it.realm].cls + ')">' + R[it.realm].name + '</span><span class="chip t-' + it.tier + '">' + TIER[it.tier][0] + '</span><span>+' + p.xp + ' XP · +' + p.gold + ' G</span>' + when + '</div></div>' +
+    '<div class="acts"><button class="btn small" data-act="blclaim" data-id="' + esc(it.id) + '">Claim</button><button class="btn ghost small" data-act="bldel" data-id="' + esc(it.id) + '" aria-label="Remove ' + esc(it.title) + '">Remove</button></div></div>';
+}
+function viewBacklog() {
+  var open = S.backlog.filter(function (x) { return !x.done; }).sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
+  var done = S.backlog.filter(function (x) { return x.done; });
+  var realmOpts = Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].name + '</option>'; }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Side quests and rescue missions</h2><span class="sub">Real tasks from your life report. They pay XP and Gold but do not count toward your streak.</span></div>' +
+    '<div class="list" style="margin-top:12px">' + (open.length ? open.map(backlogItem).join('') : '<p class="empty">Nothing open. Add something below.</p>') + '</div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>Add a quest</h2></div><form class="form" data-form="add" style="margin-top:10px">' +
+    '<label for="f-title">Quest<input id="f-title" type="text" maxlength="140" required placeholder="What needs doing?"></label>' +
+    '<div class="grid"><label for="f-realm">Realm<select id="f-realm">' + realmOpts + '</select></label>' +
+    '<label for="f-tier">Size<select id="f-tier"><option value="e">Easy · 10 XP</option><option value="m" selected>Medium · 25 XP</option><option value="h">Hard · 50 XP</option><option value="x">Epic · 100 XP</option></select></label>' +
+    '<label for="f-due">Due date (optional)<input id="f-due" type="text" placeholder="YYYY-MM-DD" pattern="\\d{4}-\\d{2}-\\d{2}"></label>' +
+    '<label for="f-dest">Goes to<select id="f-dest"><option value="backlog">Backlog (one time)</option><option value="pool">Daily pool (can be drawn)</option></select></label></div>' +
+    '<div><button class="btn" type="submit">Add quest</button></div></form></section>' +
+    (done.length ? '<section class="panel"><div class="sec-head"><h2>Completed</h2></div><div class="list" style="margin-top:10px">' + done.slice(-8).reverse().map(function (it) { return '<div class="item"><div class="t" style="color:var(--muted);text-decoration:line-through">' + esc(it.title) + '</div><span class="stamp">DONE</span></div>'; }).join('') + '</div></section>' : '');
+}
+function relicCard(r) {
+  var rr = RAR[r.rarity], have = S.parts[r.id] || 0, done = have >= rr.need, started = have > 0, unob = r.rarity === 'unob';
+  var trophy = r.rarity === 'trophy', showName = started || unob, pct = Math.round(Math.min(have, rr.need) / rr.need * 100);
+  var sk = unob ? 'mystical' : r.rarity, sc = S.scrap[sk] || 0, eqd = S.equip.indexOf(r.id) >= 0;
+  var cls = 'relic ' + r.rarity + (done ? ' complete' : '') + (!showName ? ' locked' : '');
+  var h = '<div class="' + cls + '">' + relicIcon(r, 'ico') + '<div class="rr">' + rr.label + '</div>' + '<div class="rn">' + (showName ? esc(r.name) : '???') + '</div>';
+  if (showName) h += '<div class="rf">' + esc(r.flavor) + '</div>';
+  if (started || (unob && false)) h += '<div class="rb">' + r.fx.concat(relicResist(r) ? [relicResist(r)] : []).map(function (e) { return '<span>' + esc(effText(e)) + '</span>'; }).join('') + '</div>';
+  if (!showName) h += '<div class="rf">' + (trophy ? 'Dropped only by a weekly boss. Defeat it to claim it.' : r.rarity === 'armor' ? 'Dropped by elite enemies in idle battle.' : 'Locked. Find parts in chests.') + '</div>';
+  else if (trophy) h += '<div class="pnum">Boss trophy · complete</div>';
+  else h += '<div class="pbar"><i style="width:' + pct + '%"></i></div><div class="pnum">' + Math.min(have, rr.need) + ' / ' + rr.need + ' parts' + (done ? ' · complete' : '') + '</div>';
+  if (showName && !done && !trophy && r.rarity !== 'armor') {
+    var can = sc > 0 && (unob || have >= 1);
+    h += '<div class="craft-row"><button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="1"' + (can ? '' : ' disabled') + '>Craft +1</button>' +
+      '<button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="10"' + (can ? '' : ' disabled') + '>+10</button>' +
+      '<button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="max"' + (can ? '' : ' disabled') + '>Max</button></div>' +
+      '<div class="pnum">Uses 1 ' + RAR[sk].label + ' Scrap per part (you have ' + sc + ')</div>';
+  }
+  if (done) h += eqd ? '<span class="stamp s">EQUIPPED</span>' : '<button class="btn small" data-act="equipnew" data-id="' + r.id + '">Equip</button>';
+  return h + '</div>';
+}
+function filterBar(act, cur) {
+  return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
+}
+function viewArmor() {
+  var A = ensureArmor(), b = buffs(), km = kmax(), sc = setCounts();
+  var head = '<section class="panel"><div class="sec-head"><h2>Armor</h2><span class="sub">5 slots · mix any classes · 3 of one class = combo</span></div>' +
+    (S.armorRefund ? '<p class="sub" style="font-size:13px;margin-top:6px;color:var(--gold)">Armory rebuilt: your ' + S.armorRefund.n + ' old pieces were refunded for ' + S.armorRefund.g + ' G and ' + S.armorRefund.x + ' XP.</p>' : '') +
+    '<div class="astats"><span>Max HP <b>' + km + '</b></span><span>Damage taken <b>-' + Math.round(Math.min(0.6, b.dmgRed) * 100) + '%</b></span><span>Poison <b>' + Math.round(Math.min(1, b.resPoison) * 100) + '%</b></span><span>Fire <b>' + Math.round(Math.min(1, b.resFire) * 100) + '%</b></span><span>Shock <b>' + Math.round(Math.min(1, b.resFrost) * 100) + '%</b></span><span>Theft <b>' + Math.round(Math.min(1, b.resSteal) * 100) + '%</b></span></div>' +
+    '<div class="arows" style="margin-top:10px">' + ASLOTS.map(function (sl) {
+      var id = A.eq[sl];
+      if (!id || !A.own[id]) return '<div class="aeq empty"><div class="aslot-empty">' + ASLOT_LABEL[sl] + '</div><div class="sub" style="color:var(--muted);font-size:13px">Nothing worn</div></div>';
+      return '<div class="aeq">' + armorIcon(id, 'aico big') + '<div><div class="rr" style="color:' + WTIER[aRar(id)].col + '">' + WTIER[aRar(id)].label + ' ' + ASLOT_LABEL[sl] + (A.own[id] > 1 ? ' +' + (A.own[id] - 1) : '') + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(armorStats(id, A.own[id]).map(effText).join(' · ')) + '</div></div></div>';
+    }).join('') + '</div></section>';
+  var slotBar = '<div class="fbar" role="group" aria-label="Filter by slot">' + ASLOTS.map(function (sl) { return '<button class="chipb' + (aSlotF === sl ? ' on' : '') + '" data-act="asf" data-v="' + sl + '">' + ASLOT_LABEL[sl] + '</button>'; }).join('') + '</div>';
+  var cardFor = function (id) {
+    var own = A.own[id] || 0, r = aRar(id), t = WTIER[r], acts = '', known = hasABp(id);
+    if (own) {
+      acts += A.eq[aSlot(id)] === id ? '<span class="stamp s">WORN</span>' : '<button class="btn small" data-act="aequip" data-id="' + id + '">Wear</button>';
+      if (own < 10 && !isAog(id)) { var c = wupCost(own), g = Math.round(c.g * 0.6); acts += '<button class="btn ghost small" data-act="aup" data-id="' + id + '"' + (S.gold < g || S.idle.silver < c.s ? ' disabled' : '') + '>Upgrade · ' + g + ' G + ' + c.s + ' silver</button>'; }
+    } else if (isAog(id)) acts += '<span class="sub" style="font-size:12px;color:var(--muted)">Forged from elite drops: ' + (A.frag[aSlot(id)] || 0) + '/20</span>';
+    else {
+      var lock = aLock(id), pn = A.parts[id] || 0, pp = ASHOP[r] / 4;
+      if (known) acts += '<div class="wparts">' + APARTS.map(function (nm, i) { return '<span class="' + (i < pn ? 'on' : '') + '">' + nm + '</span>'; }).join('') + '</div>';
+      if (!known && (S.sigils || 0) >= 4) acts += '<button class="btn ghost small" data-act="sigil" data-k="a" data-id="' + id + '">Use 4 Raid Sigils</button>';
+      acts += lock ? '<span class="sub" style="color:var(--muted);font-size:12px">🔒 ' + lock + (known ? ' · ' + ASHOP[r] + ' G in 4 parts' : ' · drops from Guardians, chests and battle') + '</span>'
+        : '<button class="btn small" data-act="aforge" data-id="' + id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + APARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
+    }
+    return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + armorIcon(id, 'aico big') + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
+      '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div><div class="wacts">' + acts + '</div></div></div>';
+  };
+  return head + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
+    var list = ARMORS.filter(function (id) { return aSlot(id) === aSlotF && aRar(id) === r && (aFilt === 'all' || aCls(id) === aFilt); });
+    if (r === 'mythic' && (aFilt === 'all' || aFilt === 'F')) list.push(aSlotF + ':aog');
+    var have = list.filter(function (id) { return A.own[id]; }).length;
+    return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[r].col + '">' + WTIER[r].label + ' ' + ASLOT_LABEL[aSlotF] + 's</h2><span class="sub">' + have + ' / ' + list.length + ' owned</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
+  }).join('');
+}
+function viewCombo() {
+  var A = ensureArmor(), sc = setCounts(), any = false;
+  var bestOwned = function (k, sl) { var ids = ARAR.slice().reverse().map(function (r) { return sl + ':' + k + ':' + r; }); for (var i = 0; i < ids.length; i++) if (A.own[ids[i]] || A.bp[ids[i]]) return ids[i]; return null; };
+  var cards = Object.keys(R).map(function (k) {
+    var cb = COMBOS[k], n = sc[k] || 0, seenAny = ASLOTS.some(function (sl) { return bestOwned(k, sl); }) || ARMORS.some(function (id) { return aCls(id) === k && aRar(id) !== 'common' && A.bp[id]; });
+    var known = ASLOTS.some(function (sl) { return ARMORS.some(function (id) { return aCls(id) === k && aSlot(id) === sl && A.own[id]; }); });
+    if (known) any = true;
+    var slots = ASLOTS.map(function (sl) {
+      var worn = A.eq[sl] && aCls(A.eq[sl]) === k && !isAog(A.eq[sl]) ? A.eq[sl] : null, own = ARMORS.filter(function (id) { return aCls(id) === k && aSlot(id) === sl && A.own[id]; });
+      if (worn) return '<div class="cslot on" title="' + esc(aName(worn)) + '">' + armorIcon(worn, 'aico') + '<span>' + ASLOT_LABEL[sl] + '</span></div>';
+      if (own.length) return '<div class="cslot" title="' + esc(aName(own[own.length - 1])) + '">' + armorIcon(own[own.length - 1], 'aico') + '<span>' + ASLOT_LABEL[sl] + '</span></div>';
+      return '<div class="cslot hidden"><b>?</b><span>???</span></div>';
+    }).join('');
+    if (!known) return '<div class="combo hidden"><div class="combo-h"><div class="wn">??? Combo</div><span class="sub">Own a ' + R[k].klass + ' armor piece to reveal it</span></div><div class="cslots">' + slots + '</div></div>';
+    return '<div class="combo' + (n >= 3 ? ' live' : '') + '" style="--cc:var(--' + R[k].cls + ')"><div class="combo-h"><div><div class="rr" style="color:var(--' + R[k].cls + ')">' + R[k].klass + ' class combo</div><div class="wn">' + esc(cb.name) + '</div></div><span class="sub"><b>' + n + '/5</b> worn</span></div><div class="cslots">' + slots + '</div>' +
+      '<p class="sub" style="font-size:13px;margin-top:8px">' + (n >= 3 ? '✅' : '◻️') + ' <b>3 pieces:</b> ' + esc(cb.n3.map(effText).join(', ')) + '</p><p class="sub" style="font-size:13px">' + (n >= 5 ? '✅' : '◻️') + ' <b>5 pieces:</b> ' + (n >= 3 || ASLOTS.every(function (sl) { return ARMORS.some(function (id) { return aCls(id) === k && aSlot(id) === sl && A.own[id]; }); }) ? esc(cb.n5.map(effText).join(', ')) : '??? (reach 3 pieces to reveal)') + '</p></div>';
+  }).join('');
+  var aogKnown = ASLOTS.some(function (sl) { return A.own[sl + ':aog'] || A.frag[sl]; }), an = sc.aog || 0;
+  var aog = aogKnown ? '<div class="combo' + (an >= 2 ? ' live' : '') + '" style="--cc:var(--gold)"><div class="combo-h"><div><div class="rr" style="color:var(--gold)">Secret set</div><div class="wn">Armor of God</div></div><span class="sub"><b>' + an + '/5</b> worn</span></div><div class="cslots">' + ASLOTS.map(function (sl) { var id = sl + ':aog'; return A.own[id] ? '<div class="cslot' + (A.eq[sl] === id ? ' on' : '') + '">' + armorIcon(id, 'aico') + '<span>' + ASLOT_LABEL[sl] + '</span></div>' : '<div class="cslot hidden"><b>' + (A.frag[sl] || 0) + '</b><span>/20</span></div>'; }).join('') + '</div>' +
+    '<p class="sub" style="font-size:13px;margin-top:8px">' + (an >= 2 ? '✅' : '◻️') + ' <b>2:</b> ' + esc(ASETS.aog.b2.map(effText).join(', ')) + ' · ' + (an >= 4 ? '✅' : '◻️') + ' <b>4:</b> ' + esc(ASETS.aog.b4.map(effText).join(', ')) + ' · ' + (an >= 5 ? '✅' : '◻️') + ' <b>5:</b> the Sword of the Spirit</p><p class="sub" style="font-size:11px;font-style:italic;color:var(--muted)">' + esc(ASETS.aog.lore) + '</p></div>'
+    : '<div class="combo hidden"><div class="combo-h"><div class="wn">??? Secret set</div><span class="sub">Something holy drops from elites…</span></div></div>';
+  return '<section class="panel"><div class="sec-head"><h2>COMBO</h2><span class="sub">Wear 3 or 5 pieces of one class. Only what you have unlocked is shown.</span></div>' + (any ? '' : '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:8px">No combos discovered yet. Forge or find armor to reveal them.</p>') + '<div class="combos" style="margin-top:10px">' + cards + aog + '</div></section>';
+}
+function viewRelics() {
+  var seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  return seg + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
+}
+function viewRelicsCore() {
+  var got = RELICS.filter(function (r) { return isComplete(r.id); }).length, startedN = RELICS.filter(function (r) { return (S.parts[r.id] || 0) > 0; }).length;
+  var scraps = SCRAP_KINDS.map(function (k) { return '<span class="stat" style="--rr:var(' + RAR[k].v + ')">' + icon('gear') + RAR[k].label + ' Scrap: ' + (S.scrap[k] || 0) + '</span>'; }).join('');
+  var groups = RAR_ORDER.slice().reverse().map(function (k) {
+    var list = RELICS.filter(function (r) { return r.rarity === k; });
+    var note = k === 'armor' ? 'The full armor of God (Ephesians 6). Dropped by elite enemies in idle battle, about 1 in 20 spawns from stage 2. 20 parts each.' : k === 'trophy' ? 'Dropped only by beating a weekly boss. One per boss, complete on the first win.' : k === 'unob' ? 'Not found in chests. Craft with Mystical Scrap only (' + RAR[k].need + ' parts each).' : RAR[k].need + ' parts to complete each relic.';
+    return '<section class="panel rgroup"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div><div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Armory</h2><span class="sub">' + got + ' complete · ' + startedN + ' started · ' + RELICS.length + ' total</span></div>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. Complete a relic to equip it.</p><div class="scraps">' + scraps + '</div></section>' + groups;
+}
+function viewShop() {
+  var t = todayStr();
+  var items = SHOP.map(function (it) {
+    var price = shopPrice(it), lim = buyLimit(it), used = buyCount(it);
+    var blocked = (lim && used >= lim) || (it.id === 'shield' && S.shields >= 2);
+    var limTxt = lim ? ((it.limit.w ? 'Weekly limit' : 'Daily limit') + ': ' + used + ' / ' + lim) : (it.id === 'shield' ? 'Holding ' + S.shields + ' / 2' : '');
+    return '<div class="sitem"><div class="sh">' + icon(it.icon) + '<div class="sn">' + esc(it.name) + '</div></div><div class="sd">' + esc(it.desc) + '</div>' +
+      (limTxt ? '<div class="sl">' + esc(limTxt) + '</div>' : '') +
+      '<div><button class="btn goldbtn" data-act="buy" data-id="' + it.id + '"' + (S.gold < price || blocked ? ' disabled' : '') + '>' + goldSvg() + price + ' G</button></div></div>';
+  }).join('');
+  var inv = SHOP.filter(function (it) { return it.kind === 'token' && (S.inv[it.id] > 0 || (S.active[it.id] && S.active[it.id] > Date.now())); }).map(function (it) {
+    var act = S.active[it.id] && S.active[it.id] > Date.now() ? '<span class="chip">Active · ' + timeLeft(S.active[it.id]) + ' min left</span>' : '';
+    return '<div class="item"><div><div class="t">' + esc(it.name) + ' × ' + (S.inv[it.id] || 0) + '</div><div class="meta">' + act + '</div></div>' +
+      (S.inv[it.id] > 0 ? '<button class="btn small" data-act="use" data-id="' + it.id + '">Use</button>' : '<span></span>') + '</div>';
+  }).join('');
+  var perks = [];
+  if (S.skips > 0) perks.push('<div class="item"><div><div class="t">Skip tokens × ' + S.skips + '</div><div class="meta"><span>Use the Skip button on any non-anchor quest on the Today tab.</span></div></div><span></span></div>');
+  var disc = buffs().disc ? '<p class="sub" style="color:var(--good);font-weight:600;font-size:13px;margin-top:6px">Relic discount active: -' + Math.round(buffs().disc * 100) + '% on all prices.</p>' : '';
+  return '<section class="panel"><div class="sec-head"><h2>Black Market</h2><span class="stat gold">' + goldSvg() + S.gold + ' G</span></div>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Spend Gold on real-life privileges and boosts. These run on the honor system, so use them when you really use them. Daily limits keep the passes meaningful.</p>' + disc +
+    '<div class="shop" style="margin-top:12px">' + items + '</div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>Your passes</h2></div><div class="list" style="margin-top:10px">' + (inv || perks.length ? inv + perks.join('') : '<p class="empty">No passes yet. Buy one above, or equip a relic that grants weekly tokens.</p>') + '</div></section>';
+}
+function viewStats() {
+  var t = todayStr();
+  var rows = Object.keys(R).map(function (k) {
+    var xp = S.realmXp[k] || 0, lv = Math.floor(xp / 150) + 1, pct = Math.round((xp % 150) / 150 * 100);
+    return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + R[k].name + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
+  }).join('');
+  var cells = '';
+  for (var i = 27; i >= 0; i--) {
+    var d = addDays(t, -i), day = S.days[d], cls = 'fu', label = parse(d).getDate();
+    if (d === t) cls = (day && day.cleared ? 'cl' : day && day.done.length ? 'pt' : '') + ' td';
+    else if (d < S.startDate) cls = 'fu';
+    else if (day && day.cleared) cls = 'cl';
+    else if (day && day.missed) cls = 'ms';
+    else if (day && day.done.length) cls = 'pt';
+    cells += '<div class="' + cls + '" title="' + esc(shortDate(d)) + '">' + label + '</div>';
+  }
+  var logHtml = S.log.length ? S.log.slice(0, 10).map(function (e) { return '<li><b style="color:var(--ink)">' + esc(shortDate(e.d)) + '</b> · ' + esc(e.m) + '</li>'; }).join('') : '<li>Your story starts with the first quest.</li>';
+  var complete = RELICS.filter(function (r) { return isComplete(r.id); }).length;
+  return '<section class="panel"><div class="sec-head"><h2>Class levels</h2><span class="sub">150 XP per class level</span></div><div class="realms" style="margin-top:12px">' + rows + '</div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>Record</h2></div><div class="kv" style="margin-top:12px">' +
+    '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
+    '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
+    '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
+    proofWall() + trophyWall() +
+    '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
+    '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
+    restorePanel() + savePanel() +
+    '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
+    '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
+    '<div class="vrow"><button class="btn ghost small" data-act="music" aria-pressed="' + !!S.musicOn + '">Music: ' + (S.musicOn ? 'on' : 'off') + '</button><label for="volMusic">Music volume<input type="range" id="volMusic" min="0" max="100" value="' + Math.round(S.vol.music * 100) + '"></label></div>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px">Calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites. Tap anywhere once to let the browser start it.</p></div></section>';
+}
+function render() {
+  stopArena(); route(); ensureIdle(); renderHud();
+  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : viewToday();
+  $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
+  paintSync();
+  initArena(); if (tab === 'stats') drawTrophies(); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+}
+
+/* equip pickers */
+function showSlotPicker(i) {
+  var cur = S.equip[i];
+  var list = RELICS.filter(function (r) { return isComplete(r.id); });
+  var opts = list.map(function (r) {
+    var elsewhere = S.equip.indexOf(r.id) >= 0 && S.equip[i] !== r.id;
+    return '<button class="opt" data-act="equip" data-slot="' + i + '" data-id="' + r.id + '"><span class="relic ' + r.rarity + '" style="border:0;box-shadow:none;background:none;padding:0">' + relicIcon(r, 'ico') + '</span><span><span class="on">' + esc(r.name) + (S.equip[i] === r.id ? ' (equipped here)' : elsewhere ? ' (moves here)' : '') + '</span><br><span class="od">' + esc(r.fx.map(effText).join(' · ')) + '</span></span></button>';
+  }).join('');
+  $('#ov').hidden = false;
+  $('#ov').innerHTML = '<div class="ov-card"><h2>Slot ' + (i + 1) + '</h2>' +
+    (list.length ? '<div class="pick">' + opts + (cur ? '<button class="opt" data-act="equip" data-slot="' + i + '" data-id=""><span></span><span class="on">Unequip this slot</span></button>' : '') + '</div>' : '<p>Complete a relic first. Open chests to collect parts, then craft with Scrap.</p>') +
+    '<button class="btn ghost" data-act="closeov">Close</button></div>';
+}
+function showRelicSlotChoice(id) {
+  var r = RBY[id];
+  var opts = [0, 1, 2].map(function (i) {
+    var c = S.equip[i] && RBY[S.equip[i]];
+    return '<button class="opt" data-act="equip" data-slot="' + i + '" data-id="' + id + '"><span></span><span><span class="on">Slot ' + (i + 1) + '</span><br><span class="od">' + (c ? 'Replaces ' + esc(c.name) : 'Empty') + '</span></span></button>';
+  }).join('');
+  $('#ov').hidden = false;
+  $('#ov').innerHTML = '<div class="ov-card"><h2>Equip ' + esc(r.name) + '</h2><p>' + esc(r.fx.map(effText).join(' · ')) + '</p><div class="pick">' + opts + '</div><button class="btn ghost" data-act="closeov">Close</button></div>';
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var act = b.getAttribute('data-act');
+  if (act === 'claim' || act === 'mstep') {
+    var id = b.getAttribute('data-id'), si = act === 'mstep' ? +b.getAttribute('data-s') : null;
+    var r = claimQuest(id, si);
+    if (!r) return;
+    render(); battleOv(r.atk);
+    var nc = document.querySelector('[data-qid="' + id + '"]');
+    if (nc) { nc.classList.add('hit'); nc.insertAdjacentHTML('beforeend', '<span class="cross"></span><span class="pop">+' + r.gold + ' G</span>'); }
+    beep(0);
+    var lag = r.atk && !reduced() ? 2400 : 0, later = function (h, p) { if (lag) setTimeout(function () { showText(h, p); beep(3); }, lag); else { showText(h, p); beep(3); } };
+    if (r.world) later('WORLD CONQUERED!', r.world);
+    else if (r.revived) later('HE IS RISEN!', 'Your Knight is back at full HP and fighting again. Keep him fed with quests: each one heals 15%.');
+    else if (r.forgeDone) later('FORGE COMPLETE! PROOF EARNED', 'It went from an idea to a v0.2 someone has seen. It is on your Proof Wall, and a Rare-or-better chest dropped. Name your next project on the Quests tab.');
+    else if (r.ghost) later('GHOST BEATEN!', 'New record week: ' + r.ghost + ' clears. You just beat your own best. +20 G.');
+    else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G and a chest are waiting on the Today tab.');
+    else if (r.bodyRecord) later('NEW BODY RECORD!', r.bodyRecord + ' days of Body challenges in a row. That is your best ever.');
+    else if (r.chain && S.chain.step === 0) later('CHAIN COMPLETE! LOOT DROP', 'A guaranteed Rare or better chest dropped. Open it on the Today tab.');
+    else if (r.up) later('LEVEL UP!', 'You are now level ' + levelInfo(S.xp).level + ': ' + titleFor(levelInfo(S.xp).level) + '.');
+    else if (r.sword) toast('Sword of the Spirit! +' + r.xp + ' XP · +' + r.gold + ' G (+50%)', true);
+    else toast(rand(r.partial ? STEP_LINES : WIN_LINES) + ' +' + r.xp + ' XP · +' + r.gold + ' G', true);
+  } else if (act === 'reroll') rerollQuest(+b.getAttribute('data-i'));
+  else if (act === 'skip') skipQuest(b.getAttribute('data-id'));
+  else if (act === 'open') openChest(b.getAttribute('data-cid'));
+  else if (act === 'skipspin') { if (finishFn) finishFn(); }
+  else if (act === 'boss') claimBoss(+b.getAttribute('data-s'));
+  else if (act === 'blclaim') claimBacklog(b.getAttribute('data-id'));
+  else if (act === 'bldel') { S.backlog = S.backlog.filter(function (x) { return x.id !== b.getAttribute('data-id'); }); persist(); render(); }
+  else if (act === 'craft') craft(b.getAttribute('data-id'), b.getAttribute('data-n') === 'max' ? 'max' : +b.getAttribute('data-n'));
+  else if (act === 'buy') buyItem(b.getAttribute('data-id'));
+  else if (act === 'use') useToken(b.getAttribute('data-id'));
+  else if (act === 'slot') showSlotPicker(+b.getAttribute('data-i'));
+  else if (act === 'equipnew') {
+    var rid = b.getAttribute('data-id'), empty = S.equip.indexOf(null);
+    if (empty >= 0) equip(empty, rid); else showRelicSlotChoice(rid);
+  }
+  else if (act === 'equip') equip(+b.getAttribute('data-slot'), b.getAttribute('data-id') || null);
+  else if (act === 'undo') { if (undoSnap) { var snap = JSON.parse(undoSnap); snap.ver = 2; S = hydrate(snap); undoSnap = null; persist(); render(); $('#toast').innerHTML = ''; } }
+  else if (act === 'closeov') { if (spinning && finishFn) finishFn(); closeOv(); render(); }
+  else if (act === 'debrief') {
+    var rs = b.getAttribute('data-r'), td = ensureDay(todayStr());
+    if (S.debrief && !S.debrief.reason && COMEBACK[rs]) {
+      undoSnap = JSON.stringify(S);
+      S.debrief.reason = rs; S.debriefs[S.debrief.d] = rs;
+      var dk = Object.keys(S.debriefs).sort(); while (dk.length > 90) delete S.debriefs[dk.shift()];
+      if (td.board.indexOf('comeback') < 0 && td.done.indexOf('comeback') < 0) { td.comeback = rs; td.board.unshift('comeback'); }
+      log('Debrief: ' + REASONS.filter(function (x) { return x[0] === rs; })[0][1].toLowerCase() + '. Comeback quest added');
+      persist(); render(); toast('Logged. Your comeback quest is at the top.', true);
+    }
+  }
+  else if (act === 'forge-new') {
+    var fi = $('#forgeName'), nm = fi ? fi.value.trim().slice(0, 80) : '';
+    if (!nm) { if (fi) fi.focus(); return; }
+    S.forge.proj = nm; S.forge.rung = 0; if (S.forge.unlockOn > todayStr()) S.forge.unlockOn = addDays(todayStr(), 1);
+    log('Forge project started: ' + nm); ensureDay(todayStr()); persist(); render(); toast('Forge lit: ' + nm, true);
+  }
+  else if (act === 'proof-add') {
+    var pi = $('#proofText'), pt = pi ? pi.value.trim().slice(0, 120) : '';
+    if (!pt) { if (pi) pi.focus(); return; }
+    addProof(pt); persist(); render(); toast('Added to your Proof Wall', true);
+  }
+  else if (act === 'aequip') { var aid = b.getAttribute('data-id'), AR = ensureArmor(); if (AR.own[aid]) { AR.eq[aSlot(aid)] = aid; if (aogSet() && !S.weapons.own.w13) { S.weapons.own.w13 = 1; showText('THE WHOLE ARMOR OF GOD', 'All five pieces are on. The Sword of the Spirit is yours: equip it in the Armory.'); } var km2 = kmax(); if (S.knight.hp > km2) S.knight.hp = km2; persist(); render(); toast('Equipped ' + aName(aid)); } }
+  else if (act === 'loginclaim') claimLogin();
+  else if (act === 'loginopen') showLogin();
+  else if (act === 'bounty') claimBounty(b.getAttribute('data-id'));
+  else if (act === 'wequip') equipWeapon(b.getAttribute('data-id'));
+  else if (act === 'wbuy') buyWeapon(b.getAttribute('data-id'));
+  else if (act === 'advent') claimAdvent();
+  else if (act === 'quote') { quoteShift++; render(); }
+  else if (act === 'wup') upWeapon(b.getAttribute('data-id'));
+  else if (act === 'skup') upSkill(b.getAttribute('data-k'));
+  else if (act === 'armtab') { armTab = b.getAttribute('data-t'); render(); }
+  else if (act === 'wf') { wFilt = b.getAttribute('data-v'); render(); }
+  else if (act === 'af') { aFilt = b.getAttribute('data-v'); render(); }
+  else if (act === 'asf') { aSlotF = b.getAttribute('data-v'); render(); }
+  else if (act === 'aforge') forgeArmor(b.getAttribute('data-id'));
+  else if (act === 'sigil') useSigil(b.getAttribute('data-k'), b.getAttribute('data-id'));
+  else if (act === 'aup') upArmor(b.getAttribute('data-id'));
+  else if (act === 'addq') { addqOpen = !addqOpen; var fq = $('#addq'); if (fq) fq.hidden = !addqOpen; b.setAttribute('aria-expanded', addqOpen); if (addqOpen) { var ft = $('#f-title'); if (ft) ft.focus(); } }
+  else if (act === 'cdel') { var cid = b.getAttribute('data-id'); S.custom = S.custom.filter(function (c) { return c.id !== cid; }); persist(); render(); toast('Quest removed'); }
+  else if (act === 'verse') { verseShown = !verseShown; var vt = $('#vtxt'); if (vt) vt.hidden = !verseShown; b.textContent = verseShown ? 'Hide verse' : 'Reveal verse'; b.setAttribute('aria-expanded', verseShown); }
+  else if (act === 'bkcopy') bkCopy();
+  else if (act === 'bkfile') bkFile();
+  else if (act === 'bkload') bkLoad();
+  else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
+  else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
+  else if (act === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) musicStart(); else musicStop(); persist(); render(); }
+  else if (act === 'reset1') { b.setAttribute('data-act', 'reset2'); b.textContent = 'Tap again to erase all progress'; b.className = 'btn danger small'; }
+  else if (act === 'reset2') { S = newState(); S.resetAt = Date.now(); persist(); location.hash = '#today'; render(); toast('Fresh start. Good luck, Wave.'); }
+});
+document.addEventListener('submit', function (e) {
+  var f = e.target.closest('[data-form="add"]'); if (!f) return;
+  e.preventDefault();
+  var title = $('#f-title').value.trim(); if (!title) return;
+  var realm = $('#f-realm').value, tier = $('#f-tier').value, due = $('#f-due').value.trim();
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) due = '';
+  S.custom.push({ id: 'u' + (S.seq++), realm: realm, tier: tier === 'x' && !due ? 'h' : tier, text: title, mins: 15, why: '', pool: true, due: due });
+  addqOpen = false; ensureDay(todayStr()); persist(); render();
+  toast(due ? 'Added. It will be on your board by ' + shortDate(addDays(due, -2)) + ' at the latest.' : 'Added to your daily rotation.');
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#ov').hidden && !spinning) { closeOv(); render(); } });
+window.addEventListener('hashchange', render);
+document.addEventListener('input', function (e) {
+  if (e.target.id === 'volSfx') S.vol.sfx = e.target.value / 100;
+  else if (e.target.id === 'volMusic') { S.vol.music = e.target.value / 100; setMusicVol(); }
+});
+document.addEventListener('change', function (e) { if (e.target.id === 'bkfilein' && e.target.files && e.target.files[0]) { var fr = new FileReader(); fr.onload = function () { var ta = document.getElementById('bkin'); if (ta) ta.value = String(fr.result || ''); bkArm = 0; bkLoad(); }; fr.readAsText(e.target.files[0]); return; } if (e.target.id === 'volSfx') { persist(); beep(1); } else if (e.target.id === 'volMusic') persist(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { settle(); render(); pullRemote(); setTimeout(catchUp, 400); } else if (S && S.idle) { persist(); } });
+
+settle();
+if (justMigrated) persist();
+render();
+welcome();
+connect();
+var lastBP = -1;
+setInterval(idleTick, 250);
+setInterval(function () {
+  var el = document.getElementById('bountyTimer'); if (!el) return;
+  var p = bountyPeriod();
+  if (lastBP >= 0 && p !== lastBP && tab === 'backlog') { lastBP = p; render(); return; }
+  lastBP = p; el.textContent = isNight() ? 'Paused until 7:00 AM' : 'New bounties in ' + fmtHMS(bountyLeft());
+}, 1000);
+setTimeout(catchUp, 900);
+setTimeout(function () { if (loginState().ready && $('#ov').hidden) showLogin(); }, 3500);
+})();
