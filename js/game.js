@@ -552,7 +552,7 @@ function newState() {
     stats: { quests: 0, cleared: 0, lostChests: 0, bosses: 0, escaped: 0 }, sound: true, seq: 1,
     gold: 0, parts: {}, scrap: {}, equip: [null, null, null], inv: {}, active: {}, skips: 0, grants: {}, buys: {},
     v2Since: t, chain: { idx: 0, step: 0, unlockOn: t, done: 0 }, trophies: {}, scrip: { last: '', n: 0 },
-    forge: { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: t, done: 0 }, debrief: null, debriefs: {}, proof: [], bestWeek: null, bestBody: 0
+    forge: { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: t, done: 0 }, debrief: null, debriefs: {}, proof: [], bestWeek: null, bestBody: 0, store: newStore()
   };
 }
 var justMigrated = false;
@@ -586,6 +586,7 @@ function hydrate(obj) {
   if (!s.forge) s.forge = { proj: 'A shareable promo for your tutoring', rung: 0, unlockOn: todayStr(), done: 0 };
   if (!s.debriefs) s.debriefs = {};
   if (!s.proof) s.proof = [];
+  if (!s.store) s.store = newStore();
   if (s.bestWeek == null) { var wk = {}; Object.keys(s.days || {}).forEach(function (k) { if (s.days[k].cleared) { var m = mondayOf(k); wk[m] = (wk[m] || 0) + 1; } }); s.bestWeek = Object.keys(wk).reduce(function (a, k) { return Math.max(a, wk[k]); }, 0); }
   return s;
 }
@@ -2794,6 +2795,77 @@ function bestiary() {
   return '<details class="panel bestiary"><summary class="sec-head"><h2>Bestiary</h2><span class="sub">' + found + ' / ' + (total + Object.keys(ELITES).length) + ' discovered · tap to open</span></summary>' + groups + '<h3 class="foe-w">Elites</h3><div class="foes">' + etiles + '</div></details>';
 }
 function safePanel(fn) { try { return fn(); } catch (e) { console.error(e); return ''; } }
+
+/* update 21: Joseph's Storehouse. Real savings goal, real deposits, game rewards.
+   Genesis 41: Joseph stored grain in the seven good years so there was bread in the lean ones.
+   S.store = { goal, target, saved, dep:[{d,a}], ms (highest milestone paid), paid (last rewarded date), barns:[{n,t,d}] } */
+function newStore() { return { goal: '', target: 0, saved: 0, dep: [], ms: 0, paid: '', barns: [] }; }
+var STORE_MS = [[10, 'First sheaf'], [25, 'Quarter barn'], [50, 'Half full'], [75, 'Overflowing'], [100, 'Barn sealed']];
+var STORE_BASE = 20, STORE_WEEK_BONUS = 5;
+function storeWeeks() {
+  // Seven Good Years: weeks in a row (ending this week or last week) with at least one deposit
+  var st = S.store, wk = {}; st.dep.forEach(function (x) { if (x.a > 0) wk[mondayOf(x.d)] = 1; });
+  var m = mondayOf(todayStr()); if (!wk[m]) m = addDays(m, -7);
+  var n = 0; while (wk[m]) { n++; m = addDays(m, -7); }
+  return n;
+}
+function storePct() { var st = S.store; return st.target > 0 ? Math.max(0, Math.min(100, Math.floor(st.saved / st.target * 100))) : 0; }
+function baht(n) { return '฿' + Math.round(n).toLocaleString('en-US'); }
+function storeDeposit(amt) {
+  var st = S.store, t = todayStr(), msgs = [];
+  st.dep.unshift({ d: t, a: amt }); st.dep = st.dep.slice(0, 200);
+  st.saved = Math.max(0, st.saved + amt);
+  if (amt > 0 && st.paid !== t) {
+    // one paid deposit per day, so the habit is "save something every week", not "tap ten times"
+    st.paid = t;
+    var wks = storeWeeks(), g = STORE_BASE + STORE_WEEK_BONUS * Math.min(wks - 1, 6), xp = Math.round(15 * mult());
+    S.gold += g; addXp(xp, 'T'); msgs.push('+' + g + ' G, +' + xp + ' XP');
+  }
+  var pct = storePct();
+  STORE_MS.forEach(function (m, i) {
+    if (pct >= m[0] && st.ms < m[0]) {
+      st.ms = m[0];
+      var tier = m[0] === 100 ? 'golden' : 'silver';
+      S.chests.push({ id: 'c' + (S.seq++), kind: m[0] === 100 ? 'login' : 'shop', tier: tier, date: t });
+      msgs.push(m[1] + '! ' + (m[0] === 100 ? 'Golden chest' : 'Chest') + ' dropped');
+      log('Storehouse milestone: ' + m[1] + ' (' + m[0] + '% of ' + st.goal + ')');
+    }
+  });
+  if (amt < 0) log('Storehouse: drew ' + baht(-amt) + ' from the barn');
+  else log('Storehouse: stored ' + baht(amt) + ' for ' + st.goal);
+  if (pct >= 100) {
+    addProof('Saved ' + baht(st.target) + ' for ' + st.goal);
+    st.barns.unshift({ n: st.goal, t: st.target, d: t });
+    showText('BARN SEALED!', 'You stored up ' + baht(st.target) + ' for ' + st.goal + '. Joseph would be proud. Pick your next goal when you are ready.');
+    st.goal = ''; st.target = 0; st.saved = 0; st.ms = 0;
+  }
+  return msgs.join(' · ');
+}
+function storePanel() {
+  var st = S.store;
+  if (!st.goal) {
+    var past = st.barns.length ? '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Barns sealed: ' + st.barns.map(function (b) { return esc(b.n) + ' (' + baht(b.t) + ')'; }).join(' · ') + '</p>' : '';
+    return '<section class="panel store"><div class="sec-head"><h2>Joseph’s Storehouse</h2><span class="sub">Store up in the good years</span></div>' +
+      '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:6px">Name one real thing you are saving for and how much it costs. Every real deposit earns Gold, and saving every week grows a streak.</p>' +
+      '<div class="forge-new"><input type="text" id="storeGoal" maxlength="60" placeholder="e.g. workout station steel, new guitar strings" aria-label="Savings goal">' +
+      '<input type="number" id="storeTarget" min="1" step="1" inputmode="numeric" placeholder="Target in baht" aria-label="Target amount in baht" style="flex:0 1 150px">' +
+      '<button class="btn" data-act="store-goal">Build the barn</button></div>' + past + '</section>';
+  }
+  var pct = storePct(), wks = storeWeeks(), sheaves = '';
+  for (var i = 0; i < 7; i++) sheaves += '<span class="' + (i < wks ? 'on' : '') + '"></span>';
+  var nextMs = STORE_MS.filter(function (m) { return m[0] > st.ms; })[0];
+  var paidToday = st.paid === todayStr(), bonus = STORE_WEEK_BONUS * Math.min(Math.max(wks, 1) - 1, 6);
+  var recent = st.dep.slice(0, 3).map(function (x) { return esc(shortDate(x.d)) + ' ' + (x.a < 0 ? '−' + baht(-x.a) : '+' + baht(x.a)); }).join(' · ');
+  return '<section class="panel store"><div class="sec-head"><h2>Joseph’s Storehouse</h2><span class="sub">' + esc(st.goal) + '</span></div>' +
+    '<div class="barn" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Savings progress"><i style="width:' + pct + '%"></i><b>' + baht(st.saved) + ' / ' + baht(st.target) + ' · ' + pct + '%</b></div>' +
+    '<p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">Seven Good Years: <b style="color:var(--ink)">' + wks + '</b> week' + (wks === 1 ? '' : 's') + ' in a row' + (nextMs ? ' · next milestone: ' + nextMs[1] + ' at ' + nextMs[0] + '%' : '') + '</p>' +
+    '<div class="meter sheaves" aria-hidden="true">' + sheaves + '</div>' +
+    '<div class="forge-new"><input type="number" id="storeAmt" min="1" step="1" inputmode="numeric" placeholder="Baht you put aside" aria-label="Deposit amount in baht">' +
+    '<button class="btn goldbtn" data-act="store-dep">' + (paidToday ? 'Store it' : 'Store it · +' + (STORE_BASE + bonus) + ' G') + '</button>' +
+    '<button class="btn ghost small" data-act="store-draw">Lean day: take out</button></div>' +
+    (recent ? '<p class="sub" style="color:var(--muted);font-size:12px;margin-top:8px">Recent: ' + recent + '</p>' : '') +
+    '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer;font-size:12px">Change goal</summary><div class="forge-new"><button class="btn ghost small" data-act="store-reset">Start a different goal (keeps your Gold)</button></div></details></section>';
+}
 function loginPanel() {
   var ls = loginState(); if (!ls.ready) return '';
   return '<section class="panel login-ready"><div class="sec-head"><h2>Daily login reward</h2><span class="sub">Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</span></div><div class="acts" style="margin-top:10px"><button class="btn" data-act="loginopen">Claim</button></div></section>';
@@ -2995,7 +3067,7 @@ function viewToday() {
   }
   return safePanel(quoteScroll) + safePanel(adventPanel) + loginPanel() + banner + debrief +
     '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + '</section>' +
-    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel +
+    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + safePanel(storePanel) +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
     '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
@@ -3314,6 +3386,25 @@ document.addEventListener('click', function (e) {
     if (!nm) { if (fi) fi.focus(); return; }
     S.forge.proj = nm; S.forge.rung = 0; if (S.forge.unlockOn > todayStr()) S.forge.unlockOn = addDays(todayStr(), 1);
     log('Forge project started: ' + nm); ensureDay(todayStr()); persist(); render(); toast('Forge lit: ' + nm, true);
+  }
+  else if (act === 'store-goal') {
+    var gi = $('#storeGoal'), ti = $('#storeTarget'), gn = gi ? gi.value.trim().slice(0, 60) : '', tg = ti ? Math.floor(Number(ti.value)) : 0;
+    if (!gn) { if (gi) gi.focus(); return; }
+    if (!(tg > 0)) { if (ti) ti.focus(); return; }
+    S.store.goal = gn; S.store.target = tg; S.store.saved = 0; S.store.ms = 0;
+    log('Storehouse goal: ' + gn + ' (' + baht(tg) + ')'); persist(); render(); toast('Barn built for ' + gn);
+  }
+  else if (act === 'store-dep' || act === 'store-draw') {
+    var ai = $('#storeAmt'), am = ai ? Math.floor(Number(ai.value)) : 0;
+    if (!(am > 0)) { if (ai) ai.focus(); return; }
+    if (act === 'store-draw') am = -Math.min(am, S.store.saved);
+    if (!am) { toast('The barn is empty, nothing to take out'); return; }
+    var sm = storeDeposit(am); persist(); render(); sfx('claim');
+    toast(am > 0 ? 'Stored ' + baht(am) + (sm ? ' · ' + sm : '') : 'Took out ' + baht(-am) + '. Lean days happen. Store again soon.', true);
+  }
+  else if (act === 'store-reset') {
+    log('Storehouse goal changed (was ' + S.store.goal + ', ' + baht(S.store.saved) + ' saved)');
+    S.store.goal = ''; S.store.target = 0; S.store.saved = 0; S.store.ms = 0; persist(); render();
   }
   else if (act === 'proof-add') {
     var pi = $('#proofText'), pt = pi ? pi.value.trim().slice(0, 120) : '';
