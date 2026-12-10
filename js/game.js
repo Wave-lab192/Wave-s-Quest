@@ -569,7 +569,10 @@ var SHOP = [
 ];
 
 var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
-var need = function (L) { return 80 + 20 * L; };
+// update 31: the main level climb gets steeper every level (XP_A * L^2 on top of the old 80 + 20 L)
+var XP_A = 3;
+var need = function (L) { return Math.round(80 + 20 * L + XP_A * L * L); };
+function needOld(L) { return 80 + 20 * L; }
 var LV_CAP = 200; // update 30: raised from 99 so the stage gates can run for years
 function levelInfo(xp) { var L = 1, rem = xp; while (rem >= need(L) && L < LV_CAP) { rem -= need(L); L++; } return { level: L, into: rem, need: need(L) }; }
 function titleFor(L) { var t = TITLES[0][1]; TITLES.forEach(function (x) { if (L >= x[0]) t = x[1]; }); return t; }
@@ -621,6 +624,13 @@ function hydrate(obj) {
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
   if (!s.relicBp) s.relicBp = {};
+  if (!s.xpMig) { // update 31: steeper curves, same levels. Top up XP so every level and bar stays where it was.
+    var L0 = 1, r0 = s.xp || 0; while (r0 >= needOld(L0) && L0 < LV_CAP) { r0 -= needOld(L0); L0++; }
+    var nx = 0; for (var l = 1; l < L0; l++) nx += need(l); s.xp = Math.max(s.xp || 0, nx + Math.round(r0 / needOld(L0) * need(L0)));
+    Object.keys(s.realmXp || {}).forEach(function (k) { var x = s.realmXp[k] || 0, cl = Math.floor(x / 150) + 1, ci = x % 150, cx = 0; for (var j = 1; j < cl; j++) cx += cNeed(j); s.realmXp[k] = Math.max(x, cx + Math.round(ci / 150 * cNeed(cl))); });
+    s.xpMig = 1;
+  }
+  if (s.gems == null) s.gems = 0;
   if (!s.ecoMig) { RELICS.forEach(function (r) { if (OLD_NEED[r.rarity] && (s.parts[r.id] || 0) >= OLD_NEED[r.rarity]) s.relicOwn[r.id] = 1; }); s.ecoMig = 1; }
   if (s.backlog && s.backlog.length) {
     s.custom = s.custom || [];
@@ -977,6 +987,9 @@ function bodyChallenge(d) { return BODY_ONE[Math.floor(daySeed(d, 'body1-') * BO
 function gateAction(d) { return 'The Gate of Play: before you game or scroll today, ' + gatePick(d)[1] + '. Then play guilt-free.'; }
 function lukeOn(d) { var p = parse(d); return p.getFullYear() === 2026 && p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
 function chainUnlocked(d) { return !!S.chain && S.chain.unlockOn <= d; }
+// update 31: 15 quests a day. Top up with fresh quests, cycling the tiers, until the board is full.
+var BOARD_N = 15;
+function fillBoard(board, pick) { var order = ['e', 'm', 'g', 'h', 's', 'm', 'e', 'g'], i = 0, tries = 0; while (board.length < BOARD_N && tries++ < 40) { var id = pick(order[i++ % order.length]); if (id && board.indexOf(id) < 0) board.push(id); } }
 function buildBoard(d) {
   var rng = seeded('board-' + d), wd = weekdayOf(d), used = {}, board = [], taken = {}, recent = {};
   for (var ri = 1; ri <= 5; ri++) { var od = S.days[addDays(d, -ri)]; if (od) (od.board || []).forEach(function (id) { recent[id] = 1; }); }
@@ -999,6 +1012,7 @@ function buildBoard(d) {
   if (forgeUnlocked(d)) board.push('forge');
   dueCustoms(d).forEach(function (c) { board.push(c.id); });
   ['e', 'g', 'm', rng() < 0.5 ? 'h' : 's'].forEach(function (t) { var id = pick(t); if (id) board.push(id); });
+  fillBoard(board, pick);
   return board;
 }
 function ensureDay(d) {
@@ -1006,6 +1020,7 @@ function ensureDay(d) {
   if (!day) day = S.days[d] = { board: buildBoard(d), done: [], rerolls: 0, cleared: false, need: 5 };
   if (!day.micro) day.micro = {};
   if (!day.skipped) day.skipped = [];
+  if (d === todayStr() && !day.missed && !day.filled15 && day.board.length < BOARD_N) { buildBoard(d).forEach(function (id) { if (day.board.length < BOARD_N && day.board.indexOf(id) < 0 && day.done.indexOf(id) < 0) day.board.push(id); }); day.filled15 = 1; }
   if (d === todayStr() && !day.missed) {
     if (day.board.indexOf('workout') < 0 && day.done.indexOf('workout') < 0) day.board.splice(Math.min(2, day.board.length), 0, 'workout');
     if (day.board.indexOf('scripture') < 0 && day.done.indexOf('scripture') < 0) day.board.splice(Math.min(3, day.board.length), 0, 'scripture');
@@ -1143,7 +1158,7 @@ function advanceChain(t) {
 function completeQuest(day, q, t, skipped) {
   var out = { cleared: false, up: false, chain: false };
   day.done.push(q.id);
-  if (skipped) day.skipped.push(q.id); else S.stats.quests++;
+  if (skipped) day.skipped.push(q.id); else { S.stats.quests++; if (q.tier === 'h') { S.gems = (S.gems || 0) + 1; out.gem = 1; } }
   if (q.id === 'chain') { day.chainSnap = Object.assign({}, q); advanceChain(t); out.chain = true; }
   if (q.id === 'forge') { day.forgeSnap = Object.assign({}, q); advanceForge(t); out.forge = true; }
   if (q.id === 'wboss' && S.idle && S.idle.wbReady) {
@@ -1325,7 +1340,7 @@ function claimBoss(step) {
   var won = b.steps.every(Boolean), later = null;
   if (won) {
     var idx = (weekdayOf(todayStr()) + 6) % 7, daysLeft = Math.max(0, 4 - idx), tr = RBY[boss.trophy], old = S.trophies[boss.id] || { n: 0 }, first = !old.n;
-    b.status = 'won'; S.stats.bosses++; S.sigils = (S.sigils || 0) + 1; var wmsg = ' ' + raidBlueprint(boss) + '. +1 Raid Sigil (' + S.sigils + ' held, 4 buys any blueprint).'; addXp(Math.round(150 * mult()), ph.r); S.gold += 100;
+    b.status = 'won'; S.stats.bosses++; S.gems = (S.gems || 0) + 2; S.sigils = (S.sigils || 0) + 1; var wmsg = ' ' + raidBlueprint(boss) + '. +1 Raid Sigil (' + S.sigils + ' held, 4 buys any blueprint).'; addXp(Math.round(150 * mult()), ph.r); S.gold += 100;
     S.trophies[boss.id] = { n: old.n + 1, first: old.first || todayStr() };
     if (first) S.parts[boss.trophy] = 1; else S.gold += 40;
     S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr(), bonus: 0.2 * daysLeft });
@@ -2466,7 +2481,7 @@ function wLoot() { return (1 + 0.6 * (worldN() - 1)) * (1 + 0.25 * jubN()); }
 function wDmg() { return 1 + 0.25 * (worldN() - 1); }
 /* update 30: stage level-gates. The idle fight never stops, but the next stage only opens at its level:
    1 level for every 14 stages, counted across all worlds (World 6's last stage needs about level 193). */
-var GATE_STEP = 14;
+var GATE_STEP = 38; // update 31: re-tuned for the steeper level curve, still about 4 years for all six worlds
 function globalStage(n, st) { var g = 0; for (var i = 1; i < n; i++) g += wLen(i); return g + st; }
 function stageLv(n, st) { return 1 + Math.floor(globalStage(n, st) / GATE_STEP); }
 function nextGateLv() { var I = S.idle, n = worldN(); return I.stage < wLen() ? stageLv(n, I.stage + 1) : (n < WORLDS.length ? stageLv(n + 1, 1) : 0); }
@@ -2752,12 +2767,12 @@ function wShopLock(id) {
 }
 var WDROP = { low: { common: 92, uncommon: 8 }, mid: { common: 70, uncommon: 22, rare: 8 }, high: { common: 30, uncommon: 45, rare: 20, epic: 4.5, legend: 0.5 }, boss: { uncommon: 20, rare: 50, epic: 25, legend: 4.5, mythic: 0.5 } };
 var SKILLS = {
-  F: { name: 'Jericho Shout', req: 2, cd: 20, m: 6, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
-  B: { name: 'Samson’s Cleave', req: 2, cd: 9, m: 2.5, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
-  M: { name: 'Elijah’s Fire', req: 3, cd: 14, m: 4, kind: 'active', what: 'Fire from heaven every 14 seconds.' },
-  C: { name: 'Bezalel’s Turret', req: 3, kind: 'passive', what: 'A turret built by the master craftsman: +10% idle damage per level.' },
-  K: { name: 'Good Samaritan', req: 2, kind: 'passive', what: 'Mercy pays forward: +20% relic part and Refiner’s Silver drops per level.' },
-  T: { name: 'Parable of Talents', req: 2, kind: 'passive', what: 'Put it to work: +10% idle Gold per level.' }
+  F: { name: 'Jericho Shout', req: 20, cd: 20, m: 4.5, kind: 'active', what: 'Shout, and the walls come down: a huge burst every 20 seconds.' },
+  B: { name: 'Samson’s Cleave', req: 20, cd: 9, m: 1.9, kind: 'active', what: 'A heavy cleave every 9 seconds.' },
+  M: { name: 'Elijah’s Fire', req: 20, cd: 14, m: 3, kind: 'active', what: 'Fire from heaven every 14 seconds.' },
+  C: { name: 'Bezalel’s Turret', req: 20, kind: 'passive', what: 'A turret built by the master craftsman: +5% idle damage per level.' },
+  K: { name: 'Good Samaritan', req: 20, kind: 'passive', what: 'Mercy pays forward: +10% relic part and Refiner’s Silver drops per level.' },
+  T: { name: 'Parable of Talents', req: 20, kind: 'passive', what: 'Put it to work: +5% idle Gold per level.' }
 };
 
 function ensureIdle() {
@@ -2773,18 +2788,21 @@ function ensureIdle() {
   if (!S.bounty) S.bounty = { p: -1, done: [] };
   return S.idle;
 }
-function realmLv(k) { return Math.floor((S.realmXp[k] || 0) / 150) + 1; }
+// update 31: class levels scale too: level L costs 150 + 10 (L - 1) class XP
+function cNeed(L) { return 150 + 10 * (L - 1); }
+function clsInfo(x) { var L = 1, rem = x || 0; while (rem >= cNeed(L) && L < 999) { rem -= cNeed(L); L++; } return { lv: L, into: rem, need: cNeed(L) }; }
+function realmLv(k) { return clsInfo(S.realmXp[k]).lv; }
 function skillLv(k) { var l = S.skills[k] || 0; return realmLv(k) >= SKILLS[k].req ? Math.max(1, l) : 0; }
 function weaponLv(id) { return S.weapons.own[id] || 0; }
 function weaponPower(id) { var w = WBY[id]; return WTIER[w.tier].m * (1 + 0.12 * (Math.max(1, weaponLv(id)) - 1)); }
 function idleDps() {
   ensureIdle();
   var L = levelInfo(S.xp).level, extra = 0;
-  ['F', 'B', 'M'].forEach(function (k) { var l = skillLv(k); if (l) extra += SKILLS[k].m * (1 + 0.4 * (l - 1)) / SKILLS[k].cd; });
+  ['F', 'B', 'M'].forEach(function (k) { var l = skillLv(k); if (l) extra += SKILLS[k].m * (1 + 0.2 * (l - 1)) / SKILLS[k].cd; });
   var bf = buffs();
-  return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + bf.idleDmg) * (1 + bf.idleSpd) * (S.idle.speedUntil > Date.now() ? 1.1 : 1) * (1 + extra);
+  return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.05 * skillLv('C')) * (1 + bf.idleDmg) * (1 + bf.idleSpd) * (S.idle.speedUntil > Date.now() ? 1.1 : 1) * (1 + extra);
 }
-function goldPerKill(st) { return stageHp(st) * 0.0007 * (1 + 0.1 * skillLv('T')) * (1 + buffs().idleGold); }
+function goldPerKill(st) { return stageHp(st) * 0.0007 * (1 + 0.05 * skillLv('T')) * (1 + buffs().idleGold); }
 function rollFrom(tab) { var tot = 0, k; for (k in tab) tot += tab[k]; var r = Math.random() * tot; for (k in tab) { r -= tab[k]; if (r < 0) return k; } return Object.keys(tab)[0]; }
 function rollWeapon(src) { var tier = rollFrom(WDROP[src]); return rand(WEAPONS.filter(function (w) { return w.tier === tier && w.id !== 'w13' && w.id !== 'w38'; })).id; }
 function giveWeapon(id) {
@@ -2794,7 +2812,7 @@ function giveWeapon(id) {
   S.weapons.bp[id] = 1; return 'Blueprint found: ' + w.name + ' (' + WTIER[w.tier].label + ')';
 }
 function idleKill(st) {
-  var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.2 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
+  var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.1 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
   I.tot.kills++; st.kills++;
   if (!I.kc) I.kc = {}; if (I.etype) I.kc[I.etype] = (I.kc[I.etype] || 0) + 1; if (el) { I.kc['el:' + el] = (I.kc['el:' + el] || 0) + 1; }
   I.gf += goldPerKill(s) * (el ? 3 : 1) * lm; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; st.gold += g; }
@@ -2855,7 +2873,7 @@ function idleBurst(atk, realm, xp) {
   return atk;
 }
 var idleSaveAt = 0, liveSwing = SWING, liveSkill = {}, liveEnemy = ENEMY_EVERY;
-function baseDps() { ensureIdle(); var L = levelInfo(S.xp).level; return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.1 * skillLv('C')) * (1 + buffs().idleDmg); }
+function baseDps() { ensureIdle(); var L = levelInfo(S.xp).level; return (3 + 0.6 * L) * weaponPower(S.weapons.eq) * (1 + 0.05 * skillLv('C')) * (1 + buffs().idleDmg); }
 function wbDamage(dmg) {
   var I = S.idle; I.ehp = Math.max(1, I.ehp - dmg);
   I.gf += dmg * 0.0007; var g = Math.floor(I.gf); if (g) { I.gf -= g; S.gold += g; I.tot.gold += g; }
@@ -2899,7 +2917,7 @@ function idleTick() {
     var l = skillLv(k); if (!l) return;
     if (liveSkill[k] == null) liveSkill[k] = SKILLS[k].cd * (0.3 + 0.7 * Math.random());
     liveSkill[k] -= gap * spd;
-    if (liveSkill[k] <= 0) { liveSkill[k] = SKILLS[k].cd; found = found.concat(idleHit(d0 * SKILLS[k].m * (1 + 0.4 * (l - 1)), k).weapons); }
+    if (liveSkill[k] <= 0) { liveSkill[k] = SKILLS[k].cd; found = found.concat(idleHit(d0 * SKILLS[k].m * (1 + 0.2 * (l - 1)), k).weapons); }
   });
   var gEl = document.getElementById('hudGold'); if (gEl) gEl.textContent = S.gold + ' G';
   var hb = document.getElementById('hudHpBar'); if (hb) hb.style.width = Math.round(knightHpFrac() * 100) + '%';
@@ -2982,7 +3000,9 @@ function claimBounty(id) {
 
 /* armory actions */
 function wupCost(l) { return { g: Math.round(40 * Math.pow(1.55, l - 1)), s: l }; }
-function skCost(l) { return 80 * Math.pow(2, l - 1); }
+function skCost(l) { return 240 * Math.pow(2, l - 1); }
+var SK_GEMS = [0, 2, 4, 7, 10]; // update 31: Gems to go from level l to l + 1
+function skGems(l) { return SK_GEMS[l] || 10; }
 function buyWeapon(id) {
   if (!WPRICE[id] || S.weapons.own[id] || wShopLock(id)) return;
   var p = WSHOP[WBY[id].tier].price / 4; if (S.gold < p) return;
@@ -2993,7 +3013,7 @@ function buyWeapon(id) {
 }
 function upWeapon(id) { var l = weaponLv(id); if (!l || l >= 10) return; var c = wupCost(l); if (S.gold < c.g || S.idle.silver < c.s) return; S.gold -= c.g; S.idle.silver -= c.s; S.weapons.own[id] = l + 1; persist(); render(); toast(WBY[id].name + ' upgraded to +' + l + '!'); beep(2); }
 function equipWeapon(id) { if (!S.weapons.own[id]) return; S.weapons.eq = id; persist(); render(); toast('Equipped ' + WBY[id].name); }
-function upSkill(k) { var l = skillLv(k); if (!l || l >= 5) return; var c = skCost(l); if (S.gold < c) return; S.gold -= c; S.skills[k] = l + 1; persist(); render(); toast(SKILLS[k].name + ' is now level ' + (l + 1) + '!'); beep(2); }
+function upSkill(k) { var l = skillLv(k); if (!l || l >= 5) return; var c = skCost(l), gm = skGems(l); if (S.gold < c || (S.gems || 0) < gm) { toast('You need ' + c + ' G and ' + gm + ' Gems.'); return; } S.gold -= c; S.gems -= gm; S.skills[k] = l + 1; persist(); render(); toast(SKILLS[k].name + ' is now level ' + (l + 1) + '!'); beep(2); }
 
 /* views */
 var armTab = 'w', wFilt = 'all', aFilt = 'all', aSlotF = 'helmet';
@@ -3039,13 +3059,13 @@ function viewSkills1() {
     var sk = SKILLS[k], l = skillLv(k), rl = realmLv(k), c = l && l < 5 ? skCost(l) : 0;
     return '<div class="skcard' + (l ? '' : ' locked') + '" style="--rc:var(--' + R[k].cls + ')"><div class="rr">' + R[k].klass + ' · ' + (sk.kind === 'active' ? 'Active' : 'Passive') + '</div><div class="wn">' + esc(sk.name) + (l ? ' · Lv ' + l : '') + '</div>' +
       '<div class="sub" style="font-size:13px">' + esc(sk.what) + '</div>' +
-      (l ? (l < 5 ? '<button class="btn small" data-act="skup" data-k="' + k + '"' + (S.gold < c ? ' disabled' : '') + '>Level up · ' + c + ' G</button>' : '<span class="stamp s">MAX</span>') :
+      (l ? (l < 5 ? '<button class="btn small" data-act="skup" data-k="' + k + '"' + (S.gold < c || (S.gems || 0) < skGems(l) ? ' disabled' : '') + '>Level up · ' + c + ' G + ' + skGems(l) + ' 💎</button>' : '<span class="stamp s">MAX</span>') :
         '<div class="sub" style="color:var(--muted);font-size:12px">Unlocks at ' + R[k].klass + ' level ' + sk.req + ' (you are level ' + rl + ')</div>') + '</div>';
   }).join('');
-  return '<section class="panel"><div class="sec-head"><h2>Skills</h2><span class="sub">Unlocked by your real-life class levels. Actives fire on their own during idle battles.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
+  return '<section class="panel"><div class="sec-head"><h2>Skills</h2><span class="sub">Unlock at class level 20. Upgrades cost Gold and 💎 Gems (' + (S.gems || 0) + ' held): 1 per Hard quest, 2 per Raid win.</span></div><div class="skgrid" style="margin-top:12px">' + cards + '</div></section>';
 }
 
-/* update 22: Class Mastery. Class levels never go down (still 150 XP each); on top of them:
+/* update 22: Class Mastery. Class levels never go down; on top of them:
    ranks with a small bonus each (no cap), a second skill per class from class level 10 that grows by itself,
    and a subclass choice at class level 20 (S.subclass[k], switch later for 500 G). */
 var RANKS = [[1, 'Novice'], [5, 'Journeyman'], [10, 'Adept'], [20, 'Master'], [35, 'Elder'], [50, 'Patriarch'], [75, 'Legend']];
@@ -3063,7 +3083,7 @@ var SUBS = { F: [['Prophet', ['xpR', 'F', 0.1], 'Speaks truth: +10% Faith XP'], 
   C: [['Carpenter', ['goldR', 'C', 0.1], 'Builds to sell: +10% Craft Gold'], ['Smith', ['silverDrop', null, 0.15], 'Works the furnace: +15% Refiner’s Silver drops']],
   K: [['Healer', ['maxHp', null, 0.1], 'Binds wounds: +10% max HP'], ['Shepherd', ['partDrop', null, 0.15], 'Finds the lost: +15% relic part drops']],
   T: [['Steward', ['idleGold', null, 0.1], 'Grows what he is given: +10% idle Gold'], ['Trader', ['goldR', 'T', 0.1], 'Buys low, sells honest: +10% Treasury Gold']] };
-var SKILL2_LV = 10, SUB_LV = 20, SUB_SWITCH = 500;
+var SKILL2_LV = 40, SUB_LV = 100, SUB_SWITCH = 500;
 function skill2Lv(k) { var lv = realmLv(k); return lv < SKILL2_LV ? 0 : Math.min(5, Math.floor((lv - SKILL2_LV) / 5) + 1); }
 function masteryFx() {
   var fx = [];
@@ -3642,7 +3662,7 @@ function renderHud() {
         '<div class="cb-main"><div class="lvl-badge sm" title="' + esc(titleFor(li.level)) + '"><small>LV</small><b>' + li.level + '</b></div><div class="cb-bars">' +
         '<div class="cb-line"><span class="cb-k">XP</span><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i></div><span class="cb-v">' + li.into + '/' + li.need + '</span></div>' +
         '<div class="cb-line"><span class="cb-k">HP</span><div class="bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + k.hp + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i></div><span class="cb-v" id="hudHp">' + (k.down ? '<b style="color:var(--bad)">FALLEN</b>' : Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div></div>' +
-        '<div class="cb-chips"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="XP multiplier">×' + m.toFixed(2) + '</span><span class="cs" title="Streak shields">' + icon('shield') + S.shields + '/2</span><span class="cs" title="Chests">' + icon('chest') + chests + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>' +
+        '<div class="cb-chips"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="XP multiplier">×' + m.toFixed(2) + '</span><span class="cs" title="Streak shields">' + icon('shield') + S.shields + '/2</span><span class="cs" title="Chests">' + icon('chest') + chests + '</span><span class="cs" title="Gems: 1 per Hard quest, 2 per Raid win">💎' + (S.gems || 0) + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>' +
         '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
     })() +
     (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
@@ -3964,7 +3984,7 @@ function viewShop() {
 function viewStats() {
   var t = todayStr();
   var rows = Object.keys(R).map(function (k) {
-    var xp = S.realmXp[k] || 0, lv = Math.floor(xp / 150) + 1, pct = Math.round((xp % 150) / 150 * 100);
+    var ci = clsInfo(S.realmXp[k]), lv = ci.lv, pct = Math.round(ci.into / ci.need * 100);
     return '<div class="realm-row" style="--rc:var(--' + R[k].cls + ')"><span>' + R[k].klass + ' <small style="color:var(--muted)">' + esc(rankOf(k).name) + '</small></span><div class="bar"><i style="width:' + pct + '%"></i></div><span class="lv">LV ' + lv + '</span></div>';
   }).join('');
   var cells = '';
@@ -3979,7 +3999,7 @@ function viewStats() {
   }
   var logHtml = S.log.length ? S.log.slice(0, 10).map(function (e) { return '<li><b style="color:var(--ink)">' + esc(shortDate(e.d)) + '</b> · ' + esc(e.m) + '</li>'; }).join('') : '<li>Your story starts with the first quest.</li>';
   var complete = RELICS.filter(function (r) { return isComplete(r.id); }).length;
-  return '<section class="panel"><div class="sec-head"><h2>Class levels</h2><span class="sub">150 XP per class level</span></div><div class="realms" style="margin-top:12px">' + rows + '</div></section>' +
+  return '<section class="panel"><div class="sec-head"><h2>Class levels</h2><span class="sub">Each level costs 10 XP more than the last</span></div><div class="realms" style="margin-top:12px">' + rows + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Record</h2></div><div class="kv" style="margin-top:12px">' +
     '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
     '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
