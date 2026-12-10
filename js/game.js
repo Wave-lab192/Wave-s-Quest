@@ -728,7 +728,7 @@ function buffs() {
   var addFx = function (e) { if (e[0] === 'xpR') b.xpR[e[1]] = (b.xpR[e[1]] || 0) + e[2]; else if (e[0] === 'goldR') b.goldR[e[1]] = (b.goldR[e[1]] || 0) + e[2]; else b[e[0]] = (b[e[0]] || 0) + e[2]; };
   if (S.armor) {
     ensureArmor();
-    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) armorStats(id, S.armor.own[id]).forEach(addFx); });
+    ASLOTS.forEach(function (sl) { var id = S.armor.eq[sl]; if (id && S.armor.own[id]) armorFx(id).forEach(addFx); });
     var sc = setCounts(); Object.keys(sc).forEach(function (k) { if (k === 'aog') { if (sc[k] >= 2) ASETS.aog.b2.forEach(addFx); if (sc[k] >= 4) ASETS.aog.b4.forEach(addFx); return; } var cb = COMBOS[k]; if (!cb) return; if (sc[k] >= 3) cb.n3.forEach(addFx); if (sc[k] >= 5) cb.n5.forEach(addFx); });
   }
   b.crit = 0; b.regen = 0;
@@ -965,6 +965,7 @@ function settle() {
       var dbPrev = S.debrief && !S.debrief.reason ? S.debrief : null;
       S.debrief = { d: d, n: dbPrev ? dbPrev.n + 1 : 1, streak: dbPrev ? dbPrev.streak : (S.shields > 0 ? 0 : S.streak), shielded: S.shields > 0, boss: dbPrev ? dbPrev.boss : '' };
       if (S.shields > 0) { S.shields--; S.days[d].shielded = true; log(shortDate(d) + ': a shield saved your streak, but the chest was lost'); }
+      else if (S.armor && dentWorn(1)) { log(shortDate(d) + ': your worn armor took a dent. Quests of its class polish it back.'); if (S.debrief) S.debrief.dent = true; }
       else { if (S.streak > 0) log(shortDate(d) + ': streak of ' + S.streak + ' lost, and the chest with it'); else log(shortDate(d) + ': missed day, chest lost'); S.streak = 0; }
       // The weekly boss counter-attacks on any day you fail to clear
       if (d >= S.v2Since) {
@@ -1066,6 +1067,7 @@ function completeQuest(day, q, t, skipped) {
   if (q.id === 'revive') { var kk = knightInit(); kk.hp = kmax(); kk.down = false; if (S.idle) S.idle.last = Date.now(); out.revived = true; log('Your Knight rose again at full HP'); }
   if (!skipped && PROOF[q.id]) addProof(PROOF[q.id]);
   if (q.due) S.custom.forEach(function (c) { if (c.id === q.id) c.done = true; });
+  if (!skipped && S.armor) { out.polished = polishFor(q.realm); out.awake = checkTrial(); }
   if (q.id === 'workout' && !skipped) { var bs = bodyStreak(t); if (bs > (S.bestBody || 0)) { if (S.bestBody) out.bodyRecord = bs; S.bestBody = bs; } }
   var n = day.board.length;
   if (!day.cleared && day.done.length >= (day.need || 4)) {
@@ -1106,7 +1108,7 @@ function claimQuest(id, stepIdx) {
   var xp = Math.round(P.xp * f), gold = Math.round(P.gold * f);
   var up = addXp(xp, q.realm); S.gold += gold;
   var out = { xp: xp, gold: gold, up: up, cleared: false, partial: partial, chain: false };
-  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; }
+  if (!partial) { var c = completeQuest(day, q, t, false); out.cleared = c.cleared; out.up = out.up || c.up; out.chain = c.chain; out.ghost = c.ghost; out.bodyRecord = c.bodyRecord; out.revived = c.revived; out.world = c.world; out.forgeDone = c.forge && !S.forge.proj; out.polished = c.polished; out.awake = c.awake; }
   out.sword = sword;
   out.atk = idleBurst(makeAtk(q.realm, xp, isGolden() || out.cleared || sword, sword), q.realm, xp);
   persist();
@@ -1625,7 +1627,9 @@ function createArena(cv, o) {
     if (L >= 15 || healAura > 0) { var ar = 40 + (rm ? 0 : Math.sin(t * 3) * 3); ctx.globalAlpha = (L >= 15 ? 0.16 : 0) + healAura * 0.28; ctx.fillStyle = healAura > 0 ? '#5dffa8' : '#38e0ff'; ctx.beginPath(); ctx.arc(x + 32, y + 36, ar, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
     trail.forEach(function (tr) { var age = t - tr.t; if (age < 0.25) { ctx.globalAlpha = 0.35 * (1 - age / 0.25); ctx.drawImage(kW, Math.round(tr.x), y, SZ, SZ); } }); ctx.globalAlpha = 1;
     // 4-frame breathing: the upper body moves, the legs stay planted
+    var kg = awakenGlow(); if (kg) { ctx.save(); ctx.shadowColor = kg; ctx.shadowBlur = rm ? 6 : 8 + Math.sin(t * 3) * 4; }
     ctx.drawImage(kS, 0, 0, 64, 45, x, y + bob, 64, 45); ctx.drawImage(kS, 0, 45, 64, 19, x, y + 45, 64, 19);
+    if (kg) ctx.restore();
     ctx.save(); ctx.shadowColor = '#5df2ff'; ctx.shadowBlur = rm ? 4 : 5 + Math.sin(t * 4) * 3; ctx.drawImage(knightEyes(L), 0, 0, 64, 45, x, y + bob, 64, 45); ctx.restore();
     if (flashK > 0) { ctx.globalAlpha = Math.min(1, flashK * 5); ctx.drawImage(kW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
     if (L >= 25) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
@@ -1981,6 +1985,73 @@ function aogFrag(n) {
 }
 function aogSet() { var A = ensureArmor(); return ASLOTS.every(function (sl) { return A.eq[sl] === sl + ':aog'; }); }
 function setCounts() { var A = ensureArmor(), c = {}; ASLOTS.forEach(function (sl) { var id = A.eq[sl]; if (id && A.own[id]) c[aSet(id)] = (c[aSet(id)] || 0) + 1; }); return c; }
+
+/* update 22: armor that lives. Three layers on top of the armor you already own (nothing is rebuilt):
+   Blessings  = every piece gets one random bonus line (S.armor.bless[id] = [key, class|null, value]).
+   Battle wear = a missed day (without a shield) dents each worn piece (S.armor.wear[id] 0..4, -10% stats per dent);
+                 claiming a quest of the piece's class polishes one dent off it.
+   Awakening  = wear 5 pieces of one class, then pass that class's Trial (a quest of that class 7 days in a row).
+                 Awakened classes (S.armor.awake[k]) give their pieces +25% stats, +50% blessings, and a glow. */
+var BLESS = [['xpR', 'Blessing of Wisdom', 1], ['goldR', 'Blessing of Increase', 1], ['idleGold', 'Blessing of the Talents', 1.5], ['idleDmg', 'Blessing of Strength', 1.5],
+  ['silverDrop', 'Blessing of the Refiner', 1.5], ['partDrop', 'Blessing of Gleaning', 1.5], ['eliteDmg', 'Blessing of Gideon', 2], ['luck', 'Blessing of the Lot', 1]];
+var BLESS_V = { common: 0.03, uncommon: 0.04, rare: 0.06, epic: 0.08, legend: 0.1, mythic: 0.13 };
+var TRIALS = { F: ['Trial of Daniel', 'Do a Faith quest 7 days in a row, like Daniel praying three times a day.'], B: ['Trial of Samson', 'Do a Body quest 7 days in a row.'],
+  M: ['Trial of Solomon', 'Do a Mind quest 7 days in a row.'], C: ['Trial of Bezalel', 'Do a Craft quest 7 days in a row.'],
+  K: ['Trial of the Samaritan', 'Do a Kindness quest 7 days in a row.'], T: ['Trial of Joseph', 'Do a Treasury quest 7 days in a row.'] };
+var TRIAL_DAYS = 7, WEAR_MAX = 4;
+function armorExtras() { var A = S.armor; if (!A.bless) A.bless = {}; if (!A.wear) A.wear = {}; if (!A.awake) A.awake = {}; return A; }
+function rollBless(id) {
+  var b = rand(BLESS), v = Math.round(BLESS_V[aRar(id)] * b[2] * 1000) / 1000;
+  return [b[0], b[0] === 'xpR' || b[0] === 'goldR' ? rand(Object.keys(R)) : null, v];
+}
+function blessOf(id) { var A = armorExtras(); if (!A.bless[id] && A.own[id]) A.bless[id] = rollBless(id); return A.bless[id] || null; }
+function blessName(e) { var b = BLESS.filter(function (x) { return x[0] === e[0]; })[0]; return b ? b[1] : 'Blessing'; }
+function wearOf(id) { return (armorExtras().wear[id] || 0); }
+function awakeOf(id) { return !isAog(id) && !!armorExtras().awake[aCls(id)]; }
+// the stats a worn piece really gives right now: wear, awakening and its blessing
+function armorFx(id) {
+  var lvl = S.armor.own[id], f = (1 - 0.1 * wearOf(id)) * (awakeOf(id) ? 1.25 : 1);
+  var fx = armorStats(id, lvl).map(function (e) { return [e[0], e[1], e[2] * f]; });
+  var bl = blessOf(id); if (bl) fx.push([bl[0], bl[1], bl[2] * (1 - 0.1 * wearOf(id)) * (awakeOf(id) ? 1.5 : 1)]);
+  return fx;
+}
+function dentWorn(n) {
+  var A = armorExtras(), hit = 0;
+  ASLOTS.forEach(function (sl) { var id = A.eq[sl]; if (id && A.own[id] && !isAog(id)) { var w = Math.min(WEAR_MAX, (A.wear[id] || 0) + n); if (w !== (A.wear[id] || 0)) hit++; A.wear[id] = w; } });
+  return hit;
+}
+function polishFor(realm) {
+  var A = armorExtras(), out = null;
+  ASLOTS.some(function (sl) { var id = A.eq[sl]; if (id && A.own[id] && !isAog(id) && aCls(id) === realm && A.wear[id] > 0) { A.wear[id]--; out = aName(id); return true; } return false; });
+  return out;
+}
+function realmDoneOn(d, k) {
+  var dd = S.days[d]; if (!dd) return false;
+  return dd.done.some(function (id) { return (!dd.skipped || dd.skipped.indexOf(id) < 0) && questById(id, d).realm === k; });
+}
+function trialState() {
+  var A = armorExtras(), tr = A.trial; if (!tr) return null;
+  var t = todayStr(), n = 0, d = tr.start, broken = false;
+  while (d <= t) { if (realmDoneOn(d, tr.k)) n++; else if (d < t) { broken = true; n = 0; } d = addDays(d, 1); }
+  return { k: tr.k, n: n, broken: broken, todayDone: realmDoneOn(t, tr.k) };
+}
+function trialReady() { var sc = setCounts(), A = armorExtras(); return Object.keys(R).filter(function (k) { return (sc[k] || 0) >= 5 && !A.awake[k]; })[0] || null; }
+function checkTrial() {
+  var st = trialState(); if (!st || st.n < TRIAL_DAYS) return null;
+  var A = armorExtras(); A.awake[st.k] = Date.now(); A.trial = null;
+  log(TRIALS[st.k][0] + ' passed: ' + R[st.k].klass + ' armor awakened'); addProof('Passed the ' + TRIALS[st.k][0] + ' (' + TRIAL_DAYS + ' days in a row)');
+  return st.k;
+}
+function awakenGlow() { var sc = setCounts(), A = S.armor && S.armor.awake; if (!A) return null; var k = Object.keys(R).filter(function (c) { return A[c] && (sc[c] || 0) >= 3; })[0]; return k ? RCOL[k] : null; }
+function trialPanel() {
+  var A = armorExtras(), st = trialState(), ready = trialReady();
+  if (st) {
+    var cells = ''; for (var i = 0; i < TRIAL_DAYS; i++) cells += '<span class="' + (i < st.n ? 'on' : '') + '"></span>';
+    return '<section class="panel trial"><div class="sec-head"><h2>' + esc(TRIALS[st.k][0]) + '</h2><span class="sub">Day ' + st.n + ' of ' + TRIAL_DAYS + '</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[st.k][1]) + (st.todayDone ? ' Today is done.' : ' Today still needs one.') + (st.broken ? ' The chain broke once, so it restarted. You can do this.' : '') + '</p><div class="meter" aria-hidden="true">' + cells + '</div></section>';
+  }
+  if (ready) return '<section class="panel trial"><div class="sec-head"><h2>Awaken your ' + R[ready].klass + ' armor</h2><span class="sub">Full set worn</span></div><p class="sub" style="font-size:13px;margin-top:6px">' + esc(TRIALS[ready][0]) + ': ' + esc(TRIALS[ready][1]) + ' Pass it and every ' + R[ready].klass + ' piece gets +25% stats, +50% blessings and a glow, forever.</p><div class="acts" style="margin-top:8px"><button class="btn" data-act="trial-start" data-k="' + ready + '">Begin the trial</button></div></section>';
+  return '';
+}
 function kmax() { return Math.round(KHP * (1 + buffs().maxHp)); }
 
 /* worlds: beat the weekly raid boss to march to the next one */
@@ -2956,7 +3027,7 @@ function showTray(k) {
 function gearStrip() {
   if (!S.weapons || !WBY[S.weapons.eq]) return '';
   var A = ensureArmor(), w = WBY[S.weapons.eq];
-  var pieces = ASLOTS.map(function (sl) { var id = A.eq[sl]; return '<span class="gs' + (id ? '' : ' empty') + '" title="' + (id ? esc(aName(id)) : 'No ' + ANOUN[sl]) + '">' + (id ? armorIcon(id, 'ico') : '') + '</span>'; }).join('');
+  var pieces = ASLOTS.map(function (sl) { var id = A.eq[sl]; var w = id ? wearOf(id) : 0; return '<span class="gs' + (id ? '' : ' empty') + (id && awakeOf(id) ? ' awake' : '') + (w ? ' dented' : '') + '" title="' + (id ? esc(aName(id)) + (w ? ' (' + w + ' dent' + (w > 1 ? 's' : '') + ')' : '') : 'No ' + ANOUN[sl]) + '">' + (id ? armorIcon(id, 'ico') : '') + (w ? '<i class="dn">' + w + '</i>' : '') + '</span>'; }).join('');
   return '<a class="gear" href="#relics" aria-label="Equipped: ' + esc(w.name) + ' and ' + ASLOTS.filter(function (sl) { return A.eq[sl]; }).length + ' armor pieces. Open the Armory.">' +
     '<span class="gw">' + weapCanvas(w.id) + '<span><b>' + esc(w.name) + '</b><small>+' + (weaponLv(w.id) - 1) + ' · ' + R[w.el].klass + ' stance</small></span></span><span class="ga">' + pieces + '</span></a>';
 }
@@ -3083,7 +3154,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() || trialReady() && !(S.armor && S.armor.trial) ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -3178,7 +3249,7 @@ function viewToday() {
   }
   return debrief +
     '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + mvdHtml(day, t) + '</section>' +
-    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + safePanel(storePanel) +
+    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + (S.armor && S.armor.trial ? safePanel(trialPanel) : '') + safePanel(storePanel) +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
     '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
@@ -3281,6 +3352,12 @@ function relicCard(r) {
 function filterBar(act, cur) {
   return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
 }
+function armorLife(id) {
+  if (isAog(id)) return '';
+  var bl = blessOf(id), w = wearOf(id), dents = ''; for (var i = 0; i < WEAR_MAX; i++) dents += '<span class="' + (i < w ? 'on' : '') + '"></span>';
+  return (bl ? '<div class="bless">✦ ' + esc(blessName(bl)) + ': ' + esc(effText(bl)) + ' <button class="btn ghost small" data-act="bless-roll" data-id="' + id + '"' + (S.idle.silver < 3 ? ' disabled' : '') + ' aria-label="Reroll blessing for 3 silver">Reroll · 3 silver</button></div>' : '') +
+    (w ? '<div class="dents" title="' + w + ' dent' + (w > 1 ? 's' : '') + ': -' + w * 10 + '% stats. Claim ' + R[aCls(id)].name + ' quests to polish.">Dents <span class="dbar">' + dents + '</span> -' + w * 10 + '% · ' + R[aCls(id)].name + ' quests polish it</div>' : '');
+}
 function viewArmor() {
   var A = ensureArmor(), b = buffs(), km = kmax(), sc = setCounts();
   var head = '<section class="panel"><div class="sec-head"><h2>Armor</h2><span class="sub">5 slots · mix any classes · 3 of one class = combo</span></div>' +
@@ -3289,7 +3366,7 @@ function viewArmor() {
     '<div class="arows" style="margin-top:10px">' + ASLOTS.map(function (sl) {
       var id = A.eq[sl];
       if (!id || !A.own[id]) return '<div class="aeq empty"><div class="aslot-empty">' + ASLOT_LABEL[sl] + '</div><div class="sub" style="color:var(--muted);font-size:13px">Nothing worn</div></div>';
-      return '<div class="aeq">' + armorIcon(id, 'aico big') + '<div><div class="rr" style="color:' + WTIER[aRar(id)].col + '">' + WTIER[aRar(id)].label + ' ' + ASLOT_LABEL[sl] + (A.own[id] > 1 ? ' +' + (A.own[id] - 1) : '') + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(armorStats(id, A.own[id]).map(effText).join(' · ')) + '</div></div></div>';
+      return '<div class="aeq">' + armorIcon(id, 'aico big') + '<div><div class="rr" style="color:' + WTIER[aRar(id)].col + '">' + WTIER[aRar(id)].label + ' ' + ASLOT_LABEL[sl] + (A.own[id] > 1 ? ' +' + (A.own[id] - 1) : '') + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (awakeOf(id) ? ' <span class="awk">AWAKENED</span>' : '') + '</div><div class="sub" style="font-size:12px;color:var(--muted)">' + esc(armorFx(id).slice(0, blessOf(id) ? -1 : undefined).map(effText).join(' · ')) + '</div>' + armorLife(id) + '</div></div>';
     }).join('') + '</div></section>';
   var slotBar = '<div class="fbar" role="group" aria-label="Filter by slot">' + ASLOTS.map(function (sl) { return '<button class="chipb' + (aSlotF === sl ? ' on' : '') + '" data-act="asf" data-v="' + sl + '">' + ASLOT_LABEL[sl] + '</button>'; }).join('') + '</div>';
   var cardFor = function (id) {
@@ -3306,9 +3383,9 @@ function viewArmor() {
         : '<button class="btn small" data-act="aforge" data-id="' + id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + APARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
     }
     return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + armorIcon(id, 'aico big') + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
-      '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div><div class="wacts">' + acts + '</div></div></div>';
+      '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div>' + (own ? armorLife(id) : '') + '<div class="wacts">' + acts + '</div></div></div>';
   };
-  return head + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
+  return head + safePanel(trialPanel) + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
     var list = ARMORS.filter(function (id) { return aSlot(id) === aSlotF && aRar(id) === r && (aFilt === 'all' || aCls(id) === aFilt); });
     if (r === 'mythic' && (aFilt === 'all' || aFilt === 'F')) list.push(aSlotF + ':aog');
     var have = list.filter(function (id) { return A.own[id]; }).length;
@@ -3453,19 +3530,22 @@ document.addEventListener('click', function (e) {
     if (nc) { nc.classList.add('hit'); nc.insertAdjacentHTML('beforeend', '<span class="cross"></span><span class="pop">+' + r.gold + ' G</span>'); }
     beep(0);
     var lag = r.atk && !reduced() ? 2400 : 0, later = function (h, p) { if (lag) setTimeout(function () { showText(h, p); beep(3); }, lag); else { showText(h, p); beep(3); } };
-    if (r.world) later('WORLD CONQUERED!', r.world);
+    if (r.awake) later('ARMOR AWAKENED!', 'You passed the ' + TRIALS[r.awake][0] + '. Every ' + R[r.awake].klass + ' piece now gives +25% stats and +50% blessings, and your Knight glows when wearing 3 or more.');
+    else if (r.world) later('WORLD CONQUERED!', r.world);
     else if (r.revived) later('HE IS RISEN!', 'Your Knight is back at full HP and fighting again. Keep him fed with quests: each one heals 15%.');
     else if (r.forgeDone) later('FORGE COMPLETE! PROOF EARNED', 'It went from an idea to a v0.2 someone has seen. It is on your Proof Wall, and a Rare-or-better chest dropped. Name your next project on the Quests tab.');
     else if (r.ghost) later('GHOST BEATEN!', 'New record week: ' + r.ghost + ' clears. You just beat your own best. +20 G.');
-    else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G and a chest are waiting on the Today tab.');
+    else if (r.cleared) later('DAY CLEARED! STREAK UP', 'Streak: ' + S.streak + '. +25 G, and a chest is waiting in the Chests button at the top.');
     else if (r.bodyRecord) later('NEW BODY RECORD!', r.bodyRecord + ' days of Body challenges in a row. That is your best ever.');
     else if (r.chain && S.chain.step === 0) later('CHAIN COMPLETE! LOOT DROP', 'A guaranteed Rare or better chest dropped. Open it on the Today tab.');
     else if (r.up) later('LEVEL UP!', 'You are now level ' + levelInfo(S.xp).level + ': ' + titleFor(levelInfo(S.xp).level) + '.');
     else if (r.sword) toast('Sword of the Spirit! +' + r.xp + ' XP · +' + r.gold + ' G (+50%)', true);
-    else toast(rand(r.partial ? STEP_LINES : WIN_LINES) + ' +' + r.xp + ' XP · +' + r.gold + ' G', true);
+    else toast(rand(r.partial ? STEP_LINES : WIN_LINES) + ' +' + r.xp + ' XP · +' + r.gold + ' G' + (r.polished ? ' · polished a dent off ' + r.polished : ''), true);
   } else if (act === 'reroll') rerollQuest(+b.getAttribute('data-i'));
   else if (act === 'skip') skipQuest(b.getAttribute('data-id'));
   else if (act === 'open') openChest(b.getAttribute('data-cid'));
+  else if (act === 'trial-start') { var tk = b.getAttribute('data-k'), TA = armorExtras(); if (trialReady() === tk && !TA.trial) { TA.trial = { k: tk, start: todayStr() }; log('Began the ' + TRIALS[tk][0]); persist(); render(); toast(TRIALS[tk][0] + ' begun: day 1 starts today.'); } }
+  else if (act === 'bless-roll') { var bid = b.getAttribute('data-id'), BA = armorExtras(); if (BA.own[bid] && S.idle.silver >= 3) { S.idle.silver -= 3; BA.bless[bid] = rollBless(bid); persist(); render(); var nb = BA.bless[bid]; toast('New blessing: ' + blessName(nb) + ' (' + effText(nb) + ')'); } }
   else if (act === 'mvd') {
     var mt = todayStr(), md = ensureDay(mt);
     if (md.cleared || md.mvd || mvdLeft(mt) <= 0 || md.done.length >= 3) return;

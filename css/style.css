@@ -539,3 +539,16 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .barn i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, #e8b83a 0 6px, #d49a22 6px 8px); }
 .barn b { position: relative; display: block; text-align: center; line-height: 22px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 1px 0 var(--panel); }
 .sheaves span.on { background: #e8b83a; }
+
+/* update 22: living armor */
+.bless { font-size: 12px; margin-top: 4px; color: var(--gold, #c8961e); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dents { font-size: 12px; margin-top: 4px; color: var(--bad); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dbar { display: inline-flex; gap: 2px; }
+.dbar span { width: 8px; height: 8px; border: 2px solid var(--line); background: var(--panel2); }
+.dbar span.on { background: var(--bad); }
+.awk { font-size: 10px; padding: 1px 5px; border: 2px solid currentColor; color: #e8b83a; font-family: var(--font-display); vertical-align: middle; }
+.gs { position: relative; }
+.gs.awake { border-color: #e8b83a; box-shadow: 0 0 6px #e8b83a; }
+.gs.dented { border-color: var(--bad); }
+.gs .dn { position: absolute; bottom: -6px; right: -6px; font: 700 9px/12px monospace; font-style: normal; background: var(--bad); color: #fff; padding: 0 3px; }
+.trial .meter span.on { background: #e8b83a; }
