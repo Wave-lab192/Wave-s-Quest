@@ -6,10 +6,10 @@
    These values are NOT secret. Google designs them to sit in public web pages. Your save is protected by
    the security rules in firebase/firestore.rules, which let only YOU read and write your own save. */
 var WQ_FIREBASE = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: ''
+  apiKey: 'AIzaSyBC4HQcZGGalxYiMNwuaw34aV26sDxpkbI',
+  authDomain: 'waves-quest.firebaseapp.com',
+  projectId: 'waves-quest',
+  appId: '1:932523859493:web:b9dfcc68e9ab8a27b0e9cc'
 };
 
 /* ---------- you do not need to edit below this line ---------- */
