@@ -694,9 +694,9 @@ function connectFirebase() {
       try { if (S.savedAt && !localStorage.getItem(LS + '-precloud')) localStorage.setItem(LS + '-precloud', JSON.stringify(S)); } catch (e) {}
       attachCloud(WQ_CLOUD.ref('save'), WQ_CLOUD.ref('best'));
     } else detachCloud();
-    if (tab === 'stats') render(); else paintSync();
+    if (tab === 'settings') render(); else paintSync();
   });
-  WQ_CLOUD.boot().then(function (ok) { if (!ok) { cloudMsg = 'Cloud save could not load. Your progress is still safe on this device.'; if (tab === 'stats') render(); } });
+  WQ_CLOUD.boot().then(function (ok) { if (!ok) { cloudMsg = 'Cloud save could not load. Your progress is still safe on this device.'; if (tab === 'settings') render(); } });
 }
 function detachCloud() {
   if (unlisten) { try { if (typeof unlisten === 'function') unlisten(); } catch (e) {} unlisten = null; }
@@ -1757,6 +1757,7 @@ function createArena(cv, o) {
     ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; ctx.fillRect(x + 12, FOOT - 3, 40, 4); ctx.globalAlpha = 1;
     if (L >= 15 || healAura > 0) { var ar = 40 + (rm ? 0 : Math.sin(t * 3) * 3); ctx.globalAlpha = (L >= 15 ? 0.16 : 0) + healAura * 0.28; ctx.fillStyle = healAura > 0 ? '#5dffa8' : '#38e0ff'; ctx.beginPath(); ctx.arc(x + 32, y + 36, ar, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
     trail.forEach(function (tr) { var age = t - tr.t; if (age < 0.25) { ctx.globalAlpha = 0.35 * (1 - age / 0.25); ctx.drawImage(kW, Math.round(tr.x), y, SZ, SZ); } }); ctx.globalAlpha = 1;
+    relicOrbs(x, y, true);
     // 4-frame breathing: the upper body moves, the legs stay planted
     var kg = awakenGlow(); if (kg) { ctx.save(); ctx.shadowColor = kg; ctx.shadowBlur = rm ? 6 : 8 + Math.sin(t * 3) * 4; }
     ctx.drawImage(kS, 0, 0, 64, 45, x, y + bob, 64, 45); ctx.drawImage(kS, 0, 45, 64, 19, x, y + 45, 64, 19);
@@ -1771,7 +1772,15 @@ function createArena(cv, o) {
     if (L >= 10 || wFlame) { ctx.shadowColor = wFlame ? '#ff7a2b' : '#7fe9ff'; ctx.shadowBlur = rm ? 4 : 7 + Math.sin(t * 5) * 3; }
     ctx.drawImage(wSpr, -8, -40, 16, 44); ctx.restore();
     if (!rm && wFlame && Math.random() < 0.4) parts.push({ x: hx + Math.sin(ang) * 20 + rnd(-3, 3), y: hy - Math.cos(ang) * 20, vx: rnd(-4, 4), vy: -20, life: 0.4, max: 0.4, col: Math.random() < 0.5 ? '#ff7a2b' : '#ffd54a', sz: 2, g: 0 });
-    var rel = o.relics || []; rel.forEach(function (c, i) { var a = (rm ? 0 : t * 1.6) + i * 2.09, ox = x + 32 + Math.cos(a) * 30, oy = y + 20 + Math.sin(a) * 12; ctx.fillStyle = c; ctx.fillRect(Math.round(ox) - 2, Math.round(oy) - 2, 5, 5); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(ox) - 1, Math.round(oy) - 1, 2, 2); });
+    relicOrbs(x, y, false);
+  }
+  // relic orbs circle the Knight's waist like a ring: the back half is drawn behind him, the front half in front
+  function relicOrbs(x, y, back) {
+    (o.relics || []).forEach(function (c, i) {
+      var a = (rm ? 1.2 : t * 1.6) + i * 2.09, behind = Math.sin(a) < 0; if (behind !== back) return;
+      var ox = Math.round(x + 32 + Math.cos(a) * 30), oy = Math.round(y + 40 + Math.sin(a) * 7), s = behind ? 4 : 5;
+      ctx.globalAlpha = behind ? 0.6 : 1; ctx.fillStyle = '#0b0d14'; ctx.fillRect(ox - 3, oy - 3, s + 2, s + 2); ctx.fillStyle = c; ctx.fillRect(ox - 2, oy - 2, s, s); ctx.fillStyle = '#fff'; ctx.fillRect(ox - 1, oy - 1, 2, 2); ctx.globalAlpha = 1;
+    });
   }
   function drawBoss() {
     var ps = eAtk && !rm ? atkPose(eAtk.s, t - eAtk.t0) : null;
@@ -2986,7 +2995,7 @@ function loginState() {
   return { ready: S.login.last !== t, day: S.login.last === t ? S.login.day : (S.login.last === y ? S.login.day % 7 + 1 : 1), broke: !!S.login.last && S.login.last !== t && S.login.last !== y };
 }
 function loginGrid(ls) {
-  return '<div class="login-grid">' + LOGIN.map(function (r, i) { var d = i + 1, st = d < ls.day || (d === ls.day && !ls.ready) ? ' got' : d === ls.day ? ' today' : ''; return '<div class="lc' + st + '">' + icon(r[1]) + '<b>DAY ' + d + '</b><span>' + esc(r[0]) + '</span></div>'; }).join('') + '</div>';
+  return '<div class="login-grid">' + LOGIN.map(function (r, i) { var d = i + 1, st = d < ls.day || (d === ls.day && !ls.ready) ? ' got' : d === ls.day ? ' today' : ' later'; return '<div class="lc' + st + '">' + icon(r[1]) + '<b>DAY ' + d + '</b><span>' + esc(r[0]) + '</span></div>'; }).join('') + '</div>';
 }
 function showLogin() {
   var ls = loginState(); if (!ls.ready) return;
@@ -3208,8 +3217,8 @@ function trayHtml() {
   var btn = function (k, ic, label, dot, n) {
     return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
   };
-  return '<div class="tray" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
-    (adventOn() ? btn('advent', 'star', 'Christmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + '</div>';
+  return '<div class="tray" style="--n:' + (adventOn() ? 7 : 6) + '" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
+    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + '</div>';
 }
 function trayBody(k) {
   if (k === 'chest') {
@@ -3218,7 +3227,7 @@ function trayBody(k) {
     return '<h2>Loot ready</h2><p>Open today’s daily chest last: every extra quest makes it better.' + (left ? ' You still have ' + left + ' quest' + (left === 1 ? '' : 's') + ' on the board.' : '') + '</p><div class="row">' +
       S.chests.map(function (c) { var arm = chestArm === c.id; return '<button class="btn cbtn' + (arm ? ' arm' : '') + '" data-act="trayopen" data-cid="' + c.id + '">' + icon('chest') + (arm ? 'Tap again to open' : 'Open ' + chestLabel(c)) + '</button>'; }).join('') + '</div>';
   }
-  if (k === 'login') { var ls = loginState(); return ls.ready ? '<h2>Daily login reward</h2><p>Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginopen">Claim</button></div>' : '<h2>Daily login reward</h2><p>Already claimed today. Come back tomorrow for day ' + Math.min(7, ls.day + 1) + '.</p>'; }
+  if (k === 'login') { var ls = loginState(); return '<h2>Daily login reward</h2>' + loginGrid(ls) + (ls.ready ? '<p>Day ' + ls.day + ' of 7 is ready: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginclaim">Claim day ' + ls.day + '</button></div>' : '<p>Day ' + ls.day + ' claimed. Come back tomorrow for day ' + (ls.day % 7 + 1) + ': ' + esc(LOGIN[ls.day % 7][0]) + '.</p>'); }
   if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
   if (k === 'study') return studyBody();
   if (k === 'flee') return fleeBody();
@@ -3513,7 +3522,12 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'stats'].indexOf(h) >= 0 ? h : 'today'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
+function relicMini(i) {
+  var id = S.equip[i], r = id && RBY[id];
+  if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
+  return '<button class="rs" data-act="slot" data-i="' + i + '" title="Empty relic slot" aria-label="Equip relic slot ' + (i + 1) + '"><span class="plus">+</span></button>';
+}
 function slotHtml(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="slot filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" aria-label="Slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '<span class="sn">' + esc(r.name) + '</span><span class="sb">' + esc(r.fx.map(effShort).join(' · ')) + '</span></button>';
@@ -3533,12 +3547,13 @@ function renderHud() {
         '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
     })() +
     (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
-    safePanel(trayHtml) + safePanel(goalBar) + safePanel(gearStrip) +
-    '<div class="slots" aria-label="Equipped relics">' + [0, 1, 2].map(slotHtml).join('') + '</div>' +
+    // update 27 layout: the one thing to do next, then the event buttons in one tidy row, then everything you wear on one line
+    safePanel(goalBar) + safePanel(trayHtml) +
+    '<div class="loadout">' + safePanel(gearStrip) + '<div class="rslots" role="group" aria-label="Equipped relics"><span class="rl">Relics</span>' + [0, 1, 2].map(relicMini).join('') + '</div></div>' +
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() || trialReady() && !(S.armor && S.armor.trial) ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', armoryReady() || trialReady() && !(S.armor && S.armor.trial) ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -3862,18 +3877,21 @@ function viewStats() {
     '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
     proofWall() + safePanel(recordsPanel) + safePanel(bookPanel) + trophyWall() +
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
-    '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
-    '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
-    restorePanel() + safePanel(cloudPanel) + savePanel() +
-    (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
-    '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
+    '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>';
+}
+/* update 27: Settings tab. Sound, art style, cloud save, backups and reset moved out of Status. */
+function viewSettings() {
+  return '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
     '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
     '<div class="vrow"><button class="btn ghost small" data-act="music" aria-pressed="' + !!S.musicOn + '">Music: ' + (S.musicOn ? 'on' : 'off') + '</button><label for="volMusic">Music volume<input type="range" id="volMusic" min="0" max="100" value="' + Math.round(S.vol.music * 100) + '"></label></div>' +
-    '<p class="sub" style="color:var(--muted);font-size:13px">Calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites. Tap anywhere once to let the browser start it.</p></div></section>';
+    '<p class="sub" style="color:var(--muted);font-size:13px">Calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites. Tap anywhere once to let the browser start it.</p></div></section>' +
+    (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
+    restorePanel() + safePanel(cloudPanel) + savePanel() +
+    '<section class="panel danger"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>';
 }
 function render() {
   stopArena(); route(); ensureIdle(); renderHud();
-  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : viewToday();
+  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
   initArena(); if (tab === 'stats') drawTrophies(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
@@ -3882,14 +3900,17 @@ function render() {
 /* equip pickers */
 function showSlotPicker(i) {
   var cur = S.equip[i];
-  var list = RELICS.filter(function (r) { return isComplete(r.id); });
+  // only relics you are not already wearing; the one in this slot is shown on top
+  var owned = RELICS.filter(function (r) { return isComplete(r.id); });
+  var list = owned.filter(function (r) { return S.equip.indexOf(r.id) < 0; });
+  var cr = cur && RELICS.find(function (r) { return r.id === cur; });
   var opts = list.map(function (r) {
-    var elsewhere = S.equip.indexOf(r.id) >= 0 && S.equip[i] !== r.id;
-    return '<button class="opt" data-act="equip" data-slot="' + i + '" data-id="' + r.id + '"><span class="relic ' + r.rarity + '" style="border:0;box-shadow:none;background:none;padding:0">' + relicIcon(r, 'ico') + '</span><span><span class="on">' + esc(r.name) + (S.equip[i] === r.id ? ' (equipped here)' : elsewhere ? ' (moves here)' : '') + '</span><br><span class="od">' + esc(r.fx.map(effText).join(' · ')) + '</span></span></button>';
+    return '<button class="opt" data-act="equip" data-slot="' + i + '" data-id="' + r.id + '"><span class="relic ' + r.rarity + '" style="border:0;box-shadow:none;background:none;padding:0">' + relicIcon(r, 'ico') + '</span><span><span class="on">' + esc(r.name) + '</span><br><span class="od">' + esc(r.fx.map(effText).join(' · ')) + '</span></span></button>';
   }).join('');
   $('#ov').hidden = false;
   $('#ov').innerHTML = '<div class="ov-card"><h2>Slot ' + (i + 1) + '</h2>' +
-    (list.length ? '<div class="pick">' + opts + (cur ? '<button class="opt" data-act="equip" data-slot="' + i + '" data-id=""><span></span><span class="on">Unequip this slot</span></button>' : '') + '</div>' : '<p>Complete a relic first. Open chests to collect parts, then craft with Scrap.</p>') +
+    (cr ? '<p class="sub">Wearing: <b>' + esc(cr.name) + '</b></p>' : '') +
+    (owned.length ? '<div class="pick">' + (opts || '<p class="sub">All your finished relics are already equipped. Craft another one to swap.</p>') + (cur ? '<button class="opt" data-act="equip" data-slot="' + i + '" data-id=""><span></span><span class="on">Unequip this slot</span></button>' : '') + '</div>' : '<p>Complete a relic first. Open chests to collect parts, then craft with Scrap.</p>') +
     '<button class="btn ghost" data-act="closeov">Close</button></div>';
 }
 function showRelicSlotChoice(id) {
@@ -3926,7 +3947,8 @@ function fxLayer() {
   FX.cv = c; FX.g = c.getContext('2d'); fxResize(); window.addEventListener('resize', fxResize); return c;
 }
 function fxResize() { if (!FX.cv) return; var d = window.devicePixelRatio || 1; FX.cv.width = innerWidth * d; FX.cv.height = innerHeight * d; FX.g.setTransform(d, 0, 0, d, 0, 0); FX.g.imageSmoothingEnabled = false; }
-function sfxClick() { if (!S || !S.sound) return; tone(720, 980, 0.035, 'square', 0.022); noise(0.02, 0.025, 0, 5000); }
+// a crisp, clearly audible UI tick (the old one was too quiet to hear over the music)
+function sfxClick() { if (!S || !S.sound) return; var a = audio(); if (!a) return; var q = idleMute > performance.now() ? 2.2 : 1; tone(1400, 700, 0.05, 'square', 0.07 * q); tone(2100, 2100, 0.025, 'triangle', 0.05 * q); noise(0.03, 0.05 * q, 0, 6000); }
 function sfxPickup(kind) {
   if (!S || !S.sound) return;
   var now = performance.now(); FX.combo = now - FX.comboT < 350 ? Math.min(FX.combo + 1, 14) : 0; FX.comboT = now;
