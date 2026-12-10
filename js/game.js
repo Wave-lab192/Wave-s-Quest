@@ -633,30 +633,65 @@ function flush() {
 function paintSync() { var el = $('#sync'); if (el) el.textContent = syncState === 'cloud' ? 'Progress saved to your account' : 'Progress saved on this device'; }
 function withTimeout(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]); }
 function connect() {
-  if (!window.claude || !window.claude.use) return;
+  if (window.claude && window.claude.use) return connectClaude();
+  if (window.WQ_CLOUD && WQ_CLOUD.enabled()) connectFirebase();
+}
+function connectClaude() {
   var uid = null;
   withTimeout(window.claude.use('user'), 10000).then(function (u) { return u && u.id ? u.id() : null; }).then(function (id) {
     uid = id; return id ? withTimeout(window.claude.use('db'), 10000) : null;
   }).then(function (db) {
     if (!db || !uid) return;
-    var ref = db.collection('data/users/' + uid).doc('save');
-    bestRef = db.collection('data/users/' + uid).doc('best');
-    withTimeout(bestRef.get(), 10000).then(function (bs) { if (bs && bs.exists) { bestRemote = bs.data(); render(); } }).catch(function () {});
-    return withTimeout(ref.get(), 10000).then(function (snap) {
-      if (!snap) return;
-      remote = ref;
-      var r = snap.exists ? snap.data() : null;
-      if (r && remoteWins(r, S)) {
-        var needsMig = !r.ver;
-        S = hydrate(JSON.parse(JSON.stringify(r)));
-        try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
-        if (needsMig) persist();
-        settle(); render(); welcome();
-      } else if (S.savedAt) { dirty = true; flush(); }
-      syncState = 'cloud'; paintSync();
-      listen();
-    });
+    return attachCloud(db.collection('data/users/' + uid).doc('save'), db.collection('data/users/' + uid).doc('best'));
   }).catch(function () {});
+}
+/* update 21: Firebase cloud save for the GitHub version (js/cloud.js). Same rules as the Claude db:
+   read first, more progress wins, best-save backup kept in the cloud too. */
+var cloudUser = null, cloudMsg = '';
+function connectFirebase() {
+  WQ_CLOUD.onUser(function (u) {
+    cloudUser = u ? { name: u.displayName || u.email || 'you', email: u.email || '' } : null;
+    if (u) {
+      // one-time safety copy of this device's save, taken the first time it meets the cloud
+      try { if (S.savedAt && !localStorage.getItem(LS + '-precloud')) localStorage.setItem(LS + '-precloud', JSON.stringify(S)); } catch (e) {}
+      attachCloud(WQ_CLOUD.ref('save'), WQ_CLOUD.ref('best'));
+    } else detachCloud();
+    if (tab === 'stats') render(); else paintSync();
+  });
+  WQ_CLOUD.boot().then(function (ok) { if (!ok) { cloudMsg = 'Cloud save could not load. Your progress is still safe on this device.'; if (tab === 'stats') render(); } });
+}
+function detachCloud() {
+  if (unlisten) { try { if (typeof unlisten === 'function') unlisten(); } catch (e) {} unlisten = null; }
+  remote = null; bestRef = null; bestRemote = null; syncState = 'local';
+}
+function attachCloud(ref, best) {
+  bestRef = best;
+  withTimeout(bestRef.get(), 10000).then(function (bs) { if (bs && bs.exists) { bestRemote = bs.data(); render(); } }).catch(function () {});
+  return withTimeout(ref.get(), 10000).then(function (snap) {
+    if (!snap) return;
+    remote = ref;
+    var r = snap.exists ? snap.data() : null;
+    if (r && remoteWins(r, S)) {
+      var needsMig = !r.ver;
+      S = hydrate(JSON.parse(JSON.stringify(r)));
+      try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+      if (needsMig) persist();
+      settle(); render(); welcome();
+    } else if (S.savedAt) { dirty = true; flush(); }
+    syncState = 'cloud'; paintSync();
+    listen();
+  }).catch(function () {});
+}
+function cloudPanel() {
+  if (window.claude && window.claude.use) return '';
+  var body;
+  if (!window.WQ_CLOUD || !WQ_CLOUD.enabled()) body = '<p class="sub" style="font-size:13px;margin-top:6px">Not set up yet. Progress saves on this device only. Paste your Firebase config into <code>js/cloud.js</code> to turn on cloud save (see <code>docs/cloud-save.md</code>).</p>';
+  else if (cloudUser) body = '<p class="sub" style="font-size:13px;margin-top:6px">Signed in as <b style="color:var(--ink)">' + esc(cloudUser.name) + '</b>. ' + (syncState === 'cloud' ? 'Your save is in the cloud and follows you to every device you sign in on.' : 'Connecting…') + '</p>' +
+    '<div class="wacts" style="margin-top:10px"><button class="btn ghost small" data-act="cloudout">Sign out</button></div>';
+  else body = '<p class="sub" style="font-size:13px;margin-top:6px">Sign in with Google to keep your save in the cloud. If a device has less progress than the cloud, the cloud wins. More progress always wins, so a fresh phone can never wipe your Knight.</p>' +
+    '<div class="wacts" style="margin-top:10px"><button class="btn small" data-act="cloudin">Sign in with Google</button></div>';
+  return '<section class="panel" id="cloud"><div class="sec-head"><h2>☁ Cloud save</h2><span class="sub">' + (cloudUser && syncState === 'cloud' ? 'On' : 'Off') + '</span></div>' + body +
+    (cloudMsg ? '<p class="sub" style="font-size:12px;color:var(--muted);margin-top:6px">' + esc(cloudMsg) + '</p>' : '') + '</section>';
 }
 
 // Live sync between devices: adopt any newer save written by another device.
@@ -1749,7 +1784,7 @@ function readSaveCode(txt) {
 function savePanel() {
   var li = levelInfo(S.xp);
   return '<section class="panel" id="backup"><div class="sec-head"><h2>💾 Save &amp; backup</h2><span class="sub">Level ' + li.level + ' · ' + S.xp + ' XP · ' + S.gold + ' G</span></div>' +
-    '<p class="sub" style="font-size:13px;margin-top:6px">Your game already saves itself to your account and syncs across devices. Make a backup before big changes, or to move your progress to a new version of the game.</p>' +
+    '<p class="sub" style="font-size:13px;margin-top:6px">' + (syncState === 'cloud' ? 'Your game saves itself to your account and syncs across devices.' : 'Your game saves itself on this device.') + ' Make a backup before big changes, or to move your progress to a new version of the game.</p>' +
     '<div class="wacts" style="margin-top:10px"><button class="btn small" data-act="bkcopy">Copy save code</button><button class="btn ghost small" data-act="bkfile">Download backup file</button></div>' +
     '<details style="margin-top:10px"><summary class="sub" style="cursor:pointer;font-size:13px">Load a backup</summary><textarea id="bkin" rows="3" style="width:100%;margin-top:8px;font:12px monospace" placeholder="Paste a save code here, or pick a backup file below"></textarea>' +
     '<div class="wacts" style="margin-top:6px"><input type="file" id="bkfilein" accept=".json,.txt,application/json"><button class="btn small" data-act="bkload">Load backup</button></div>' +
@@ -3220,7 +3255,7 @@ function viewStats() {
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>' +
     '<section class="panel"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>' +
-    restorePanel() + savePanel() +
+    restorePanel() + safePanel(cloudPanel) + savePanel() +
     '<section class="panel"><div class="sec-head"><h2>Sound</h2><span class="sub">Music is made live in your browser</span></div><div class="vol">' +
     '<div class="vrow"><button class="btn ghost small" data-act="sound" aria-pressed="' + !!S.sound + '">Effects: ' + (S.sound ? 'on' : 'off') + '</button><label for="volSfx">Effects volume<input type="range" id="volSfx" min="0" max="100" value="' + Math.round(S.vol.sfx * 100) + '"></label></div>' +
     '<div class="vrow"><button class="btn ghost small" data-act="music" aria-pressed="' + !!S.musicOn + '">Music: ' + (S.musicOn ? 'on' : 'off') + '</button><label for="volMusic">Music volume<input type="range" id="volMusic" min="0" max="100" value="' + Math.round(S.vol.music * 100) + '"></label></div>' +
@@ -3341,6 +3376,8 @@ document.addEventListener('click', function (e) {
   else if (act === 'cdel') { var cid = b.getAttribute('data-id'); S.custom = S.custom.filter(function (c) { return c.id !== cid; }); persist(); render(); toast('Quest removed'); }
   else if (act === 'verse') { verseShown = !verseShown; var vt = $('#vtxt'); if (vt) vt.hidden = !verseShown; b.textContent = verseShown ? 'Hide verse' : 'Reveal verse'; b.setAttribute('aria-expanded', verseShown); }
   else if (act === 'bkcopy') bkCopy();
+  else if (act === 'cloudin') { cloudMsg = ''; WQ_CLOUD.signIn().catch(function (e) { cloudMsg = 'Sign-in did not finish' + (e && e.code ? ' (' + e.code + ')' : '') + '. Try again.'; render(); }); }
+  else if (act === 'cloudout') { flush(); WQ_CLOUD.signOut().then(function () { toast('Signed out. This device keeps its own copy.'); }); }
   else if (act === 'bkfile') bkFile();
   else if (act === 'bkload') bkLoad();
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
