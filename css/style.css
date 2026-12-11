@@ -665,3 +665,5 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .walks { display: grid; gap: 10px; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .walk { border: 2px solid var(--line); border-top: 6px solid var(--rc); background: linear-gradient(180deg, rgba(90,168,255,.10), var(--panel2) 60%); padding: 12px; display: grid; gap: 8px; justify-items: start; }
 .walk.done { opacity: .75; }
+/* update 41: New Horizon quest chip */
+.chip.hz { background: color-mix(in srgb, #f2c14e 30%, var(--panel)); }
