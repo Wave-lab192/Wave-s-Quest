@@ -661,3 +661,7 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .mg-diff small { font-size: 10px; font-weight: 400; opacity: .8; }
 #mg-vine { touch-action: none; }
 .bgm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* update 40: Water Walk */
+.walks { display: grid; gap: 10px; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.walk { border: 2px solid var(--line); border-top: 6px solid var(--rc); background: linear-gradient(180deg, rgba(90,168,255,.10), var(--panel2) 60%); padding: 12px; display: grid; gap: 8px; justify-items: start; }
+.walk.done { opacity: .75; }

@@ -324,7 +324,32 @@ var POOL = [
   ['lf19', 'M', 'g', 'Sidequest outside: go somewhere you have never been within 3 km. Snap one photo as proof.', 30, '', 20],
   ['lf20', 'T', 'm', 'Pay day ledger: write down every baht that came in this week and where it went.', 10],
   ['lf21', 'K', 'm', 'Treat someone you love: a snack, a note or a small surprise, under 50 baht.', 15],
-  ['lf22', 'M', 'g', 'Meme review: before opening any feed, make your own meme about your day instead.', 5, '', 20]
+  ['lf22', 'M', 'g', 'Meme review: before opening any feed, make your own meme about your day instead.', 5, '', 20],
+  // update 40: builder, creator and teacher quests. Ugly first versions are allowed on purpose.
+  ['bd1', 'C', 'e', 'Ugly version 0.1: spend 15 minutes on a project and stop, even if it looks bad.', 15, 'Done is a skill. Perfect is a trap that keeps projects at zero.'],
+  ['bd2', 'T', 'e', 'Problem hunter: write down one thing that annoyed someone today. Every business starts as an annoyance.', 3],
+  ['bd3', 'T', 'm', 'Read one small-business founder story and write the first thing they sold.', 15, 'Most companies started with something tiny and unpolished.'],
+  ['bd4', 'T', 'm', 'Price it: pick one thing you could make or teach and write what you would charge and why.', 10],
+  ['bd5', 'C', 'm', 'Show your work: post a photo or clip of something half-finished and say what is next.', 10, 'Sharing early beats waiting until it is perfect.'],
+  ['bd6', 'T', 'h', 'One-page plan: idea, who it is for, what it costs, first step this week. One page only.', 30],
+  ['bd7', 'C', 's', 'Revive a dropped project for 20 minutes. Write what scared you away from it.', 20],
+  ['cr1', 'M', 'e', 'Write three video ideas you could film with only your phone.', 5],
+  ['cr2', 'M', 'm', 'Record a 30-second test clip talking to the camera. You do not have to post it.', 10, 'The first 10 videos are practice. Get them out of the way.'],
+  ['cr3', 'M', 'm', 'Explain one idea in Thai and then in English, out loud, in under a minute each.', 10],
+  ['cr4', 'M', 'h', 'Script, film and edit a 60-second video. Post it or save it as "draft 1".', 45],
+  ['cr5', 'F', 'm', 'Write a 5-line caption about what God taught you this week, as if for a post.', 10],
+  ['cr6', 'M', 'g', 'Make a thumbnail for a video that does not exist yet. Make it ridiculous.', 10],
+  ['te1', 'M', 'e', 'Three-sentence rule: explain one concept in three sentences, no more.', 5, 'If it does not fit in three sentences, you are not done simplifying.'],
+  ['te2', 'M', 'm', 'Prep the next tutoring sheet today, not the night before: 3 key ideas and 1 example each.', 20],
+  ['te3', 'M', 'm', 'Teach an idea to an empty room out loud, then write the clean order you found.', 15, 'Talking it through first gives you a better flow than the textbook order.'],
+  ['te4', 'K', 'm', 'Ask a student (or friend) "what part lost you?" and write their exact words.', 5],
+  ['te5', 'M', 'h', 'Turn one hard topic into a one-page cheat sheet with a drawing.', 30],
+  ['te6', 'B', 'e', 'Before teaching, breathe slowly for one minute and plan to go slower than feels natural.', 2],
+  ['op1', 'K', 'm', 'Talk to one new person today and ask what they are working on.', 10],
+  ['op2', 'T', 'm', 'Look up one event, workshop, competition or club near you and write down the date.', 10],
+  ['op3', 'T', 'h', 'Message one person a few steps ahead of you and ask one specific question.', 15, 'Short, specific questions get answers. Big vague ones do not.'],
+  ['op4', 'K', 's', 'Say yes to one invitation you would normally skip.', 30],
+  ['op5', 'F', 'e', 'Pray for courage for one thing that scares you this week. Name it.', 3]
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', gold: a[6] == null ? undefined : a[6], days: a[7] }; });
 // The old "Gym day" quest is replaced by the daily Workout anchor. It stays defined so old boards still read correctly.
 POOL.forEach(function (q) { if (q.id === 'b3') q.retired = true; });
@@ -3736,7 +3761,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'relics', 'shop', 'games', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'brave', 'relics', 'shop', 'games', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -3767,7 +3792,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['games', 'Games', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['games', 'Games', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -4650,9 +4675,68 @@ document.addEventListener('pointerdown', function (e) { var bt = e.target.closes
 document.addEventListener('keydown', function (e) { if (tab === 'games' && mgOpen === 'sling' && (e.code === 'Space' || e.key === 'Enter') && !/INPUT|TEXTAREA|BUTTON/.test((e.target || {}).tagName || '')) { e.preventDefault(); slThrow(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); });
 
+/* update 40: Water Walk. "And Peter... walked on the water, to go to Jesus." (Matthew 14:29)
+   Three optional, very hard out-of-comfort-zone quests each month, picked from WALKS by the month.
+   No penalty if you skip them. Each one you finish pays big and goes in the Book of Wave. */
+var WALKS = [
+  // [id, realm, title, what to do, a nudge]
+  ['w1', 'T', 'First sale', 'Sell something you made or a skill you have to someone outside your family, even for 20 baht.', 'The first baht from a stranger changes how you see yourself.'],
+  ['w2', 'M', 'Face on camera', 'Film and post a 60-second video with your face and voice. Thai, English or both. Ugly is allowed.', 'Video 1 is supposed to be bad. Video 50 is where it gets good.'],
+  ['w3', 'T', '10 conversations', 'Ask 10 different people what problem annoys them most. Write every answer down.', 'This is how real businesses find their first idea.'],
+  ['w4', 'K', 'Alone in a room of strangers', 'Go to a meetup, workshop, talk or event alone and start a conversation with 3 people.', 'Ask "what brought you here?" It works every time.'],
+  ['w5', 'C', 'Ship in 7 days', 'Pick a small project, finish a working version within 7 days and show it to people, flaws and all.', 'Set the deadline first, then cut features until it fits.'],
+  ['w6', 'T', 'The cold message', 'Message someone you admire who is far ahead of you (founder, engineer, creator) and ask for a 15-minute call.', 'Be short, specific, and say why them.'],
+  ['w7', 'M', 'Teach a crowd', 'Teach a free 20-minute mini-lesson to a group of at least 5 people.', 'Plan 3 ideas only. Go slower than feels natural.'],
+  ['w8', 'F', 'Lead the study', 'Lead a Bible study or share your testimony out loud in front of a group.', 'You are a messenger, not a performer.'],
+  ['w9', 'K', 'Rejection hunt', 'Collect 5 "no" answers this month by asking for things you would normally never ask for.', 'Every "no" is a point. A "yes" is a bonus.'],
+  ['w10', 'T', 'Landing page', 'Make a simple page for an idea and get 10 people to sign up or say "I would pay for this".', 'Test the idea before you build it.'],
+  ['w11', 'C', 'Show and tell', 'Present a project you made at a showcase, class or online maker forum, and ask for harsh feedback.', 'Feedback is free consulting.'],
+  ['w12', 'T', 'Out of your league', 'Apply for an internship, job, competition, grant or programme that feels too big for you.', 'Let them say no. Do not say it for them.'],
+  ['w13', 'K', 'Day trip solo', 'Spend a day exploring a district or town you have never been to, alone, and talk to 3 locals.', 'Ask locals for their favourite food spot.'],
+  ['w14', 'M', 'Mic check', 'Speak or perform in front of an audience: open mic, church band, class talk or an MC role.', 'Nerves and excitement are the same feeling with a different story.'],
+  ['w15', 'T', 'Owner interview', 'Interview a small-business owner about how they started and what they would do differently.', 'Buy something first, then ask.'],
+  ['w16', 'C', 'Hackathon', 'Enter a hackathon, competition or build challenge and submit something before the deadline.', 'Submitting is the win. Placing is a bonus.'],
+  ['w17', 'T', 'Your first offer', 'Post a clear offer for a service (group tutoring, repairs, design, editing) with a price, and get one paying customer.', 'A clear price beats a perfect pitch.'],
+  ['w18', 'B', 'Dawn week', 'Wake before 6 for 7 days straight and do your hardest task first.', 'Sleep early. The morning is won the night before.'],
+  ['w19', 'F', 'Fast and pray', 'Fast from social media for 3 days and spend that time in prayer and the Word.', 'Delete the apps for 3 days. Reinstall after.'],
+  ['w20', 'K', 'Ask the professor', 'Talk to a lecturer or researcher about their work and ask if you could help on a project.', 'Read one of their papers first.'],
+  ['w21', 'K', 'Say it out loud', 'Tell someone you trust about something real you usually keep inside.', 'Strong people ask for help too.'],
+  ['w22', 'M', 'Fail in public', 'Write and post about a project you dropped: what happened and what you learned.', 'Honest stories connect more than polished ones.'],
+  ['w23', 'C', 'Workshop host', 'Run a hands-on workshop (Arduino, making, music) for friends, kids or classmates.', 'Prepare kits first. Talk less, build more.'],
+  ['w24', 'T', 'Collab', 'Start a small project with someone else: a video, a product or an event. Split the work and finish it.', 'Two imperfect people ship faster than one perfect one.']
+];
+var WALK_PAY = { xp: 250, g: 400, gems: 5 };
+var walkArm = null;
+function walkMonth(t) { return (t || todayStr()).slice(0, 7); }
+function ensureWalk() { if (!S.walk) S.walk = { done: {}, total: 0 }; return S.walk; }
+function walkPicks(mo) { return shuffle(WALKS, seeded('walk' + mo)).slice(0, 3); }
+function walkLeft() { var W = ensureWalk(), mo = walkMonth(); return walkPicks(mo).filter(function (w) { return !W.done[mo + ':' + w[0]]; }).length; }
+function walkDone(id) {
+  var W = ensureWalk(), mo = walkMonth(), w = walkPicks(mo).filter(function (x) { return x[0] === id; })[0]; if (!w || W.done[mo + ':' + id]) return;
+  if (walkArm !== id) { walkArm = id; render(); setTimeout(function () { if (walkArm === id) { walkArm = null; if (tab === 'brave') render(); } }, 5000); return; }
+  walkArm = null; undoSnap = JSON.stringify(S);
+  W.done[mo + ':' + id] = todayStr(); W.total = (W.total || 0) + 1;
+  addXp(WALK_PAY.xp, w[1]); S.gold += WALK_PAY.g; S.gems = (S.gems || 0) + WALK_PAY.gems;
+  log('Walked on water: ' + w[2]); addProof('Stepped out of the boat: ' + w[2]);
+  persist(); render(); toast('You walked on water! ' + w[2] + ': +' + WALK_PAY.xp + ' XP · +' + WALK_PAY.g + ' G · +' + WALK_PAY.gems + ' 💎', true); beep(3);
+}
+function viewBrave() {
+  var W = ensureWalk(), mo = walkMonth(), picks = walkPicks(mo), d = parse(todayStr()), end = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate();
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var cards = picks.map(function (w) {
+    var done = W.done[mo + ':' + w[0]], arm = walkArm === w[0];
+    return '<div class="walk' + (done ? ' done' : '') + '" style="--rc:var(--' + R[w[1]].cls + ')"><div class="rr">' + R[w[1]].klass + ' · Water Walk</div><div class="wn">' + esc(w[2]) + '</div>' +
+      '<div class="sub" style="font-size:14px">' + esc(w[3]) + '</div><div class="sub" style="font-size:12px;color:var(--muted)">💡 ' + esc(w[4]) + '</div>' +
+      (done ? '<span class="stamp s">WALKED ON WATER · ' + esc(done.slice(5)) + '</span>' : '<button class="btn small' + (arm ? ' arm' : '') + '" data-act="walkdone" data-id="' + w[0] + '">' + (arm ? 'Tap again: I really did it' : 'I did it') + '</button>') + '</div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>🌊 Water Walk · ' + months[d.getMonth()] + '</h2><span class="sub">' + (3 - walkLeft()) + ' / 3 this month · ' + end + ' day' + (end === 1 ? '' : 's') + ' left · ' + (W.total || 0) + ' waters walked in all</span></div>' +
+    '<p class="sub" style="font-size:13px;margin-top:6px">Three hard, optional quests that pull you out of the boat. No penalty for skipping. Each one pays <b>' + WALK_PAY.xp + ' XP, ' + WALK_PAY.g + ' G and ' + WALK_PAY.gems + ' 💎</b> and goes in your Book of Wave. New ones every month.</p>' +
+    '<div class="walks">' + cards + '</div><p class="sub mg-verse">“And when Peter was come down out of the ship, he walked on the water, to go to Jesus.” (Matthew 14:29)</p></section>';
+}
+
 function render() {
   stopArena(); route(); ensureIdle(); renderHud();
-  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : viewToday();
+  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : tab === 'brave' ? viewBrave() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
   initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
@@ -4912,6 +4996,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'quote') { quoteShift++; render(); }
   else if (act === 'wup') upWeapon(b.getAttribute('data-id'));
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
+  else if (act === 'walkdone') walkDone(b.getAttribute('data-id'));
   else if (act === 'mgopen') { mgOpen = b.getAttribute('data-id'); render(); }
   else if (act === 'mgclose') { mgOpen = null; render(); }
   else if (act === 'slingthrow') { if (!e.detail) slThrow(); } // keyboard only; taps fire on pointerdown below
