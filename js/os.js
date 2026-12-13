@@ -61,37 +61,52 @@
     var t = today(), boxes = o.drc[t] || {}, ticked = Object.keys(boxes).filter(function (k) { return boxes[k]; }).length;
     var openNotes = o.notes.filter(function (n) { return !n.del && !n.done; }).length;
     var lifeDot = ticked < 12 && new Date().getHours() >= 18;
+    // update 45: one Games icon opens the whole game (quests, raids, armory live inside it), then the life apps
     return [
-      ['Quest Board', [
-        { k: 'today', n: 'Quests', i: 'scroll', badge: left || '' }, { k: 'boss', n: 'Raid', i: 'sword' }, { k: 'backlog', n: 'Bounties', i: 'pin' },
-        { k: 'brave', n: 'Water Walk', i: 'wave' }, { k: 'relics', n: 'Armory', i: 'shield' }, { k: 'shop', n: 'Shop', i: 'coin' },
-        { k: 'stats', n: 'Status', i: 'star' }, { k: 'settings', n: 'Settings', i: 'gear' }]],
-      ['Tools', [{ tray: 'study', n: 'Study', i: 'bulb' }, { tray: 'flee', n: 'Flee!', i: 'run' }, { tray: 'valve', n: 'Check-in', i: 'heart' }, { tray: 'scroll', n: 'Scroll', i: 'book' }, { tray: 'chest', n: 'Chests', i: 'chest' }]],
-      ['Life', [{ app: 'notes', n: 'Notes', i: 'note', badge: openNotes || '' }, { app: 'life', n: 'Life Report', i: 'check', dot: lifeDot }, { app: 'money', n: 'Frog Bank', i: 'frog' },
-        { app: 'screen', n: 'Screen Time', i: 'clock' }, { app: 'link', n: 'Sheet Link', i: 'link', dot: !!o.sheet.err }]],
-      ['Games', (G.minis ? G.minis() : []).map(function (m) { return { game: m.id, n: m.name.replace(/^The /, ''), emo: m.icon }; })]
+      { game: 1, n: 'Games', i: 'pad', badge: left || '' },
+      { app: 'notes', n: 'Notes', i: 'note', badge: openNotes || '' }, { app: 'life', n: 'Life Report', i: 'check', dot: lifeDot }, { app: 'money', n: 'Frog Bank', i: 'frog' },
+      { app: 'screen', n: 'Screen Time', i: 'clock' }, { app: 'link', n: 'Sheet Link', i: 'link', dot: !!o.sheet.err }
     ];
   }
   function build() {
     desk = document.createElement('div'); desk.id = 'osdesk'; desk.hidden = true;
-    desk.innerHTML = '<div class="os-icons" id="osIcons"></div><div class="os-win" id="osWin" hidden role="dialog" aria-modal="false"></div>';
+    desk.innerHTML = '<div class="os-icons" id="osIcons"></div><div class="os-win" id="osWin" hidden role="dialog" aria-modal="false"></div>' +
+      '<div class="os-start" id="osStart" hidden></div>' +
+      '<div class="os-task"><button class="os-tb os-startbtn" data-a="start" aria-label="Start">✝</button>' +
+      '<label class="os-search"><span aria-hidden="true">⌕</span><input id="osFind" placeholder="Type here to search" autocomplete="off"></label>' +
+      '<button class="os-tb" data-a="room" title="My room">' + ico('home') + '</button><button class="os-tb" data-game="1" title="Games">' + ico('pad') + '</button><button class="os-tb" data-app="notes" title="Notes">' + ico('note') + '</button>' +
+      '<span class="os-tray" id="osTray"></span></div>';
     document.body.appendChild(desk);
     win = $('#osWin');
     desk.addEventListener('click', onClick);
     desk.addEventListener('change', onChange);
+    desk.addEventListener('input', function (e) { if (e.target.id === 'osFind') paintIcons(); });
+    setInterval(function () { if (desk && !desk.hidden) paintTray(); }, 20000);
     desk.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('[data-enter]')) { e.preventDefault(); act(e.target.getAttribute('data-enter'), e.target); } });
     var bar = $('#osbar');
-    if (bar && !$('#osDesk')) { var bt = document.createElement('button'); bt.className = 'btn small'; bt.id = 'osDesk'; bt.textContent = '▦ Desktop'; bt.addEventListener('click', function () { showDesk(); }); bar.insertBefore(bt, bar.lastChild); }
+    if (bar && !$('#osDesk') && false) { var bt = document.createElement('button'); bt.className = 'btn small'; bt.id = 'osDesk'; bt.textContent = '▦ Desktop'; bt.addEventListener('click', function () { showDesk(); }); bar.insertBefore(bt, bar.lastChild); }
   }
   function paintIcons() {
-    $('#osIcons').innerHTML = '<div class="os-brand"><span>' + esc(new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div>' +
-      apps().map(function (g) {
-        return '<section class="os-group"><h3>' + esc(g[0]) + '</h3><div class="os-grid">' + g[1].map(function (a) {
-          var data = a.k ? 'data-tab="' + a.k + '"' : a.tray ? 'data-tray="' + a.tray + '"' : a.app ? 'data-app="' + a.app + '"' : 'data-game="' + a.game + '"';
-          return '<button class="os-app" ' + data + '><span class="os-tile' + (a.app ? ' life' : a.game ? ' game' : a.tray ? ' tool' : '') + '">' + (a.emo ? '<span class="os-emo">' + esc(a.emo) + '</span>' : ico(a.i)) +
-            (a.badge ? '<i class="rdot">' + esc(a.badge) + '</i>' : a.dot ? '<i class="rdot"></i>' : '') + '</span><span class="os-name">' + esc(a.n) + '</span></button>';
-        }).join('') + '</div></section>';
-      }).join('');
+    var f = (($('#osFind') || {}).value || '').trim().toLowerCase();
+    $('#osIcons').innerHTML = apps().filter(function (a) { return !f || a.n.toLowerCase().indexOf(f) >= 0; }).map(function (a) {
+      var data = a.app ? 'data-app="' + a.app + '"' : 'data-game="1"';
+      return '<button class="os-app" ' + data + '><span class="os-tile' + (a.app ? ' life' : ' game') + '">' + ico(a.i) +
+        (a.badge ? '<i class="rdot">' + esc(a.badge) + '</i>' : a.dot ? '<i class="rdot"></i>' : '') + '</span><span class="os-name">' + esc(a.n) + '</span></button>';
+    }).join('');
+    paintTray();
+  }
+  function paintTray() {
+    var t = $('#osTray'); if (!t) return; var d = new Date(), s = O().sheet;
+    t.innerHTML = '<span class="os-cloud" title="' + esc(syncLine()) + '">' + (s.url ? (s.err ? '⚠' : '☁') : '') + '</span><span class="os-clock"><b>' + esc(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + '</b><span>' + esc(d.toLocaleDateString([], { day: 'numeric', month: 'numeric', year: 'numeric' })) + '</span></span>';
+  }
+  function startMenu(show) {
+    var m = $('#osStart'); if (!m) return;
+    if (show == null) show = m.hidden; m.hidden = !show; if (!show) return;
+    var i = G.info ? G.info() : {};
+    m.innerHTML = '<div class="os-sm-head">✝ Tabernacle OS<span>Level ' + esc(i.level || 1) + ' · ' + esc(i.gold || 0) + ' Gold</span></div>' +
+      '<button data-a="room">' + ico('home') + 'My room</button><button data-game="1">' + ico('pad') + 'Games</button>' +
+      apps().filter(function (a) { return a.app; }).map(function (a) { return '<button data-app="' + a.app + '">' + ico(a.i) + esc(a.n) + '</button>'; }).join('') +
+      '<button data-tab="settings">' + ico('gear') + 'Settings</button>';
   }
   function paintDots() { if (desk && !desk.hidden) paintIcons(); }
   function showDesk(app) {
@@ -99,18 +114,18 @@
     var home = window.WQ_HOME; if (home && home.leave) home.leave();
     document.body.classList.add('os-desk');
     desk.hidden = false; paintIcons();
-    var bar = $('#osbar'); if (bar) { var bb = Math.max(0, Math.round(bar.getBoundingClientRect().bottom)); desk.style.paddingTop = bb + 'px'; if (win) win.style.top = (bb + 10) + 'px'; }
     if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     if (app) openApp(app); else closeApp();
     window.scrollTo(0, 0);
     sync(false);
   }
-  function hideDesk() { if (!desk) return; desk.hidden = true; document.body.classList.remove('os-desk'); closeApp(); }
+  function hideDesk() { if (!desk) return; startMenu(false); desk.hidden = true; document.body.classList.remove('os-desk'); closeApp(); }
   function onClick(e) {
-    var b = e.target.closest('button,[data-a]'); if (!b || !desk.contains(b)) return;
+    var b = e.target.closest('button,[data-a]'); if (!b || !desk.contains(b)) { if (!e.target.closest('#osStart')) startMenu(false); return; }
     if (b.hasAttribute('data-tab')) { hideDesk(); location.hash = '#' + b.getAttribute('data-tab'); G.render(); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-tray')) { hideDesk(); if (location.hash !== '#today') location.hash = '#today'; G.render(); var k = b.getAttribute('data-tray'); setTimeout(function () { G.tray(k); }, 60); return; }
-    if (b.hasAttribute('data-game')) { hideDesk(); G.game(b.getAttribute('data-game')); window.scrollTo(0, 0); return; }
+    if (!b.matches('[data-a="start"]')) startMenu(false);
+    if (b.hasAttribute('data-game')) { hideDesk(); var gid = b.getAttribute('data-game'); if (gid === '1') { location.hash = '#today'; G.render(); } else G.game(gid); window.scrollTo(0, 0); return; }
     if (b.hasAttribute('data-app')) { openApp(b.getAttribute('data-app')); return; }
     if (b.hasAttribute('data-a')) act(b.getAttribute('data-a'), b);
   }
@@ -128,7 +143,7 @@
   function draw() {
     if (!open) return;
     var body = open === 'notes' ? notesHtml() : open === 'life' ? lifeHtml() : open === 'money' ? moneyHtml() : open === 'screen' ? screenHtml() : linkHtml();
-    win.innerHTML = '<div class="os-title"><span>' + ico({ notes: 'note', life: 'check', money: 'frog', screen: 'clock', link: 'link' }[open]) + esc(TITLE[open]) + '</span><span class="os-sync">' + syncLine() + '</span><button class="os-x" data-a="close" aria-label="Close">✕</button></div><div class="os-body">' + body + '</div>';
+    win.innerHTML = '<div class="os-title"><span>' + ico({ notes: 'note', life: 'check', money: 'frog', screen: 'clock', link: 'link' }[open]) + esc(TITLE[open]) + '</span><span class="os-sync">' + syncLine() + '</span><button class="os-wb" data-a="close" aria-label="Minimize">—</button><button class="os-wb os-x" data-a="close" aria-label="Close">✕</button></div><div class="os-body">' + body + '</div>';
   }
   function syncLine() {
     var s = O().sheet;
@@ -199,6 +214,8 @@
   function act(a, b) {
     var o = O();
     if (a === 'close') { closeApp(); paintIcons(); return; }
+    if (a === 'start') { startMenu(); return; }
+    if (a === 'room') { hideDesk(); if (window.WQ_HOME) window.WQ_HOME.open(); return; }
     if (a === 'addnote') { var t = $('#noteIn').value.trim(), l = $('#noteList').value.trim(); if (!t) return; o.notes.push({ id: uid(), text: t, list: l, done: false, upd: now() }); list = l || list; save(); soon(); draw(); var f = $('#noteIn'); if (f) f.focus(); return; }
     if (a === 'delnote') { var n = noteBy(b.getAttribute('data-id')); if (n) { n.del = 1; n.upd = now(); if (!n.s) o.notes.splice(o.notes.indexOf(n), 1); save(); soon(); draw(); } return; }
     if (a === 'cleardone') { o.notes.slice().forEach(function (n) { if (n.done && !n.del) { n.del = 1; n.upd = now(); if (!n.s) o.notes.splice(o.notes.indexOf(n), 1); } }); save(); soon(); draw(); return; }
