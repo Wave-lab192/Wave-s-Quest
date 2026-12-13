@@ -25,6 +25,8 @@
     return h;
   }
   function save() { if (G) G.persist(); }
+  // tick a box in the Life Report (Daily Reality Check); '*/' picks Morning or Night by the clock
+  function tick(k) { try { var O = window.WQ_OS; if (O) O.tick(k.indexOf('*/') === 0 ? O.part() + k.slice(1) : k); } catch (e) {} }
 
   /* ---------- images ---------- */
   function img(src) { var i = new Image(); i.src = src; return i; }
@@ -149,7 +151,7 @@
       if (curStep.hide) hiddenObj[curStep.hide] = 1;
       if (curStep.pos) { me.x = curStep.pos[0]; me.y = curStep.pos[1]; }
       if (curStep.timer != null) {
-        var h = H(); h.timer = { label: action.label, anim: curStep.anim || null, away: curStep.away || null, obj: action.obj, start: now(), end: curStep.timer > 0 ? now() + curStep.timer * 60000 : 0, pos: curStep.pos || null, hide: curStep.hide || null, play: !!curStep.play };
+        var h = H(); h.timer = { label: action.label, anim: curStep.anim || null, away: curStep.away || null, obj: action.obj, start: now(), end: curStep.timer > 0 ? now() + curStep.timer * 60000 : 0, pos: curStep.pos || null, hide: curStep.hide || null, play: !!curStep.play, kind: curStep.kind || null };
         if (curStep.play) h.play = { start: now(), end: h.timer.end };
         save();
       }
@@ -159,6 +161,7 @@
   }
   function endAction(cancelled) {
     var h = H();
+    if (h.timer && h.timer.kind) logMins(h.timer.kind, h.timer.start, now());
     if (h.play) { logPlay(h.play.start, now()); if (!cancelled) say('Time’s up! You played ' + fmtMin(now() - h.play.start) + '. Back to the quests?', 9000); h.play = null; }
     else if (h.timer && !cancelled && h.timer.end) say('Done! Nice work with ' + h.timer.label.toLowerCase() + '.', 6000);
     h.timer = null; save();
@@ -172,13 +175,19 @@
     h.gameLog[d] = (h.gameLog[d] || 0) + mins;
     var keys = Object.keys(h.gameLog).sort(); while (keys.length > 60) delete h.gameLog[keys.shift()];
   }
+  function logMins(kind, t0, t1) {
+    var h = H(), m = Math.max(0, Math.round((t1 - t0) / 60000)), d = G.today(); if (!m) return;
+    if (!h.mins) h.mins = {}; if (!h.mins[d]) h.mins[d] = {};
+    h.mins[d][kind] = (h.mins[d][kind] || 0) + m;
+    var keys = Object.keys(h.mins).sort(); while (keys.length > 60) delete h.mins[keys.shift()];
+  }
   function fmtMin(ms) { var m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min'; }
   function fmtClock(ms) { var s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2) : m) + ':' + ('0' + (s % 60)).slice(-2); }
 
   // resume a timer that was running when the app was closed
   function resumeTimer() {
     var h = H(), t = h.timer; if (!t) return;
-    if (t.end && now() >= t.end) { if (h.play) { logPlay(h.play.start, h.play.end || now()); say('Your play timer ended while you were away (' + fmtMin((h.play.end || now()) - h.play.start) + '). Time for something real?', 9000); h.play = null; } h.timer = null; save(); return; }
+    if (t.end && now() >= t.end) { if (t.kind) logMins(t.kind, t.start, t.end); if (h.play) { logPlay(h.play.start, h.play.end || now()); say('Your play timer ended while you were away (' + fmtMin((h.play.end || now()) - h.play.start) + '). Time for something real?', 9000); h.play = null; } h.timer = null; save(); return; }
     action = { label: t.label, obj: t.obj, started: t.start };
     if (t.pos) { me.x = t.pos[0]; me.y = t.pos[1]; }
     me.anim = t.anim; me.hidden = !!t.away; if (t.hide) hiddenObj[t.hide] = 1;
@@ -197,12 +206,13 @@
     switch (id) {
       case 'bible': case 'cabinet': return { title: 'Bible', opts: [
         { t: 'Read a chapter', go: function () { run('Reading the Bible', [{ walk: SP('bible') }, { face: 'left' }, { anim: 'read', dur: 30, say: 'Reading a chapter. Your turn: open your real Bible too.' }], 'bible'); } },
-        { t: 'Pray', go: function () { run('Praying', [{ walk: SP('bible') }, { face: 'down' }, { anim: 'pray', dur: 25, say: 'Talking with God. Not by my strength, but His.' }], 'bible'); } },
-        { t: 'Read with me', sub: tOpt('Read', TIMES.read, function (m) { run('Bible reading', [{ walk: SP('bible') }, { face: 'left' }, { anim: 'read', timer: m, say: 'Reading with you for ' + m + ' minutes.' }], 'bible'); }) },
+        { t: 'Pray', go: function () { run('Praying', [{ walk: SP('bible') }, { face: 'down' }, { anim: 'pray', dur: 25, say: 'Talking with God. Not by my strength, but His.' }, { fn: function () { tick('*/Prayer'); } }], 'bible'); } },
+        { t: 'Read with me', sub: tOpt('Read', TIMES.read, function (m) { run('Bible reading', [{ walk: SP('bible') }, { face: 'left' }, { anim: 'read', timer: m, kind: 'bible', say: 'Reading with you for ' + m + ' minutes.' }], 'bible'); }) },
         { t: 'Open Scroll', go: function () { openOS('today', 'scroll'); } }
       ] };
       case 'frog': return { title: 'Frog bank', opts: [
-        { t: 'Drop in coins', go: function () { run('Saving', [{ walk: SP('frog') }, { face: 'up' }, { anim: 'reach', dur: 4, say: 'Clink! Every coin counts. (Money log arrives with the Google Sheet update.)' }], 'frog'); } },
+        { t: 'Drop in coins', go: function () { run('Saving', [{ walk: SP('frog') }, { face: 'up' }, { anim: 'reach', dur: 4, say: 'Clink! Every coin counts. Tap Log money to put it in your Cash sheet.' }], 'frog'); } },
+        { t: 'Log money', go: function () { run('Frog Bank', [{ walk: SP('frog') }, { face: 'up' }, { anim: 'reach', dur: 1.2 }, { fn: function () { if (window.WQ_OS) window.WQ_OS.app('money'); } }], 'frog'); } },
         { t: 'Open Storehouse', go: function () { openOS('today'); } }
       ] };
       case 'wardrobe': return { title: 'Wardrobe', opts: Object.keys(OUTFITS).map(function (k) {
@@ -211,7 +221,7 @@
       case 'desk': case 'chair': return { title: 'Computer', opts: [
         { t: 'Open desktop', go: function () { run('Opening Tabernacle OS', [{ walk: DESK_SEAT }, { face: 'up' }, { anim: 'sit', pos: DESK_SEAT, dur: 0.8 }, { fn: function () { openOS(); } }, { face: 'up' }, { anim: 'sit', pos: DESK_SEAT, dur: 1 }], 'desk'); } },
         { t: 'Play games', sub: tOpt('Play', TIMES.play, function (m) { run('Gaming', [{ walk: DESK_SEAT }, { face: 'up' }, { anim: 'game', pos: DESK_SEAT, timer: m, play: true, say: m ? 'Game time: ' + m + ' minutes. I’ll stand up when it’s over.' : 'Gaming with no limit. I’m keeping count.' }], 'desk'); }) },
-        { t: 'Study', sub: tOpt('Study', TIMES.read, function (m) { run('Studying', [{ walk: DESK_SEAT }, { face: 'up' }, { anim: 'sit', pos: DESK_SEAT, timer: m, say: 'Studying with you for ' + m + ' minutes.' }], 'desk'); }) }
+        { t: 'Study', sub: tOpt('Study', TIMES.read, function (m) { run('Studying', [{ walk: DESK_SEAT }, { face: 'up' }, { anim: 'sit', pos: DESK_SEAT, timer: m, kind: 'study', say: 'Studying with you for ' + m + ' minutes.' }], 'desk'); }) }
       ] };
       case 'bag': return { title: 'Bag', opts: [
         { t: 'Pack my bag', go: function () { run('Packing', [{ walk: SP('bag') }, { face: 'up' }, { anim: 'reach', dur: 5, say: 'Packing for tomorrow. Future you says thanks.' }], 'bag'); } },
@@ -225,7 +235,7 @@
         { t: 'Go on an adventure', go: function () { openOS('brave'); } }
       ] };
       case 'doorL': return { title: 'Door', opts: [
-        { t: 'Brush teeth', go: function () { goAway('Brushing teeth', 'doorL', 120); } },
+        { t: 'Brush teeth', go: function () { tick('*/Brushes'); goAway('Brushing teeth', 'doorL', 120); } },
         { t: 'Shower', go: function () { goAway('Showering', 'doorL', 600); } },
         { t: 'Toilet', go: function () { goAway('Bathroom break', 'doorL', 300); } }
       ] };
@@ -249,7 +259,7 @@
       ] };
       case 'guitar': case 'amp': return { title: 'Guitar', opts: [
         { t: 'Practice', go: function () { run('Guitar practice', [{ walk: SP('guitar') }, { face: 'down' }, { anim: 'guitar', hide: 'guitar', dur: 30, say: 'Practicing. Small daily reps become songs.' }], 'guitar'); } },
-        { t: 'Play with me', sub: tOpt('Guitar', TIMES.guitar, function (m) { run('Guitar practice', [{ walk: SP('guitar') }, { face: 'down' }, { anim: 'guitar', hide: 'guitar', timer: m, say: 'Grab your real guitar. ' + m + ' minutes, let’s go.' }], 'guitar'); }) },
+        { t: 'Play with me', sub: tOpt('Guitar', TIMES.guitar, function (m) { run('Guitar practice', [{ walk: SP('guitar') }, { face: 'down' }, { anim: 'guitar', hide: 'guitar', timer: m, kind: 'guitar', say: 'Grab your real guitar. ' + m + ' minutes, let’s go.' }], 'guitar'); }) },
         { t: 'Write a song', go: function () { run('Songwriting', [{ walk: SP('guitar') }, { face: 'down' }, { anim: 'guitar', hide: 'guitar', dur: 25, say: 'Writing a song. Start with one honest line.' }], 'guitar'); } }
       ] };
       case 'lamp': return { title: 'Lamp', opts: [
@@ -259,15 +269,15 @@
         { t: h.fan ? 'Turn off' : 'Turn on', go: function () { run('Fan', [{ walk: [129, 96] }, { face: 'up' }, { anim: 'reach', dur: 0.8 }, { fn: function () { H().fan = !H().fan; save(); } }], 'fan'); } }
       ] };
       case 'bottle': return { title: 'Water bottle', opts: [
-        { t: 'Drink water', go: function () { run('Drinking water', [{ walk: SP('bottle') }, { face: 'right' }, { anim: 'drink', hide: 'bottle', dur: 5, say: 'Gulp. Hydrated.' }], 'bottle'); } }
+        { t: 'Drink water', go: function () { run('Drinking water', [{ walk: SP('bottle') }, { face: 'right' }, { anim: 'drink', hide: 'bottle', dur: 5, say: 'Gulp. Hydrated.' }, { fn: function () { tick('Morning/H20'); } }], 'bottle'); } }
       ] };
       case 'clock': return { title: 'Clock', opts: [{ t: 'What time is it?', go: function () { say('It’s ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. ' + nextHint(), 7000); } }] };
       case 'me': return { title: 'Me', opts: [
         { t: 'Workout', sub: [['Push-ups', 'pushup'], ['Crunches', 'crunch'], ['Squats', 'squat'], ['Jumping jacks', 'jacks']].map(function (w) {
-          return { t: w[0], sub: tOpt(w[0], TIMES.workout, function (m) { run(w[0], [{ walk: [104, 140] }, { face: 'right' }, { anim: w[1], timer: m, say: w[0] + ' with you for ' + m + ' minutes. Go!' }]); }) };
+          return { t: w[0], sub: tOpt(w[0], TIMES.workout, function (m) { run(w[0], [{ walk: [104, 140] }, { face: 'right' }, { anim: w[1], timer: m, kind: 'workout', say: w[0] + ' with you for ' + m + ' minutes. Go!' }]); }) };
         }) },
         { t: 'What’s next?', go: function () { startGuide(true); } },
-        { t: 'Stretch', go: function () { run('Stretching', [{ anim: 'jacks', dur: 8, say: 'Stretch it out.' }]); } }
+        { t: 'Stretch', go: function () { run('Stretching', [{ anim: 'jacks', dur: 8, say: 'Stretch it out.' }, { fn: function () { tick('*/Stretch'); } }]); } }
       ] };
     }
     return null;
@@ -307,7 +317,7 @@
       '<div class="hm-status" id="hmStatus"></div>';
     document.body.appendChild(root);
     osbar = document.createElement('div'); osbar.id = 'osbar'; osbar.hidden = true;
-    osbar.innerHTML = '<span class="os-logo">✝ Tabernacle OS</span><button class="btn small" id="osRoom">⌂ Back to my room</button>';
+    osbar.innerHTML = '<span class="os-logo">✝ Tabernacle OS</span><button class="btn small" id="osRoom">⌂ My room</button>';
     document.body.insertBefore(osbar, document.body.firstChild);
     cv = $('#hmCv'); ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
     stage = $('#hmStage'); bub = $('#hmBub'); menuEl = $('#hmMenu'); statusEl = $('#hmStatus');
@@ -397,14 +407,22 @@
 
   /* ---------- Tabernacle OS (the desktop inside the monitor) ---------- */
   var inOS = false;
-  function openOS(tab, tray) {
+  function leaveRoom() {
     inOS = true; root.hidden = true; osbar.hidden = false; document.body.classList.add('in-os');
-    if (tab) location.hash = '#' + tab; else if (G) G.render();
-    if (tray && G) setTimeout(function () { G.tray(tray); }, 60);
     if (action && action.obj === 'desk' && !(H().timer)) endAction(true);
     window.scrollTo(0, 0);
   }
+  // no tab: the Tabernacle OS desktop. A tab or tray: straight into the game.
+  function openOS(tab, tray) {
+    leaveRoom();
+    var O = window.WQ_OS;
+    if (!tab && !tray && O) { O.desk(); return; }
+    if (O) O.hide();
+    if (tab) location.hash = '#' + tab; else if (G) G.render();
+    if (tray && G) setTimeout(function () { G.tray(tray); }, 60);
+  }
   function openRoom() {
+    if (window.WQ_OS) window.WQ_OS.hide();
     inOS = false; root.hidden = false; osbar.hidden = true; document.body.classList.remove('in-os');
     lastInput = now(); fit(); showStatus();
     if (!action) setTimeout(function () { if (!action && !inOS) startGuide(); }, 1200);
@@ -576,5 +594,5 @@
     requestAnimationFrame(loop);
   }
   if (window.WQ_GAME) boot(); else document.addEventListener('wq-ready', boot);
-  window.WQ_HOME = { open: openRoom, os: openOS };
+  window.WQ_HOME = { open: openRoom, os: openOS, leave: function () { if (!inOS) leaveRoom(); }, inRoom: function () { return !inOS; } };
 })();
