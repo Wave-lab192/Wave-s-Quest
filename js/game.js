@@ -3613,7 +3613,7 @@ function newChapterCheck() {
   S.bookShown = y - 1; persist();
   showText('CHAPTER ' + prev + ' IS WRITTEN', 'Your ' + prev + ': ' + chapterLines(prev).join(', ') + '. Read it any time on the Status tab. Chapter ' + y + ' starts today.');
 }
-/* update 23: Study Scrolls. Three bite-size questions a day, picked by date. Right answers pay class XP.
+/* update 23: Study Scrolls (10 a day since update 48). Bite-size questions, picked by date. Right answers pay class XP.
    Each: [class, question, [4 options], index of the right one, why]. Big topics come in small pieces (see the capacitor series). */
 var QUIZ = [
   // Capacitors, one small bite at a time
@@ -3680,23 +3680,134 @@ var QUIZ = [
   ['B', 'Progressive overload means...', ['the same workout forever', 'slowly adding weight, reps or sets over time', 'working out once a month', 'lifting until injury'], 1, 'Muscles adapt to what you ask of them. Ask for a little more over time.'],
   ['B', 'Roughly how much protein per kg of body weight helps building muscle?', ['0.2 g', '1.6 to 2.2 g', '5 g', '10 g'], 1, 'About 1.6 to 2.2 g/kg a day is a common target for strength training.'],
   ['B', 'A 20-minute walk after a big meal mainly helps...', ['grow hair', 'blood sugar control and mood', 'eyesight', 'nothing'], 1, 'Moving muscles soak up glucose. It also resets your head away from the screen.'],
-  ['B', 'Sleep matters for muscle because...', ['muscles grow while you lift', 'most repair and growth hormone release happens during deep sleep', 'it burns muscle', 'it doesn’t'], 1, 'Lifting is the signal. Sleep and food are the building.']
+  ['B', 'Sleep matters for muscle because...', ['muscles grow while you lift', 'most repair and growth hormone release happens during deep sleep', 'it burns muscle', 'it doesn’t'], 1, 'Lifting is the signal. Sleep and food are the building.'],
+  // update 48: more scrolls, since Study is its own app now (10 a day)
+  // Semiconductors and electronics
+  ['M', 'Silicon has how many valence electrons?', ['2', '3', '4', '5'], 2, 'Four. Each silicon atom shares them with four neighbors in the crystal.'],
+  ['M', 'Adding boron to silicon makes it...', ['n-type', 'p-type', 'a conductor', 'magnetic'], 1, 'Boron has only 3 valence electrons, leaving a “hole”. Holes act like positive charge carriers: p-type.'],
+  ['M', 'The band gap of silicon is about...', ['0.01 eV', '1.1 eV', '5.5 eV', '13.6 eV'], 1, 'About 1.1 eV at room temperature. Germanium is about 0.67 eV, diamond about 5.5 eV.'],
+  ['M', 'In a MOSFET, the voltage on the ___ controls the current.', ['drain', 'source', 'gate', 'body diode'], 2, 'The gate sits on a thin oxide. Its electric field opens or closes the channel, so almost no gate current flows.'],
+  ['M', 'An LED makes light when...', ['the plastic heats up', 'electrons drop into holes and release photons', 'a filament glows', 'current flows backwards'], 1, 'Electron-hole recombination. The band gap sets the photon energy, so it sets the color.'],
+  ['M', 'Why is a blue LED’s forward voltage higher than a red one’s?', ['Blue is brighter', 'Blue photons carry more energy, so the band gap is bigger', 'Blue LEDs are bigger', 'It isn’t'], 1, 'E = hf. Blue light has a higher frequency, so it needs a wider band gap and more voltage (about 3 V vs 2 V).'],
+  ['M', 'A Zener diode is mostly used to...', ['amplify sound', 'hold a steady voltage', 'store charge', 'make light'], 1, 'Run in reverse, it breaks down at a set voltage and holds it there: a simple voltage reference.'],
+  ['M', 'A solar cell is basically a...', ['capacitor', 'large PN junction', 'resistor', 'transformer'], 1, 'Light creates electron-hole pairs, and the junction’s built-in field pushes them apart: current flows.'],
+  ['M', 'Doping silicon makes it conduct better because it...', ['melts it', 'adds free charge carriers', 'removes all electrons', 'cools it'], 1, 'Pure silicon has very few free carriers. A tiny bit of dopant adds a lot of them.'],
+  ['M', 'Moore’s law originally said the number of transistors on a chip doubles about every...', ['2 months', '2 years', '20 years', '200 years'], 1, 'Gordon Moore, 1965 (revised in 1975). It held for decades.'],
+  ['M', 'Kirchhoff’s current law says current flowing into a junction...', ['doubles', 'equals the current flowing out', 'disappears', 'reverses'], 1, 'Charge is conserved. What goes in must come out.'],
+  ['M', 'Kirchhoff’s voltage law: around any closed loop, the voltages...', ['add up to zero', 'multiply', 'always equal 5 V', 'cancel only in AC'], 0, 'Rises (batteries) and drops (resistors) balance out around the loop.'],
+  ['M', 'A voltage divider uses two resistors, 10 kΩ on top and 10 kΩ on the bottom, from 5 V. The middle reads...', ['1 V', '2.5 V', '5 V', '10 V'], 1, 'Vout = Vin × R2 / (R1 + R2) = 5 × 10/20 = 2.5 V.'],
+  ['M', 'Two 100 Ω resistors in series make...', ['50 Ω', '100 Ω', '200 Ω', '10 kΩ'], 2, 'In series, resistances add: 200 Ω.'],
+  ['M', 'Two 100 Ω resistors in parallel make...', ['50 Ω', '100 Ω', '200 Ω', '0 Ω'], 0, 'Two equal resistors in parallel give half: 50 Ω.'],
+  ['M', 'A resistor with bands brown, black, red is...', ['102 Ω', '1 kΩ', '10 kΩ', '100 Ω'], 1, 'Brown 1, black 0, red ×100: 10 × 100 = 1,000 Ω.'],
+  ['M', 'An inductor resists...', ['any voltage', 'changes in current', 'light', 'heat'], 1, 'V = L × dI/dt. It stores energy in a magnetic field and pushes back when the current changes.'],
+  ['M', 'Why does a relay coil need a flyback diode across it?', ['To make it louder', 'To absorb the voltage spike when it switches off', 'To make it faster', 'To light it up'], 1, 'A collapsing magnetic field makes a big reverse spike that can kill the transistor driving it.'],
+  ['M', 'An op-amp with negative feedback tries to make its two inputs...', ['opposite', 'the same voltage', 'zero amps', 'oscillate'], 1, 'That golden rule is what makes amplifier circuits easy to analyze.'],
+  ['M', 'I2C uses how many signal wires?', ['1', '2', '4', '8'], 1, 'SDA (data) and SCL (clock), plus ground. Many devices share the same two wires with addresses.'],
+  ['M', 'A pull-up resistor on a button input makes the pin read ___ when the button is NOT pressed.', ['LOW', 'HIGH', 'random', 'analog'], 1, 'It gently pulls the pin up to HIGH. Pressing the button connects it to ground: LOW. Arduino has INPUT_PULLUP built in.'],
+  ['M', 'A multimeter measures current when it is connected...', ['in parallel', 'in series', 'to the case', 'without wires'], 1, 'Current has to flow through the meter, so it goes in series. Voltage is measured in parallel.'],
+  ['M', 'The Arduino Uno’s main chip is the...', ['ESP32', 'ATmega328P', 'Raspberry Pi', 'Z80'], 1, 'An 8-bit AVR microcontroller running at 16 MHz with 32 KB of flash.'],
+  // Physics and quantum
+  ['M', 'The de Broglie wavelength of a particle is...', ['λ = h / p', 'λ = p / h', 'λ = mc²', 'λ = hf'], 0, 'Every moving particle has a wavelength. More momentum means a shorter wavelength.'],
+  ['M', 'The double-slit experiment with single electrons shows...', ['electrons are only particles', 'an interference pattern builds up one dot at a time', 'nothing', 'electrons are light'], 1, 'Each electron lands as a dot, but together the dots form wave fringes. Wave-particle duality.'],
+  ['M', 'Quantum tunneling lets a particle...', ['go faster than light', 'cross an energy barrier it classically could not', 'split in two', 'stop time'], 1, 'Its wave function leaks through the barrier. Flash memory and tunnel diodes use this.'],
+  ['M', 'Electron spin can be measured as...', ['any value', 'up or down (two values)', 'only zero', 'red or blue'], 1, 'An electron is spin-½: measured along an axis you get one of two results.'],
+  ['M', 'A qubit, unlike a normal bit, can be in...', ['only 0', 'only 1', 'a superposition of 0 and 1', 'three places'], 2, 'Until measured, it holds a blend of both. Measuring gives 0 or 1 with set probabilities.'],
+  ['M', 'The Pauli exclusion principle says two electrons in an atom cannot...', ['touch', 'have all the same quantum numbers', 'spin', 'move'], 1, 'That is why electrons fill shells, and why chemistry works at all.'],
+  ['M', 'Planck’s constant h is about...', ['6.6 × 10⁻³⁴ J·s', '9.8 m/s²', '3 × 10⁸ m/s', '1.6 × 10⁻¹⁹ C'], 0, 'Tiny, which is why quantum effects hide in everyday life.'],
+  ['M', 'The speed of light in a vacuum is about...', ['300 km/s', '300,000 km/s', '3,000 km/s', '30 km/s'], 1, 'About 3 × 10⁸ m/s. Light from the Sun takes about 8 minutes to reach us.'],
+  ['M', 'The charge of one electron is about...', ['1.6 × 10⁻¹⁹ C', '1 C', '9.1 × 10⁻³¹ C', '6.0 × 10²³ C'], 0, 'The elementary charge e. (9.1 × 10⁻³¹ kg is its mass.)'],
+  ['M', 'Kinetic energy is...', ['mgh', '½mv²', 'Fd²', 'mv'], 1, 'Double the speed and you get four times the energy. That is why crashes at speed are so violent.'],
+  ['M', 'Momentum is...', ['m × v', '½mv²', 'm × a', 'F / t'], 0, 'Mass times velocity. In a collision, total momentum is conserved.'],
+  ['M', 'A wave’s speed equals...', ['frequency ÷ wavelength', 'frequency × wavelength', 'amplitude × period', 'period ÷ frequency'], 1, 'v = fλ. A guitar string’s pitch follows from this.'],
+  ['M', 'Pressing a guitar string at the 12th fret makes the note one octave higher because...', ['the string gets tighter', 'the vibrating length is halved, so the frequency doubles', 'the wood resonates', 'magic'], 1, 'Half the length, double the frequency. An octave is a 2:1 frequency ratio.'],
+  ['M', 'Tightening a guitar string makes the pitch go up because...', ['the wave on the string travels faster', 'the string gets longer', 'the string gets heavier', 'the pickup changes'], 0, 'Wave speed on a string is √(T/μ). More tension, faster wave, higher frequency.'],
+  ['M', 'Ohm’s law is V = I × R. What is the power in a 12 V circuit with 2 A?', ['6 W', '14 W', '24 W', '10 W'], 2, 'P = V × I = 12 × 2 = 24 W.'],
+  ['M', 'Specific heat capacity tells you...', ['how hot something feels', 'the energy needed to warm 1 kg by 1 °C', 'its melting point', 'how fast it cools in air'], 1, 'Water’s is very high (about 4,200 J/kg·°C), which is why the sea warms slowly.'],
+  ['M', 'In an X-ray machine, X-rays are made when...', ['light hits a mirror', 'fast electrons slam into a metal target', 'magnets spin', 'water boils'], 1, 'The electrons slow down suddenly and give off high-energy photons (bremsstrahlung).'],
+  ['M', 'An MRI scanner mainly detects signals from...', ['bones', 'hydrogen nuclei in water and fat', 'X-rays', 'blood iron only'], 1, 'Strong magnets line up hydrogen nuclei, radio pulses tip them, and their echo builds the image.'],
+  ['M', 'A strain gauge measures force because stretching it changes its...', ['color', 'resistance', 'mass', 'temperature only'], 1, 'Longer and thinner wire has more resistance. A Wheatstone bridge reads the tiny change.'],
+  ['M', 'A thermocouple makes a small voltage from...', ['light', 'a temperature difference between two different metals', 'pressure', 'sound'], 1, 'The Seebeck effect. Industrial ovens and kilns use them.'],
+  ['M', 'A 4-20 mA signal is popular in industrial instruments because...', ['it is cheap', 'current is not lost over long wires, and 0 mA means a broken wire', 'it is AC', 'it is wireless'], 1, 'The live zero at 4 mA lets you tell a real zero reading from a cut cable.'],
+  // Anatomy (Medic)
+  ['K', 'Red blood cells carry oxygen using...', ['insulin', 'hemoglobin', 'keratin', 'collagen'], 1, 'Each hemoglobin molecule holds up to 4 oxygen molecules on its iron atoms.'],
+  ['K', 'The smallest blood vessels, where oxygen passes into tissues, are...', ['arteries', 'veins', 'capillaries', 'valves'], 2, 'Capillary walls are only one cell thick.'],
+  ['K', 'Which part of the brain mainly coordinates balance and movement?', ['cerebellum', 'frontal lobe', 'hippocampus', 'pituitary gland'], 0, 'The “little brain” at the back fine-tunes every movement.'],
+  ['K', 'The longest bone in the body is the...', ['tibia', 'humerus', 'femur', 'spine'], 2, 'The thigh bone. It is also one of the strongest.'],
+  ['K', 'Gas exchange in the lungs happens in tiny air sacs called...', ['bronchi', 'alveoli', 'villi', 'nephrons'], 1, 'Hundreds of millions of alveoli give an area about the size of a tennis court.'],
+  ['K', 'Insulin is made by the...', ['liver', 'pancreas', 'kidneys', 'stomach'], 1, 'Beta cells in the pancreas. It lets cells take in glucose from the blood.'],
+  ['K', 'The kidneys’ main job is to...', ['pump blood', 'filter blood and make urine', 'digest fat', 'make hormones only'], 1, 'They filter about 180 liters of blood plasma a day and return almost all of it.'],
+  ['K', 'Tendons connect...', ['bone to bone', 'muscle to bone', 'nerve to muscle', 'skin to muscle'], 1, 'Ligaments connect bone to bone.'],
+  ['K', 'CPR on an adult: compressions about how deep?', ['1 cm', '5 to 6 cm', '15 cm', 'as soft as possible'], 1, 'Push hard and fast in the center of the chest, 100 to 120 a minute, and let the chest come back up.'],
+  ['K', 'For a small burn, first aid is to...', ['put butter on it', 'cool it under running water for about 20 minutes', 'pop the blisters', 'cover it with ice'], 1, 'Cool running water, not ice. Then cover it loosely with clean plastic wrap or a clean cloth.'],
+  ['K', 'Blood pressure is written like 120/80. The 120 is...', ['the pressure when the heart squeezes (systolic)', 'the pressure between beats', 'heart rate', 'oxygen level'], 0, 'The top number is systolic, the bottom is diastolic, both in mmHg.'],
+  ['K', 'The body’s main blood sugar for energy is...', ['fructose', 'glucose', 'sucrose', 'lactose'], 1, 'Glucose. The brain alone uses about 20% of your energy.'],
+  ['K', 'Nerve signals jump between neurons across a gap called a...', ['synapse', 'axon', 'myelin', 'ganglion'], 0, 'Chemical messengers called neurotransmitters cross the synapse.'],
+  // Bible
+  ['F', 'Who wrote most of the Psalms?', ['Moses', 'David', 'Solomon', 'Asaph'], 1, 'About half of them are credited to David.'],
+  ['F', 'How many books are in the Protestant Bible?', ['39', '27', '66', '73'], 2, '39 in the Old Testament and 27 in the New.'],
+  ['F', 'What is the shortest verse in the English Bible?', ['“Jesus wept.”', '“Pray without ceasing.”', '“God is love.”', '“Rejoice always.”'], 0, 'John 11:35, at Lazarus’s tomb. Jesus feels grief with us.'],
+  ['F', 'Who was swallowed by a great fish?', ['Jonah', 'Job', 'Joel', 'Jeremiah'], 0, 'Jonah ran from God’s call, and God came after him anyway.'],
+  ['F', 'Who was thrown into the lions’ den?', ['Daniel', 'Elijah', 'Joseph', 'Paul'], 0, 'Daniel 6. He kept praying three times a day, even when it was banned.'],
+  ['F', 'What did David use to defeat Goliath?', ['a sword', 'a sling and a stone', 'a spear', 'a bow'], 1, '1 Samuel 17. He refused Saul’s armor and used what he had practiced with.'],
+  ['F', 'The fruit of the Spirit in Galatians 5 starts with...', ['faith, hope, love', 'love, joy, peace', 'power, wisdom, might', 'grace, mercy, truth'], 1, 'Love, joy, peace, patience, kindness, goodness, faithfulness, gentleness, self-control.'],
+  ['F', '“I can do all things through Christ who strengthens me” is from...', ['Philippians 4:13', 'Romans 8:28', 'Isaiah 40:31', 'John 14:6'], 0, 'Paul wrote it about being content whether he had plenty or nothing.'],
+  ['F', 'Who denied Jesus three times?', ['Judas', 'Peter', 'Thomas', 'John'], 1, 'And Jesus restored him three times later (John 21). Failure was not the end.'],
+  ['F', 'Who was the first king of Israel?', ['David', 'Saul', 'Solomon', 'Samuel'], 1, 'Saul. David came after him.'],
+  ['F', 'In the parable of the talents, the servant who buried his talent was...', ['praised', 'rebuked for not using it', 'given more', 'made a ruler'], 1, 'Matthew 25. God expects us to put our gifts to work.'],
+  ['F', 'Which book says “Whatever you do, work heartily, as for the Lord and not for men”?', ['Colossians', 'Galatians', 'Hebrews', 'Jude'], 0, 'Colossians 3:23. Even ordinary work can be worship.'],
+  ['F', 'Who was the tax collector who climbed a tree to see Jesus?', ['Matthew', 'Zacchaeus', 'Nicodemus', 'Bartimaeus'], 1, 'Luke 19. Jesus invited Himself to his house, and Zacchaeus’s life turned around.'],
+  ['F', 'How many days and nights did it rain in Noah’s flood?', ['7', '12', '40', '100'], 2, 'Forty days and forty nights (Genesis 7:12).'],
+  ['F', 'Who led Israel across the Jordan into the Promised Land?', ['Moses', 'Joshua', 'Aaron', 'Caleb'], 1, '“Be strong and courageous” was God’s word to him (Joshua 1:9).'],
+  ['F', 'The Armor of God is described in...', ['Ephesians 6', 'Romans 12', 'John 15', 'Revelation 21'], 0, 'Belt of truth, breastplate of righteousness, shoes of peace, shield of faith, helmet of salvation, sword of the Spirit.'],
+  ['F', '“Trust in the LORD with all your heart, and lean not on your own understanding” is in...', ['Proverbs 3', 'Psalm 1', 'Isaiah 53', 'Matthew 5'], 0, 'Proverbs 3:5-6.'],
+  ['F', 'Which prophet was taken up to heaven in a whirlwind?', ['Elisha', 'Elijah', 'Enoch', 'Ezekiel'], 1, '2 Kings 2. Elisha asked for a double portion of his spirit.'],
+  ['F', 'What was Paul’s name before his conversion?', ['Silas', 'Saul', 'Simon', 'Stephen'], 1, 'Saul of Tarsus met Jesus on the road to Damascus (Acts 9).'],
+  ['F', 'Jesus’s first miracle in John’s Gospel was...', ['walking on water', 'turning water into wine', 'feeding 5,000', 'healing a blind man'], 1, 'At a wedding in Cana (John 2).'],
+  ['F', 'In the parable, the Good Samaritan helped a man who was...', ['his brother', 'beaten by robbers on the road', 'a priest', 'lost at sea'], 1, 'Luke 10. A neighbor is anyone who needs your mercy.'],
+  ['F', '“Iron sharpens iron, so one man sharpens another” is in...', ['Proverbs 27:17', 'Psalm 133', 'James 1', 'Acts 2'], 0, 'Good friends make each other better. Find your iron.'],
+  ['F', 'Who was the youngest son anointed king while still a shepherd?', ['Saul', 'David', 'Joseph', 'Gideon'], 1, '1 Samuel 16: “The LORD looks on the heart.”'],
+  // Money (Merchant)
+  ['T', 'The “Rule of 72” estimates...', ['your tax', 'how many years it takes money to double', 'your salary', 'inflation forever'], 1, '72 ÷ interest rate = years to double. At 6% a year, about 12 years.'],
+  ['T', 'Inflation means...', ['prices go down', 'the same money buys less over time', 'your savings grow', 'banks close'], 1, 'At 3% inflation, 100 baht buys about 97 baht of stuff next year.'],
+  ['T', 'Diversification means...', ['putting all your money in one thing', 'spreading money across different things to lower risk', 'spending everything', 'only using cash'], 1, 'Don’t put all your eggs in one basket. Ecclesiastes 11:2 says much the same.'],
+  ['T', 'Profit equals...', ['revenue', 'revenue minus costs', 'costs minus revenue', 'price × 2'], 1, 'Selling a lot means nothing if your costs eat it all.'],
+  ['T', 'A budget is best described as...', ['a punishment', 'a plan that tells your money where to go', 'a bank account', 'a loan'], 1, 'Plan it before the month starts, not after it is gone.'],
+  ['T', 'If you sell 20 tutoring lessons at 500 baht, and spend 2,000 baht on materials and travel, your profit is...', ['10,000 baht', '8,000 baht', '12,000 baht', '2,000 baht'], 1, '20 × 500 = 10,000 in revenue, minus 2,000 in costs = 8,000.'],
+  ['T', 'A credit card’s interest is charged when you...', ['pay the full bill on time', 'carry a balance past the due date', 'use it once', 'never use it'], 1, 'Pay in full every month and you pay no interest.'],
+  // Craft
+  ['C', 'In woodworking, a dovetail joint is valued because it...', ['needs no tools', 'locks together strongly against pulling apart', 'is made of metal', 'is the quickest joint'], 1, 'The angled pins and tails can’t pull straight out. Classic drawer joint.'],
+  ['C', 'Sandpaper grit: a higher number means...', ['rougher', 'finer', 'wetter', 'faster'], 1, 'Start coarse (80) and finish fine (220 or more).'],
+  ['C', 'On a guitar, the truss rod adjusts...', ['the string height at the bridge', 'the neck’s bow (relief)', 'the pickup volume', 'the tuning'], 1, 'It counters string tension. Small turns, then wait.'],
+  ['C', 'Flux is used when soldering to...', ['color the joint', 'clean oxide off so solder can flow and stick', 'cool the iron', 'insulate wires'], 1, 'Most electronics solder has flux in its core.'],
+  ['C', 'Heat-shrink tubing is used to...', ['solder wires', 'insulate and protect a joint', 'measure voltage', 'cool a chip'], 1, 'Slide it on before you solder, then shrink it with heat.'],
+  ['C', 'Basic workshop safety: always wear...', ['gloves near spinning blades', 'eye protection when cutting, drilling or grinding', 'loose sleeves', 'headphones only'], 1, 'Never wear gloves near a spinning blade or drill: they can grab and pull your hand in.'],
+  // Body
+  ['B', 'Which muscle group does a pull-up mainly train?', ['quads', 'back (lats) and biceps', 'calves', 'chest only'], 1, 'Lats do most of the pulling, helped by biceps and the upper back.'],
+  ['B', 'DOMS (sore muscles a day or two after training) is mostly...', ['a sign of injury', 'normal soreness from new or harder work', 'lactic acid stuck in muscles', 'dehydration'], 1, 'It fades as your body adapts. Lactic acid clears within an hour.'],
+  ['B', 'A good warm-up mainly...', ['tires you out', 'raises body temperature and gets joints ready', 'replaces the workout', 'builds muscle'], 1, 'Five to ten minutes of easier movement makes the hard work safer and stronger.'],
+  ['B', 'About how much water is the adult body made of?', ['10%', '30%', '60%', '90%'], 2, 'Roughly 60%. Even a little dehydration hurts focus and strength.'],
+  ['B', 'Blue screen light late at night mostly affects sleep by...', ['heating your eyes', 'delaying melatonin, your sleep hormone', 'making you hungry', 'nothing'], 1, 'Dim the screen, or better, put it away for the last 30 minutes.']
 ];
+// update 48: Study is its own app now, so 10 scrolls a day. The first 3 pay full, the other 7 are bonus scrolls at half pay.
+var STUDY_N = 10, STUDY_FULL = 3;
 function studyToday() {
-  var t = todayStr(); if (!S.study || S.study.d !== t) {
-    // three different questions, no repeats from the last few days when possible
-    var r = seeded('quiz-' + t), seen = (S.study && S.study.recent) || [], picks = [], tries = 0;
-    while (picks.length < 3 && tries < 200) { var i = Math.floor(r() * QUIZ.length); tries++; if (picks.indexOf(i) < 0 && (seen.indexOf(i) < 0 || tries > 120)) picks.push(i); }
-    S.study = { d: t, q: picks, a: {}, recent: seen.concat(picks).slice(-30), right: (S.study && S.study.right) || 0 };
+  var t = todayStr(); if (!S.study || S.study.d !== t) S.study = { d: t, q: [], a: {}, recent: (S.study && S.study.recent) || [], right: (S.study && S.study.right) || 0 };
+  var st = S.study;
+  if (st.q.length < STUDY_N) { // different questions, no repeats from the last ~2 weeks when possible (also tops up a day that started with 3)
+    var r = seeded('quiz-' + t), seen = st.recent || [], tries = 0, before = st.q.length;
+    while (st.q.length < STUDY_N && tries < 600) { var i = Math.floor(r() * QUIZ.length); tries++; if (st.q.indexOf(i) < 0 && (seen.indexOf(i) < 0 || tries > 400)) st.q.push(i); }
+    st.recent = seen.concat(st.q.slice(before)).slice(-120);
   }
-  return S.study;
+  return st;
 }
+function studyPay(st, i) { var full = st.q.indexOf(i) < STUDY_FULL; return { xp: Math.round((full ? 12 : 6) * mult()), g: full ? 3 : 1, miss: full ? 3 : 1 }; }
 function studyLeft() { var st = studyToday(); return st.q.filter(function (i) { return st.a[i] == null; }).length; }
 function studyBody() {
   var st = studyToday();
-  return '<h2>Study Scrolls</h2><p>Three bite-size questions a day. Right answers pay class XP. ' + (st.right ? 'Scrolls solved so far: ' + st.right + '.' : '') + '</p>' + st.q.map(function (i, n) {
+  var done = st.q.filter(function (i) { return st.a[i] != null; }).length;
+  return '<h2>Study Scrolls</h2><p>Ten bite-size questions a day (' + done + '/' + st.q.length + ' done). Right answers pay class XP. Scrolls 1-3 pay full, 4-10 are bonus scrolls at half pay. ' + (st.right ? 'Scrolls solved so far: ' + st.right + '.' : '') + '</p>' + st.q.map(function (i, n) {
     var q = QUIZ[i], ans = st.a[i];
-    return '<div class="quiz"><div class="rr" style="color:var(--' + R[q[0]].cls + ')">' + R[q[0]].klass + ' · scroll ' + (n + 1) + '</div><p class="qq">' + esc(q[1]) + '</p><div class="qopts">' + q[2].map(function (o, j) {
+    return '<div class="quiz"><div class="rr" style="color:var(--' + R[q[0]].cls + ')">' + R[q[0]].klass + ' · scroll ' + (n + 1) + (n >= STUDY_FULL ? ' · bonus' : '') + '</div><p class="qq">' + esc(q[1]) + '</p><div class="qopts">' + q[2].map(function (o, j) {
       var cls = ans == null ? '' : j === q[3] ? ' right' : j === ans ? ' wrong' : '';
       return '<button class="btn ghost small qopt' + cls + '" data-act="quiz" data-i="' + i + '" data-j="' + j + '"' + (ans != null ? ' disabled' : '') + '>' + esc(o) + '</button>';
     }).join('') + '</div>' + (ans != null ? '<p class="qwhy">' + (ans === q[3] ? '✓ ' : '✗ ') + esc(q[4]) + '</p>' : '') + '</div>';
@@ -3705,9 +3816,10 @@ function studyBody() {
 function answerQuiz(i, j) {
   var st = studyToday(); if (st.q.indexOf(i) < 0 || st.a[i] != null) return;
   var q = QUIZ[i], ok = j === q[3]; st.a[i] = j;
-  if (ok) { st.right++; addXp(Math.round(12 * mult()), q[0]); S.gold += 3; } else addXp(3, q[0]);
+  var pay = studyPay(st, i);
+  if (ok) { st.right++; addXp(pay.xp, q[0]); S.gold += pay.g; } else addXp(pay.miss, q[0]);
   try { bookYear(todayStr()).quiz = (bookYear(todayStr()).quiz || 0) + (ok ? 1 : 0); } catch (e) {}
-  persist(); render(); toast(ok ? 'Correct! +' + Math.round(12 * mult()) + ' ' + R[q[0]].klass + ' XP · +3 G' : 'Not quite, but now you know. +3 XP for trying.');
+  persist(); render(); toast(ok ? 'Correct! +' + pay.xp + ' ' + R[q[0]].klass + ' XP · +' + pay.g + ' G' : 'Not quite, but now you know. +' + pay.miss + ' XP for trying.');
 }
 
 /* update 23: Flee! (2 Timothy 2:22). When an urge hits, don't fight it alone in the moment: leave.

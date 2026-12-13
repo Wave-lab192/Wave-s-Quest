@@ -6,7 +6,7 @@
    Nothing here pays XP or Gold. */
 (function () {
   'use strict';
-  var G = null, root = null, clockT = 0;
+  var G = null, root = null;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   function ico(k) { try { return G.icon(k, 'ph-ico'); } catch (e) { return ''; } }
@@ -112,13 +112,10 @@
     if (!root || root.hidden) return;
     var d = dots(), wp = P().wp;
     $('.ph-screen', root).style.backgroundImage = 'url(' + paintWp(WPS.some(function (w) { return w.id === wp; }) ? wp : 'dawn') + ')';
-    $('#phGrid').innerHTML = appBtn('study', 'bulb', 'Study', '#3a78e0', d.study) + appBtn('flee', 'shield', d.flee ? 'Fleeing…' : 'Flee!', '#d8382f', d.flee) +
+    $('#phGrid').innerHTML = appBtn('game', 'sword', 'Wave’s Quest', '', d.left > 0 ? d.left : d.game) + appBtn('games', 'pad', 'Games', '', false) + appBtn('study', 'bulb', 'Study', '#3a78e0', d.study) + appBtn('flee', 'shield', d.flee ? 'Fleeing…' : 'Flee!', '#d8382f', d.flee) +
       appBtn('valve', 'heart', 'Check-in', '#e05aa8', d.valve) + appBtn('scroll', 'scroll', 'Scroll', '#c08a3e', false) + folderBtn() + appBtn('wall', 'camera', 'Wallpaper', '#2a9a9a', false);
-    $('#phDock').innerHTML = appBtn('game', 'sword', 'Wave’s Quest', '#f2b52e', d.left > 0 ? d.left : d.game) + appBtn('games', 'pad', 'Games', '#8a4ad0', false);
-    clock();
     var f = $('#phFolder'); if (!f.hidden) folderPaint();
   }
-  function clock() { var el = $('#phTime'); if (el) el.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, ''); }
   function folderPaint() {
     var o = {}; try { (WQ_OS.apps() || []).forEach(function (a) { o[a.app] = a; }); } catch (e) {}
     $('#phFolder').innerHTML = '<div class="ph-fbox" role="dialog" aria-label="Life folder"><div class="ph-ftitle">Life</div><div class="ph-fgrid">' +
@@ -128,7 +125,7 @@
     var cur = P().wp;
     $('#phWall').innerHTML = '<div class="ph-sheet-box" role="dialog" aria-label="Wallpaper"><div class="ph-ftitle">Wallpaper</div><div class="ph-wgrid">' +
       WPS.map(function (w) { return '<button class="ph-wp' + (w.id === cur ? ' on' : '') + '" data-wp="' + w.id + '"><img src="' + paintWp(w.id) + '" alt=""><span>' + esc(w.n) + '</span></button>'; }).join('') +
-      '</div><button class="ph-done" data-p="wallclose">Done</button></div>';
+      '</div><button class="btn ph-done" data-p="wallclose">Done</button></div>';
   }
   function open(k) {
     if (k === 'game') { hide(); if (location.hash === '#games') location.hash = '#today'; window.scrollTo(0, 0); return; }
@@ -149,8 +146,7 @@
   }
   function build() {
     root = document.createElement('div'); root.id = 'phone'; root.hidden = true;
-    root.innerHTML = '<div class="ph-screen"><div class="ph-status"><span id="phTime"></span><span class="ph-isle"></span><span class="ph-bat" aria-hidden="true"><i></i></span></div>' +
-      '<div class="ph-grid" id="phGrid"></div><div class="ph-dock" id="phDock"></div>' +
+    root.innerHTML = '<div class="ph-screen"><div class="ph-grid" id="phGrid"></div>' +
       '<div class="ph-folder" id="phFolder" hidden></div><div class="ph-folder" id="phWall" hidden></div></div>';
     document.body.appendChild(root);
     root.addEventListener('click', onClick);
@@ -163,9 +159,8 @@
     root.hidden = false; document.body.classList.add('phone-on');
     $('#phFolder').hidden = true; $('#phWall').hidden = true;
     paint();
-    clearInterval(clockT); clockT = setInterval(function () { if (root.hidden) return; clock(); }, 15000);
   }
-  function hide() { if (!root) return; root.hidden = true; document.body.classList.remove('phone-on'); clearInterval(clockT); }
+  function hide() { if (!root) return; root.hidden = true; document.body.classList.remove('phone-on'); }
   function init() {
     G = window.WQ_GAME; if (!G) return;
     build();
