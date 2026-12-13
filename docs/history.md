@@ -85,3 +85,8 @@
 - Quests hub (`viewQuestHub`): big cards for Daily Quests, Bounties, Raid, Water Walk; sub pages get a ‹ Quests back bar. Bounties before Raid.
 - Journey (`viewJourney`): the arena (moved out of the HUD), stage strip, gear and relics, World Map (`paintMap`, `MAP_PTS`).
 - Apps (`viewApp`): Study, Flee! (+ `fleeExtras`: wins in a row, wall of wins, verse), Check-in (+ `valveChart`, 14 days), Scroll (`viewScrollApp`: library + favorites in `S.quotes`), Mailbox (`viewMail`; `ensureMail` sends a welcome letter, weekly reports, level/streak/world letters into `S.mail`). New save fields `S.mail`, `S.quotes`, `S.fleeLog` (defaults in hydrate and ensureMail). sw.js cache wq-v33.
+
+## Update 51 (mini-bosses, Urgent Quest, Armory bag)
+- Mini-boss at the end of every stage (not on Guardian stages, not while level-gated): `isMB`, `mbDue`, `mbType`, `mbName`, `mbDef`, `mbDamage`, `MB_HP`, `MB_TITLE`. State `S.idle.mbAt` (stage it blocks) and `S.idle.mbDown`. Idle damage, catch-up and quest bursts only wear it down to 1 HP; the road stops there until the Urgent Quest.
+- Urgent Quest tab (`#urgent`, `viewUrgent`, `urgentDone`, `urgSwap`, `URGENT` pool of 36 medium tasks, `S.urgent {n, sw, log}`). Pays a medium quest + 15 kills of Gold, relic parts and 3 Silver, then advances the stage. One task swap per mini-boss. Settings has a Mini-bosses on/off switch (`S.mbOff`).
+- Armory bag: weapons, armor and relics are small tiles grouped by rarity (`bagTile`, `bagSection`, `bagSel`, `bagOwn` "Owned only" filter). Tapping a tile opens its old full card underneath.
