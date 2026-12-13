@@ -440,7 +440,7 @@ var SPECIAL = {
   ledger: { id: 'ledger', realm: 'T', tier: 'a', text: 'Joseph’s Ledger: tick today’s Daily Reality Check row in your Life Report sheet.', mins: 5, why: 'Joseph kept good records and fed a nation. Your sheet, your numbers, every day.', xp: 15, gold: 15 },
   luke: { id: 'luke', realm: 'F', tier: 'a', text: 'Read Luke {n} (the Christmas countdown).', mins: 15, why: 'Your anchor: one chapter a day until Christmas.', xp: 20, gold: 20 },
   gate: { id: 'gate', realm: 'M', tier: 'a', text: '{gate}', mins: 5, why: 'Enter by the narrow gate (Matthew 7:13). One small real thing first, then the game is a reward, not an escape.', xp: 15, gold: 15 },
-  workout: { id: 'workout', realm: 'B', tier: 'a', text: '{challenge}', mins: 20, why: "Today's one exercise. Serious or goofy, the dice decide.", xp: 35, gold: 35 },
+  workout: { id: 'workout', realm: 'B', tier: 'a', text: '{challenge}', mins: 3, why: "Today's one little exercise. Serious or goofy, the dice decide.", xp: 35, gold: 35 },
   wboss: { id: 'wboss', realm: 'F', tier: 'x', text: '{wboss}', mins: 60, why: 'The World Boss is down to 1 HP. This real-life Final Strike conquers the world.', xp: 100, gold: 150 },
   revive: { id: 'revive', realm: 'F', tier: 'h', text: '{revive}', mins: 15, why: 'Your Knight has fallen. This brings him back to full HP, and idle battle starts again.', xp: 40, gold: 20 },
   scripture: { id: 'scripture', realm: 'F', tier: 'a', text: 'Scripture Memory: memorize today\'s verse and recite it out loud from memory.', mins: 10, why: 'Test yourself first: try it with the verse hidden, then reveal to check. 3 days in a row earns the Sword of the Spirit bonus.', xp: 30, gold: 30 }
@@ -1069,15 +1069,15 @@ var BODY_CHALLENGES = [
   'Core Siege: 4 rounds of a 20-second hollow hold plus 15 sit-ups, then Baby Shark Abs.',
   'Slow Mode: 3 sets of push-ups at 3 seconds down and 1 second up, plus 3 slow pull-ups each set. Then Baby Shark Abs.'
 ];
+// update 49: Wave asked for a little exercise each day, not a full workout. Small, quick, still serious or goofy.
 var BODY_ONE = [
-  'Serious: 4 sets of 12 slow push-ups, 3 seconds down every rep.', 'Serious: 5 sets of pull-ups, your max minus one each set.', 'Serious: 3 planks of 60 seconds.',
-  'Serious: 4 sets of 15 jump squats.', 'Serious: 50 push-ups total, as many sets as you need.', 'Serious: 3 sets of 10 Bulgarian split squats on each leg.',
-  'Serious: 4 sets of 10 chair dips.', 'Serious: 100 sit-ups, split however you like.', 'Serious: 3 sets of 8 pike push-ups.', 'Serious: 5 hollow holds of 30 seconds.',
-  'Serious: 4 sets of 12 lunges on each leg.', 'Serious: 3 wall sits of 45 seconds.', 'Serious: 3 sets of 10 slow negative pull-ups (5 seconds down).',
-  'Goofy: 30 dinosaur squats. Roar at the bottom of every one.', 'Goofy: 20 superhero push-ups. Say your hero name on each rep.', 'Goofy: bear-crawl across your room 6 times like a final boss.',
-  'Goofy: 50 jumping jacks while singing the Baby Shark chorus.', 'Goofy: 3 crab-walk races of 30 seconds against your own record.', 'Goofy: 20 frog jumps. Ribbit required.',
-  'Goofy: 15 air-guitar burpees. Shred a solo at the top of every one.', 'Goofy: 40 mountain climbers narrated like a sports commentator.', 'Goofy: 2 minutes of penguin-waddle squats.',
-  'Goofy: 25 Jericho push-ups. Shout on the last one and watch the walls fall.', 'Goofy: 30 sumo squats with a sumo stomp and a battle cry.'
+  'Serious: 10 push-ups.', 'Serious: 20 bodyweight squats.', 'Serious: a 30-second plank.', 'Serious: 3 pull-ups (or 3 slow negatives).',
+  'Serious: 10 lunges on each leg.', 'Serious: 15 sit-ups.', 'Serious: a 30-second wall sit.', 'Serious: 10 chair dips.',
+  'Serious: 20 calf raises.', 'Serious: 2 minutes of stretching: hamstrings, hips, shoulders.', 'Serious: a 20-second hollow hold.', 'Serious: 10 glute bridges.',
+  'Goofy: 10 dinosaur squats. Roar at the bottom of every one.', 'Goofy: 5 superhero push-ups. Say your hero name on each rep.', 'Goofy: bear-crawl across your room twice like a final boss.',
+  'Goofy: 20 jumping jacks while singing a worship chorus.', 'Goofy: 10 frog jumps. Ribbit required.', 'Goofy: 5 air-guitar burpees. Shred a solo at the top.',
+  'Goofy: 20 mountain climbers narrated like a sports commentator.', 'Goofy: 30 seconds of penguin-waddle squats.', 'Goofy: 7 Jericho push-ups. Shout on the last one.',
+  'Goofy: 10 sumo squats with a sumo stomp and a battle cry.'
 ];
 /* update 22: The Gate of Play. Before any gaming or scrolling, one small real thing first, from any class.
    Each entry: [class, action]. Your own gate quests (S.gateMine) join the pool. */
@@ -4014,7 +4014,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
+  var tabs = [['today', 'Quests', ''], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['boss', 'Raid', bossBadge], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -4117,7 +4117,7 @@ function viewToday() {
     '<li>Miss a day and you lose that day’s chest, your streak resets, and the weekly boss counter-attacks (heals a phase, or drains 15 G if it has none to heal).</li>' +
     '<li>A shield keeps the streak alive but not the chest. You earn one every 7-day streak (max 2) or buy one in the shop.</li>' +
     '<li>One free reroll a day. After that each reroll costs ' + REROLL_COST + ' G.</li>' +
-    '<li>Quests with steps (big builds and chains) pay out as you tick each step. The Body anchor is a new calisthenics challenge every day.</li>' +
+    '<li>Quests with steps (big builds and chains) pay out as you tick each step. The Body anchor is one little exercise every day.</li>' +
     '<li>Every quest you claim sends your Knight against the weekly boss. Each realm has its own attack. Claims during Golden Hour (4 to 7 PM), the quest that clears the day, and a Sword of the Spirit scripture day are critical hits.</li>' +
     '<li>Goofy music quests are 5 minutes and pay bonus Gold.</li>' +
     '<li>Realms are classes: Paladin (Faith), Brawler (Body), Tech (Mind), Engineer (Craft), Medic (Kindness), Merchant (Treasury). Some missions only spawn on weekends.</li>' +
