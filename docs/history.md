@@ -90,3 +90,12 @@
 - Mini-boss at the end of every stage (not on Guardian stages, not while level-gated): `isMB`, `mbDue`, `mbType`, `mbName`, `mbDef`, `mbDamage`, `MB_HP`, `MB_TITLE`. State `S.idle.mbAt` (stage it blocks) and `S.idle.mbDown`. Idle damage, catch-up and quest bursts only wear it down to 1 HP; the road stops there until the Urgent Quest.
 - Urgent Quest tab (`#urgent`, `viewUrgent`, `urgentDone`, `urgSwap`, `URGENT` pool of 36 medium tasks, `S.urgent {n, sw, log}`). Pays a medium quest + 15 kills of Gold, relic parts and 3 Silver, then advances the stage. One task swap per mini-boss. Settings has a Mini-bosses on/off switch (`S.mbOff`).
 - Armory bag: weapons, armor and relics are small tiles grouped by rarity (`bagTile`, `bagSection`, `bagSel`, `bagOwn` "Owned only" filter). Tapping a tile opens its old full card underneath.
+
+## Update 52 (battle loadout, painted camp, polish)
+- Journey loadout under the arena: `gearPanel` (weapon frame, 5 armor slots with empty-slot silhouettes `SLOT_PAL`, 3 relic orbs, stats). Slots jump to the right Armory tab (`gotoarm`).
+- Weapons sit in the Knight's fist: `handOf(sprite)` finds the front fist on any outfit; the arena pivots the weapon there (`kHand`).
+- Camp and World Map are Wave's Gemini painting, pixelated with Codixel: `tools/camp/` (source, PNGs, `pixelate.js`, `extend_sky.js`), packed by `tools/build_camp_art.py` into `js/camp_art.js` (`WQ_CAMP`). `paintCamp`/`paintMap` draw it (code-drawn `paintCampCode`/`paintMapCode` stay as fallback). Banner spots `CAMP_SPOTS_ART`, map label spots `MAP_ART`, flags `MAP_FLAG`.
+- Camp: Today ring + 7-day strip moved above the scene (`campWidgets('today')`); bigger event tiles in a row; "Xmas" label is now "Cmas".
+- World progress moved from the Raid tab into Journey under the map (`worldProgress`), with the Bestiary.
+- Shop: 1-Hour Gaming Pass (`gaming60`, 75 G, 1 a day, `mins`); Your passes are icon tiles with Use buttons (`.ptile`).
+- Mini-bosses now use the HD foe art with a red tint (`hdOf` `mb:` ids).

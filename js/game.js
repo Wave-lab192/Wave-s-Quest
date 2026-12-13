@@ -672,6 +672,7 @@ function bossIdFor(wk) { var n = Math.round((parse(wk) - parse('2026-12-07')) / 
 
 var SHOP = [
   { id: 'gaming', name: '30-Minute Gaming Pass', desc: '30 minutes of Pixel Gun 3D or any game, guilt-free.', price: 40, limit: { d: 3 }, icon: 'bolt', kind: 'token' },
+  { id: 'gaming60', name: '1-Hour Gaming Pass', desc: 'A full hour of Pixel Gun 3D or any game, guilt-free.', price: 75, limit: { d: 1 }, icon: 'bolt', kind: 'token', mins: 60 },
   { id: 'scroll', name: '30-Minute Late-Night Scrolling Pass', desc: '30 minutes of scrolling after dark, on purpose.', price: 50, limit: { d: 2 }, icon: 'moon', kind: 'token' },
   { id: 'treat', name: '7-Eleven Snack or Drink Run', desc: 'One treat run, guilt-free.', price: 80, limit: { d: 1 }, icon: 'star', kind: 'token' },
   { id: 'shield', name: 'Streak Freeze Shield', desc: 'Protects your streak from one missed day (the chest is still lost).', price: 100, icon: 'shield', kind: 'instant' },
@@ -1533,9 +1534,9 @@ function useToken(id) {
   }
   undoSnap = JSON.stringify(S);
   S.inv[id]--;
-  if (id === 'gaming' || id === 'scroll') {
+  if (id === 'gaming' || id === 'scroll' || id === 'gaming60') {
     var now = Date.now(), base = Math.max(now, S.active[id] || 0);
-    S.active[id] = base + 30 * 60000;
+    S.active[id] = base + (it.mins || 30) * 60000;
     log('Started: ' + it.name);
   } else log('Redeemed: ' + it.name);
   persist(); render(); toast('Enjoy it. ' + it.name + ' started.', true);
@@ -1644,6 +1645,18 @@ function mirrorRows(h) { var n = 0; h.forEach(function (r) { n = Math.max(n, r.l
 var KNIGHT64 = WQ_ART.KNIGHT64;
 var KNIGHT_ART = KNIGHT64.cape.rows;
 var _spr = {};
+/* update 52: find the Knight's front fist (the right-most solid pixels at chest-to-waist height) so the weapon sits in his hand on every outfit */
+var _hand = {};
+function handOf(spr) {
+  var key = spr && (spr._hk || (spr._hk = 'h' + Math.random())); if (_hand[key]) return _hand[key];
+  var best = { x: 45, y: 40 };
+  try {
+    var d = spr.getContext('2d').getImageData(0, 0, spr.width, spr.height).data, mx = -1, my = 0;
+    for (var y = 24; y <= 40; y++) for (var x = spr.width - 1; x > 30; x--) { if (d[(y * spr.width + x) * 4 + 3] > 100) { if (x > mx) { mx = x; my = y; } break; } }
+    if (mx > 0) { var ys = [], y2; for (y2 = 22; y2 <= 42; y2++) { var i = (y2 * spr.width + mx - 1) * 4; if (d[i + 3] > 100) ys.push(y2); } best = { x: mx - 2, y: ys.length ? Math.round((ys[0] + ys[ys.length - 1]) / 2) : my }; }
+  } catch (e) {}
+  return (_hand[key] = best);
+}
 function sprite(key, rows, pal, flat) {
   if (_spr[key]) return _spr[key];
   var c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; var g = c.getContext('2d');
@@ -1680,6 +1693,7 @@ function hdOf(b) {
   if (HD.boss[id]) return { s: HD.boss[id] };
   if ((m = /^wb:(\d+)/.exec(id))) return HD.wboss[+m[1] - 1] ? { s: HD.wboss[+m[1] - 1] } : null;
   if ((m = /^e:([a-z]+)(?::([a-z]+))?/.exec(id)) && HD.foe[m[1]]) return { s: HD.foe[m[1]], elite: m[2] };
+  if ((m = /^mb:([a-z]+)/.exec(id)) && HD.foe[m[1]]) return { s: HD.foe[m[1]], tint: '#c0142e' };
   return null;
 }
 /* update 25: every foe has its own attack move in the arena */
@@ -1807,7 +1821,7 @@ function dressKnight(hk, hs, base) {
 }
 function knightKey(L) { return 'k64:' + (S && S.armor ? ASLOTS.map(function (sl) { var id = S.armor.eq[sl]; return id ? (hdOn() ? id + ',' : aSet(id)) : '-'; }).join('') : '') + knightTier(L) + (L >= 5 ? 'c' : '') + (L >= 10 ? 'g' : '') + (L >= 15 ? 'x' : '') + (L >= 16 ? 'r' : '') + (L >= 20 ? 'd' : '') + (hdOn() ? 'hd' + hdKnightKey(L) : ''); }
 function knightSprite(L) { if (hdOn()) { var hk = hdKnightKey(L), hs = HD.knight[hk], base = sprite('hdk:' + hk, hs.rows, hs.pal, true); return /^c\d+$|^base$/.test(hk) ? dressKnight(hk, hs, base) : base; } var v = knightVariant(L); return sprite(knightKey(L), v.rows, knightPalFor(L, v), true); }
-function bossSprite(b) { var h = hdOf(b); if (h) return sprite('hd:' + b.id, h.s.rows, h.elite && ELITES[h.elite] ? tintPal(h.s.pal, ELITES[h.elite].pal.b, 0.35) : h.s.pal, true); return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
+function bossSprite(b) { var h = hdOf(b); if (h) return sprite('hd:' + b.id, h.s.rows, h.elite && ELITES[h.elite] ? tintPal(h.s.pal, ELITES[h.elite].pal.b, 0.35) : h.tint ? tintPal(h.s.pal, h.tint, 0.3) : h.s.pal, true); return b.map ? sprite('b:' + b.id, b.art, palFromMap(b.map, b.pal), true) : sprite('b:' + b.id, b.full ? b.art : mirrorRows(b.art), b.pal); }
 function eyesOnly(rows) { return rows.map(function (r) { return r.replace(/[^e]/g, '.'); }); }
 function bossEyes(b, fr) { if (hdOf(b)) return blankSprite(); if (fr && b.art2) return sprite('be2:' + b.id, eyesOnly(b.art2), b.pal, true); return sprite('be:' + b.id, eyesOnly(b.full ? b.art : mirrorRows(b.art)), b.pal, true); }
 function bossSprite2(b) { if (hdOf(b)) return bossSprite(b); return sprite('b2:' + b.id, b.art2, palFromMap(b.map, b.pal), true); }
@@ -1862,7 +1876,7 @@ function createArena(cv, o) {
   var ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
   var W = 320, H = 128, FOOT = 116, SC = 2, SZ = 64, KX = 36, BX = 220, bgB = BOSS_BY[o.bossId], L = o.level, rm = reduced();
   var disp = o.getTarget ? o.getTarget() : { key: 'boss', def: bgB, hp: o.bHp, hud: o.hud, won: o.won, escaped: o.escaped }, boss = disp.def;
-  var kS = knightSprite(L), bS = bossSprite(boss), kW = silhouette(knightKey(L), kS, '#fff'), bW = silhouette('b:' + boss.id, bS, '#fff');
+  var kS = knightSprite(L), kHand = handOf(kS), bS = bossSprite(boss), kW = silhouette(knightKey(L), kS, '#fff'), bW = silhouette('b:' + boss.id, bS, '#fff');
   var wSling = !!(S.weapons && WBY[S.weapons.eq].type === 'sling'), SWING_LEN = wSling ? 0.6 : 0.35, swingT = 1.2, swingA = -1, skillT = {}, appear = 0, busyUntil = 0, wSpr = weaponSprite(S.weapons ? S.weapons.eq : 'w1'), wFlame = S.weapons && WBY[S.weapons.eq].id === 'w12';
   var t = 0, last = 0, raf = 0, dead = false;
   var kHp = o.kHp, bHp = o.bHp, kT = kHp, bT = bHp;
@@ -1993,11 +2007,11 @@ function createArena(cv, o) {
     if (flashK > 0) { ctx.globalAlpha = Math.min(1, flashK * 5); ctx.drawImage(kW, x, y, SZ, SZ); ctx.globalAlpha = 1; }
     if (L >= 25 && !hdOn()) { ctx.fillStyle = '#ffd54a'; ctx.fillRect(x + 25, y + 2 + bob, 15, 3); ctx.fillRect(x + 25, y - 2 + bob, 3, 4); ctx.fillRect(x + 31, y - 4 + bob, 3, 6); ctx.fillRect(x + 37, y - 2 + bob, 3, 4); }
     // equipped weapon in hand, 4-frame swing
-    var isSling = wSling, hx = x + 45, hy = y + 40 + bob, ang = 0.35 + (rm ? 0 : Math.sin(t * (isSling ? 3.2 : 2)) * (isSling ? 0.28 : 0.06));
+    var isSling = wSling, hx = x + kHand.x, hy = y + kHand.y + bob, ang = 0.35 + (rm ? 0 : Math.sin(t * (isSling ? 3.2 : 2)) * (isSling ? 0.28 : 0.06));
     if (swingA >= 0 && swingA < SWING_LEN) ang = isSling ? (swingA < 0.45 ? -0.6 + swingA / 0.45 * Math.PI * 4 : 1.25) : [-0.9, -1.3, 1.5, 0.8][Math.min(3, Math.floor(swingA / 0.0875))];
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
     if (L >= 10 || wFlame) { ctx.shadowColor = wFlame ? '#ff7a2b' : '#7fe9ff'; ctx.shadowBlur = rm ? 4 : 7 + Math.sin(t * 5) * 3; }
-    ctx.drawImage(wSpr, -8, -40, 16, 44); ctx.restore();
+    ctx.drawImage(wSpr, -8, isSling ? -40 : -32, 16, 44); ctx.restore();
     if (!rm && wFlame && Math.random() < 0.4) parts.push({ x: hx + Math.sin(ang) * 20 + rnd(-3, 3), y: hy - Math.cos(ang) * 20, vx: rnd(-4, 4), vy: -20, life: 0.4, max: 0.4, col: Math.random() < 0.5 ? '#ff7a2b' : '#ffd54a', sz: 2, g: 0 });
     relicOrbs(x, y, false);
   }
@@ -2636,6 +2650,13 @@ function proclaimJubilee() {
   S.jubilee = jubN() + 1; S.world = { n: 1 }; ensureIdle(); S.idle.stage = 1; S.idle.kills = 0; S.idle.wbReady = false; spawnEnemy();
   log('Proclaimed the Year of Jubilee ' + S.jubilee + '. The march begins again in Egypt.'); addProof('Conquered all 6 worlds and proclaimed Jubilee ' + S.jubilee);
   persist(); render(); showText('YEAR OF JUBILEE ' + S.jubilee + '!', 'The ram’s horn sounds. Your Knight returns to Egypt with every piece of gear and a new Jubilee star. Quests now pay +' + S.jubilee * 10 + '% XP and Gold.');
+}
+/* update 52: the world progress bar lives under the World Map in Journey (it used to sit in the Raid tab) */
+function worldProgress() {
+  var n = worldN(), I = ensureIdle(), pc = Math.min(100, Math.round((I.stage - 1 + I.kills / KILLS_PER_STAGE) / wLen() * 100));
+  return '<div class="wprog"><div class="wp-h"><b>' + esc(WORLDS[n - 1].name) + '</b><span>Stage ' + I.stage + ' / ' + wLen() + ' · ' + pc + '%</span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '" aria-label="World progress"><i style="width:' + pc + '%"></i></div>' +
+    '<div class="wp-steps">' + WORLDS.map(function (w, i) { var st = i + 1 < n ? 'done' : i + 1 === n ? 'here' : 'next'; return '<span class="' + st + '" title="' + esc(w.name) + (st === 'done' ? ': conquered' : st === 'here' ? ': ' + w.sub : ': ' + wLen(i + 1) + ' stages') + '">' + (st === 'done' ? '✓' : i + 1) + '</span>'; }).join('') + '</div>' +
+    '<p class="sub" style="font-size:12px;margin-top:8px">Your Knight marches through every stage by himself (50 enemies each). A mini-boss guards the end of each stage, and the World Boss, ' + esc(WBOSS[n - 1].name) + ', waits at the last one: wear it down in battle, then finish it with a real-life Final Strike quest.</p></div>' + jubileePanel();
 }
 function worldMap() {
   var n = worldN(), I = ensureIdle(), pc = Math.min(100, Math.round((I.stage - 1 + I.kills / KILLS_PER_STAGE) / wLen() * 100));
@@ -3371,7 +3392,7 @@ function acceptAdventCatch() {
   var n = adventCatchStars(); if (!S.advent) S.advent = { got: 0 };
   S.advent.bonus = (S.advent.bonus || 0) + n; S.advent.catchDone = 1;
   log('Christmas Pass catch-up: +' + n + ' stars'); persist(); closeOv(); render();
-  if (n) { toast('+' + n + '★ added to your Christmas Pass! Open Xmas to claim tiers.', true); beep(3); }
+  if (n) { toast('+' + n + '★ added to your Christmas Pass! Open Cmas to claim tiers.', true); beep(3); }
   setTimeout(function () { if (loginState().ready && $('#ov').hidden) showLogin(); }, 600);
 }
 function adventPanel() {
@@ -3520,7 +3541,7 @@ function trayHtml() {
   };
   // update 47: Study, Flee, Check-in, Scroll and Life moved to the phone home screen (js/phone.js)
   return '<div class="tray" style="--n:6" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
-    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + '</div>';
+    (adventOn() ? btn('advent', 'star', 'Cmas', d.advent) : '') + '</div>';
 }
 function trayBody(k) {
   if (k === 'chest') {
@@ -3544,6 +3565,31 @@ function showTray(k) {
   ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
 }
 /* the gear you wear, on the HUD: tap it to jump to the Armory */
+
+/* update 52: the battle loadout under the arena. Weapon in a big frame, five armor slots, three relic orbs and the numbers that matter. */
+var SLOT_PAL = { o: '#2a2f45', '2': '#3b4260', '3': '#4a5275', '4': '#5c668c', '5': '#6c77a0', k: '#3b4260' };
+function gearPanel() {
+  if (!S.weapons || !WBY[S.weapons.eq]) return '';
+  var A = ensureArmor(), w = WBY[S.weapons.eq], wl = weaponLv(w.id), t = WTIER[w.tier], b = buffs(), sc = setCounts(), best = null;
+  Object.keys(sc).forEach(function (k) { if (R[k] && (!best || sc[k] > sc[best])) best = k; });
+  var dot = armDots(), wd = dot.w ? '<i class="rdot" aria-label="upgrade ready"></i>' : '';
+  var weap = '<button class="lo-w" style="--wt:' + t.col + '" data-act="gotoarm" data-t="w" aria-label="Weapon: ' + esc(w.name) + '. Open weapons.">' + wd +
+    '<span class="lo-wf">' + weapCanvas(w.id, true) + '</span><span class="lo-wt"><small style="color:' + t.col + '">' + t.label + ' · ' + R[w.el].klass + '</small><b>' + esc(w.name) + (wl > 1 ? ' <em>+' + (wl - 1) + '</em>' : '') + '</b><span class="lo-st">' + R[w.el].klass + ' stance' + (fullStance() ? ' · FULL' : '') + '</span></span></button>';
+  var armor = ASLOTS.map(function (sl) {
+    var id = A.eq[sl], on = id && A.own[id], wr = on ? wearOf(id) : 0, col = on ? WTIER[aRar(id)].col : 'var(--line)';
+    return '<button class="lo-a' + (on ? '' : ' empty') + (on && awakeOf(id) ? ' awake' : '') + '" style="--wt:' + col + '" data-act="gotoarm" data-t="a" data-s="' + sl + '" title="' + (on ? esc(aName(id)) : 'No ' + ANOUN[sl] + ': tap to choose') + '" aria-label="' + ASLOT_LABEL[sl] + ': ' + (on ? esc(aName(id)) : 'empty') + '">' +
+      (on ? armorIcon(id, 'ico') : pixSvg('slot:' + sl, ARMOR_ICONS[sl], SLOT_PAL, 'ico')) + (on && A.own[id] > 1 ? '<span class="bt-n">+' + (A.own[id] - 1) + '</span>' : '') + (wr ? '<i class="dn">' + wr + '</i>' : '') + '<small>' + (sl === 'breastplate' ? 'Chest' : ANOUN[sl]) + '</small></button>';
+  }).join('');
+  var relics = [0, 1, 2].map(function (i) {
+    var id = S.equip[i], r = id && RBY[id];
+    if (r && isComplete(id)) return '<button class="lo-r filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
+    return '<button class="lo-r" data-act="slot" data-i="' + i + '" title="Empty relic slot" aria-label="Equip relic slot ' + (i + 1) + '"><span class="plus">+</span></button>';
+  }).join('');
+  var stats = [['⚔', idleDps().toFixed(1), 'dmg/s'], ['❤', kmax(), 'max HP'], ['🛡', '-' + Math.round(Math.min(0.6, b.dmgRed) * 100) + '%', 'dmg taken'], ['✦', best ? R[best].klass + ' ' + sc[best] + '/3' : 'no set', 'armor set']]
+    .map(function (x) { return '<span><i>' + x[0] + '</i><b>' + esc(String(x[1])) + '</b><small>' + x[2] + '</small></span>'; }).join('');
+  return '<div class="lo"><div class="lo-top">' + weap + '<div class="lo-stats">' + stats + '</div></div>' +
+    '<div class="lo-row"><span class="lo-lb">Armor</span><div class="lo-arm">' + armor + '</div><span class="lo-lb">Relics</span><div class="lo-rel">' + relics + '</div></div></div>';
+}
 function gearStrip() {
   if (!S.weapons || !WBY[S.weapons.eq]) return '';
   var A = ensureArmor(), w = WBY[S.weapons.eq];
@@ -4166,8 +4212,7 @@ function viewBoss() {
   var idx0 = (weekdayOf(todayStr()) + 6) % 7, dl = Math.max(0, 4 - idx0);
   var early = b.status === 'active' ? (dl > 0 ? 'Defeat it today for +' + (20 * dl) + '% parts in the boss chest. The bonus drops by 20% each day, and is gone from Friday.' : 'The early bonus is gone. Defeat it before Friday next week for extra parts.') : '';
   var tr = RBY[boss.trophy], owned = !!S.trophies[boss.id];
-  return worldMap() + safePanel(bestiary) +
-    '<section class="panel"><div class="sec-head"><h2>Raid boss ' + (BOSSES.indexOf(boss) + 1) + ' of ' + BOSSES.length + '</h2>' + status + '</div>' +
+  return '<section class="panel"><div class="sec-head"><h2>Raid boss ' + (BOSSES.indexOf(boss) + 1) + ' of ' + BOSSES.length + '</h2>' + status + '</div>' +
     '<p class="boss-name" style="margin-top:10px">' + esc(boss.name) + '</p><p class="sub" style="color:var(--ink);margin-top:2px;font-weight:600">' + esc(boss.title) + '</p>' +
     '<p class="sub" style="color:var(--muted);margin-top:6px">' + esc(boss.lore) + '</p>' +
     '<div class="chips" style="margin-top:10px"><span class="sub" style="color:var(--muted);font-size:13px;align-self:center">Weak to:</span>' + boss.weak.map(realmChip).join('') + '</div>' +
@@ -4341,17 +4386,17 @@ function viewShop() {
       '<div><button class="btn goldbtn" data-act="buy" data-id="' + it.id + '"' + (S.gold < price || blocked ? ' disabled' : '') + '>' + goldSvg() + price + ' G</button></div></div>';
   }).join('');
   var inv = SHOP.filter(function (it) { return it.kind === 'token' && (S.inv[it.id] > 0 || (S.active[it.id] && S.active[it.id] > Date.now())); }).map(function (it) {
-    var act = S.active[it.id] && S.active[it.id] > Date.now() ? '<span class="chip">Active · ' + timeLeft(S.active[it.id]) + ' min left</span>' : '';
-    return '<div class="item"><div><div class="t">' + esc(it.name) + ' × ' + (S.inv[it.id] || 0) + '</div><div class="meta">' + act + '</div></div>' +
-      (S.inv[it.id] > 0 ? '<button class="btn small" data-act="use" data-id="' + it.id + '">Use</button>' : '<span></span>') + '</div>';
+    var on = S.active[it.id] && S.active[it.id] > Date.now(), n = S.inv[it.id] || 0, short = it.name.replace(/ Pass$/, '').replace('Late-Night ', '');
+    return '<div class="ptile' + (on ? ' on' : '') + '" title="' + esc(it.name + ': ' + it.desc) + '"><span class="pt-ic">' + icon(it.icon) + (n ? '<i class="pt-n">×' + n + '</i>' : '') + '</span><b>' + esc(short) + '</b>' +
+      (on ? '<span class="pt-on">▶ ' + timeLeft(S.active[it.id]) + ' min left</span>' : '') + (n ? '<button class="btn small" data-act="use" data-id="' + it.id + '">' + (on ? '+ Add time' : '▶ Use') + '</button>' : '') + '</div>';
   }).join('');
   var perks = [];
-  if (S.skips > 0) perks.push('<div class="item"><div><div class="t">Skip tokens × ' + S.skips + '</div><div class="meta"><span>Use the Skip button on any non-anchor quest on the Today tab.</span></div></div><span></span></div>');
+  if (S.skips > 0) perks.push('<a class="ptile" href="#today" title="Use the Skip button on any non-anchor quest on the Today tab."><span class="pt-ic">' + icon('key') + '<i class="pt-n">×' + S.skips + '</i></span><b>Skip token</b><span class="btn small ghost">Go to quests</span></a>');
   var disc = buffs().disc ? '<p class="sub" style="color:var(--good);font-weight:600;font-size:13px;margin-top:6px">Relic discount active: -' + Math.round(buffs().disc * 100) + '% on all prices.</p>' : '';
   return '<section class="panel"><div class="sec-head"><h2>Black Market</h2><span class="stat gold">' + goldSvg() + S.gold + ' G</span></div>' +
     '<p style="color:var(--muted);font-size:13px;margin-top:8px">Spend Gold on real-life privileges and boosts. These run on the honor system, so use them when you really use them. Daily limits keep the passes meaningful.</p>' + disc +
     '<div class="shop" style="margin-top:12px">' + items + '</div></section>' +
-    '<section class="panel"><div class="sec-head"><h2>Your passes</h2></div><div class="list" style="margin-top:10px">' + (inv || perks.length ? inv + perks.join('') : '<p class="empty">No passes yet. Buy one above, or equip a relic that grants weekly tokens.</p>') + '</div></section>';
+    '<section class="panel"><div class="sec-head"><h2>Your passes</h2></div><div class="list" style="margin-top:10px">' + (inv || perks.length ? '<div class="ptiles">' + inv + perks.join('') + '</div>' : '<p class="empty">No passes yet. Buy one above, or equip a relic that grants weekly tokens.</p>') + '</div></section>';
 }
 function viewStats() {
   var t = todayStr();
@@ -5102,7 +5147,18 @@ function backBar(href, label, title) { return '<div class="backbar"><a class="ba
 /* the camp scene, drawn in code (320 x 220), one painting per time of day */
 var CAMP_CACHE = {};
 function campMode() { var h = new Date().getHours(); return h < 6 || h >= 19 ? 'night' : h < 8 ? 'dawn' : h >= 17 ? 'dusk' : 'day'; }
+/* update 52: the camp is Wave's Gemini painting turned into pixel art with Codixel (js/camp_art.js). The code-drawn camp below stays as a fallback. */
+var CAMP_IMG = {};
+function artImg(k, cb) {
+  if (!window.WQ_CAMP || !window.WQ_CAMP[k]) return null;
+  var im = CAMP_IMG[k]; if (!im) { im = CAMP_IMG[k] = new Image(); im.src = window.WQ_CAMP[k]; }
+  if (!im.complete || !im.naturalWidth) { im.onload = cb; return null; } return im;
+}
 function paintCamp(cv) {
+  if (window.WQ_CAMP) { var im = artImg(campMode(), function () { var c2 = document.getElementById('campCv'); if (c2) paintCamp(c2); }); if (im) { var g0 = cv.getContext('2d'); g0.imageSmoothingEnabled = false; g0.drawImage(im, 0, 0); } return; }
+  paintCampCode(cv);
+}
+function paintCampCode(cv) {
   var mode = campMode(), g = cv.getContext('2d');
   if (CAMP_CACHE[mode]) { g.drawImage(CAMP_CACHE[mode], 0, 0); return; }
   var W = 320, H = 220, HZ = 96, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -5155,13 +5211,15 @@ function paintCamp(cv) {
   CAMP_CACHE[mode] = c; g.drawImage(c, 0, 0);
 }
 // [tab or action, label, left %, top %]
+// update 52: banner spots on the painted camp (320 x 144)
+var CAMP_SPOTS_ART = [['study', 'Study', 11, 64], ['life', 'Life', 51, 46], ['flee', 'Flee!', 87, 46], ['mail', 'Mailbox', 70, 64], ['valve', 'Check-in', 27, 86], ['scroll', 'Scroll', 51, 93], ['games', 'Games', 87, 87]];
 var CAMP_SPOTS = [['study', 'Study', 30, 36], ['life', 'Life', 52, 26], ['flee', 'Flee!', 86, 15], ['mail', 'Mailbox', 76, 41], ['valve', 'Check-in', 29, 63], ['scroll', 'Scroll', 52, 72], ['games', 'Games', 82, 65]];
 function campSpotDot(k) {
   var d = trayDots();
   if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'flee') return !!S.urge; if (k === 'life') return d.life; if (k === 'mail') return mailUnread();
   return false;
 }
-function campWidgets() {
+function campWidgets(part) {
   var t = todayStr(), day = ensureDay(t), n = day.board.length, dn = day.done.length, v = verseFor(t);
   var R0 = 26, C0 = 2 * Math.PI * R0, f = n ? dn / n : 0;
   var ring = '<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + R0 + '" class="rg-bg"/><circle cx="32" cy="32" r="' + R0 + '" class="rg-fg" stroke-dasharray="' + (C0 * f).toFixed(1) + ' ' + C0.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
@@ -5169,8 +5227,8 @@ function campWidgets() {
   var st = S.store || {}, save = st.goal && st.target ? '<a class="panel cw-save" href="#today"><div class="cw-h">' + icon('coin') + '<b>Storehouse</b><span>' + esc(st.goal) + '</span></div><div class="bar"><i style="width:' + storePct() + '%"></i></div><p class="cw-s">' + baht(st.saved) + ' of ' + baht(st.target) + ' · ' + storePct() + '%</p></a>' : '';
   var wk = mondayOf(t), raidDays = 7 - Math.round((parse(t) - parse(wk)) / 86400000), now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
   var md = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  if (part === 'today') return '<section class="panel cw-today"><a class="cw-ring" href="#today">' + ring + '<span><b>' + dn + '</b>/' + n + '</span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>';
   return '<div class="camp-w">' +
-    '<section class="panel cw-today"><a class="cw-ring" href="#today">' + ring + '<span><b>' + dn + '</b>/' + n + '</span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>' +
     '<section class="panel cw-verse"><p class="cw-k">Memory verse · ' + esc(v[0]) + '</p><p class="vtxt" id="vtxt"' + (verseShown ? '' : ' hidden') + '>' + esc(v[1]) + '</p><button class="btn ghost small" data-act="verse" aria-expanded="' + verseShown + '" aria-controls="vtxt">' + (verseShown ? 'Hide verse' : 'Reveal verse') + '</button></section>' +
     save +
     '<section class="panel cw-cd"><p class="cw-k">Timers</p><div class="cds">' +
@@ -5180,11 +5238,11 @@ function campWidgets() {
     '<a href="#brave"><span>Water Walk</span><b>' + walkLeft() + ' left · ' + md + 'd</b></a></div></section></div>';
 }
 function viewCamp() {
-  var spots = CAMP_SPOTS.map(function (s) {
+  var spots = (window.WQ_CAMP ? CAMP_SPOTS_ART : CAMP_SPOTS).map(function (s) {
     var dot = campSpotDot(s[0]), href = s[0] === 'life' ? '' : ' href="#' + s[0] + '"';
     return '<a class="banner"' + href + (s[0] === 'life' ? ' data-act="life" role="button" tabindex="0"' : '') + ' style="left:' + s[2] + '%;top:' + s[3] + '%"><span>' + esc(s[1]) + '</span>' + (dot ? '<i class="rdot">' + (typeof dot === 'number' && dot > 1 ? dot : '') + '</i>' : '') + '</a>';
   }).join('');
-  return '<section class="camp"><canvas id="campCv" width="320" height="220" role="img" aria-label="Your camp: the Tabernacle, tents, a well, a campfire, a watchtower and a sheep pen"></canvas>' +
+  return campWidgets('today') + '<section class="camp' + (window.WQ_CAMP ? ' art' : '') + '"><canvas id="campCv" width="320" height="' + (window.WQ_CAMP ? 144 : 220) + '" role="img" aria-label="Your camp: the Tabernacle, tents, a well, a campfire, a watchtower and a sheep pen"></canvas>' +
     '<div class="camp-ev">' + trayHtml() + '</div>' + spots + '</section>' + campWidgets();
 }
 function viewQuestHub() {
@@ -5202,7 +5260,19 @@ function viewQuestHub() {
 }
 /* the world map: six lands along one road */
 var MAP_PTS = [[52, 172], [150, 138], [256, 170], [264, 96], [160, 70], [62, 40]];
+// update 52: where each land sits on the painted map (320 x 88): x, label y
+var MAP_ART = [[58, 47], [150, 77], [280, 80], [286, 56], [172, 44], [122, 20]], MAP_FLAG = [[66, 60], [158, 52], [250, 60], [282, 26], [188, 22], [86, 14]], MAP_H = 88;
+function mapArt() { return !!(window.WQ_CAMP && window.WQ_CAMP.map); }
 function paintMap(cv) {
+  if (mapArt()) {
+    var im = artImg('map', function () { var c2 = document.getElementById('mapCv'); if (c2) paintMap(c2); }); if (!im) return;
+    var g = cv.getContext('2d'), n = worldN(), done = S.world && S.world.done; g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0);
+    if (!done && n > 1) { var cp = MAP_FLAG[n - 1]; g.fillStyle = '#3a2418'; g.fillRect(cp[0], cp[1], 1, 12); g.fillStyle = '#d83a3a'; g.fillRect(cp[0] + 1, cp[1], 7, 4); g.fillStyle = '#ffd23d'; g.fillRect(cp[0] + 1, cp[1], 2, 1); }
+    return;
+  }
+  paintMapCode(cv);
+}
+function paintMapCode(cv) {
   var x = cv.getContext('2d'), W = 320, H = 210, n = worldN(), done = S.world && S.world.done;
   var R = function (a, b, w, h, c) { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
   R(0, 0, W, H, '#d8c08a'); for (var y = 0; y < H; y += 3) for (var a = (y % 2) * 3; a < W; a += 7) R(a, y, 1, 1, '#c8aa72');
@@ -5227,10 +5297,11 @@ function paintMap(cv) {
 function viewJourney() {
   var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp), n = worldN(), done = S.world && S.world.done, I = S.idle || {};
   var arena = '<div class="arena-panel hud-arena"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(idleTarget().name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></div>';
-  var labels = MAP_PTS.map(function (p, i) { var c = i + 1 < n || done ? 'done' : i + 1 === n ? 'now' : 'lock', w = WORLDS[i]; return '<span class="wm-l ' + c + '" style="left:' + (p[0] / 320 * 100).toFixed(1) + '%;top:' + ((p[1] + 6) / 210 * 100).toFixed(1) + '%"><b>' + (c === 'done' ? '✓ ' : c === 'lock' ? '🔒 ' : '⚔ ') + esc(w.name) + '</b>' + (c === 'now' ? '<small>Stage ' + (I.stage || 1) + ' / ' + wLen() + '</small>' : '') + '</span>'; }).join('');
-  return '<section class="panel jr">' + arena + stageStrip() + '<div class="loadout">' + safePanel(gearStrip) + '<div class="rslots" role="group" aria-label="Equipped relics"><span class="rl">Relics</span>' + [0, 1, 2].map(relicMini).join('') + '</div></div></section>' +
-    '<section class="panel"><div class="sec-head"><h2>World Map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ': ' + esc(WORLDS[n - 1].name) + ' · ' + esc(WORLDS[n - 1].sub) + '</span></div><div class="wmap"><canvas id="mapCv" width="320" height="210" role="img" aria-label="World map of the six lands"></canvas>' + labels + '</div>' +
-    '<p class="sub" style="font-size:12px;margin-top:8px">Your Knight marches on while you live your life. Beat the World Boss at the end of each land to move on.</p></section>';
+  var MP = mapArt() ? MAP_ART : MAP_PTS, MH = mapArt() ? MAP_H : 210;
+  var labels = MP.map(function (p, i) { var c = i + 1 < n || done ? 'done' : i + 1 === n ? 'now' : 'lock', w = WORLDS[i]; return '<span class="wm-l ' + c + '" style="left:' + (p[0] / 320 * 100).toFixed(1) + '%;top:' + (mapArt() ? p[1] / MH * 100 : (p[1] + 6) / 210 * 100).toFixed(1) + '%"><b>' + (c === 'done' ? '✓ ' : c === 'lock' ? '🔒 ' : '⚔ ') + esc(w.name) + '</b>' + (c === 'now' ? '<small>Stage ' + (I.stage || 1) + ' / ' + wLen() + '</small>' : '') + '</span>'; }).join('');
+  return '<section class="panel jr">' + arena + stageStrip() + safePanel(gearPanel) + '</section>' +
+    '<section class="panel"><div class="sec-head"><h2>World Map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ': ' + esc(WORLDS[n - 1].name) + ' · ' + esc(WORLDS[n - 1].sub) + '</span></div><div class="wmap' + (mapArt() ? ' art' : '') + '"><canvas id="mapCv" width="320" height="' + (mapArt() ? MAP_H : 210) + '" role="img" aria-label="World map of the six lands"></canvas>' + labels + '</div>' +
+    worldProgress() + '</section>' + safePanel(bestiary);
 }
 /* apps behind the camp banners */
 var FLEE_VERSES = [['1 Corinthians 10:13', 'God is faithful, who will not suffer you to be tempted above that ye are able; but will with the temptation also make a way to escape, that ye may be able to bear it.'],
@@ -5504,6 +5575,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'buy') buyItem(b.getAttribute('data-id'));
   else if (act === 'use') useToken(b.getAttribute('data-id'));
   else if (act === 'slot') showSlotPicker(+b.getAttribute('data-i'));
+  else if (act === 'gotoarm') { armTab = b.getAttribute('data-t'); if (b.getAttribute('data-s')) aSlotF = b.getAttribute('data-s'); location.hash = '#relics'; render(); window.scrollTo(0, 0); }
   else if (act === 'equipnew') {
     var rid = b.getAttribute('data-id'), empty = S.equip.indexOf(null);
     if (empty >= 0) equip(empty, rid); else showRelicSlotChoice(rid);
