@@ -667,3 +667,36 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .walk.done { opacity: .75; }
 /* update 41: New Horizon quest chip */
 .chip.hz { background: color-mix(in srgb, #f2c14e 30%, var(--panel)); }
+
+/* update 42: Wave's Room (js/home.js) and the Tabernacle OS bar */
+#home { position: fixed; inset: 0; z-index: 12; background: #141019; color: #f3efe6; display: flex; flex-direction: column; align-items: center; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#home[hidden] { display: none; }
+.hm-top { width: 100%; max-width: 1100px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; box-sizing: border-box; min-height: 64px; }
+.hm-ttl { display: flex; flex-direction: column; gap: 4px; }
+.hm-ttl b { font-family: 'Press Start 2P', monospace; font-size: 12px; color: #ffd36b; }
+.hm-ttl span { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #b9b2c8; }
+.hm-right { display: flex; align-items: center; gap: 10px; }
+.hm-gold { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffd36b; }
+.hm-knight { padding: 0; border: 2px solid #3a3346; background: #0d0b12; box-shadow: 2px 2px 0 #000; line-height: 0; cursor: pointer; }
+.hm-knight canvas { width: 160px; height: 64px; image-rendering: pixelated; }
+.hm-stage { position: relative; flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#hmCv { image-rendering: pixelated; image-rendering: crisp-edges; display: block; box-shadow: 0 6px 0 #000; cursor: pointer; touch-action: none; }
+.hm-bub { position: absolute; transform: translate(-50%, -100%); max-width: 240px; background: #fffdf5; color: #1d1a20; border: 2px solid #1d1a20; border-radius: 10px; padding: 7px 10px; font-size: 13px; line-height: 1.35; box-shadow: 2px 3px 0 rgba(0,0,0,.45); pointer-events: none; text-align: center; }
+.hm-bub .btn { pointer-events: auto; }
+@media (max-width: 600px) { .hm-bub { max-width: 190px; font-size: 12px; padding: 5px 8px; } .hm-opt { padding: 6px 10px; font-size: 12px; } .hm-knight canvas { width: 120px; height: 48px; } .hm-ttl b { font-size: 10px; } }
+.hm-bub::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 8px; height: 8px; background: #fffdf5; border-right: 2px solid #1d1a20; border-bottom: 2px solid #1d1a20; transform: translateX(-50%) rotate(45deg); }
+.hm-bub .btn { display: block; margin: 6px auto 0; font-size: 11px; padding: 5px 10px; }
+.hm-menu { position: absolute; inset: 0; }
+.hm-menu[hidden] { display: none; }
+.hm-mt, .hm-opt { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+.hm-mt { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #ffd36b; background: #1d1a20; border: 2px solid #ffd36b; padding: 6px 8px; border-radius: 4px; pointer-events: none; }
+.hm-opt { background: #f3f8ff; color: #10131c; border: 2px solid #10131c; border-radius: 999px; padding: 8px 13px; font-weight: 700; font-size: 13px; box-shadow: 2px 3px 0 rgba(0,0,0,.5); cursor: pointer; animation: hmPop .16s ease-out both; }
+.hm-opt:hover, .hm-opt:focus-visible { background: #ffe28a; }
+@keyframes hmPop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.hm-status { width: 100%; max-width: 1100px; min-height: 52px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; font-size: 13px; color: #d9d3e6; flex-wrap: wrap; }
+.hm-doing b { color: #ffd36b; }
+.hm-play { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #ff9a8a; }
+#osbar { position: sticky; top: 0; z-index: 11; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: #1d1a20; color: #ffd36b; border-bottom: 3px solid #000; }
+#osbar[hidden] { display: none; }
+.os-logo { font-family: 'Press Start 2P', monospace; font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .hm-opt { animation: none; } }
