@@ -2588,6 +2588,7 @@ function arenaTopHtml() {
   if (k.camp) return head + '<b>🏕️ Camping</b><span>Resting to 50% HP</span>';
   if (isWB()) return head + '<b>' + esc(WBOSS[n - 1].name) + '</b><span>' + (I.wbReady ? 'Final Strike ready!' : 'Wear it down') + '</span>';
   var l1 = 'Stage ' + I.stage + ' / ' + wLen();
+  if (isMB()) return head + '<b>' + l1 + '</b><span class="g">👑 Mini-boss' + (I.mbDown ? ': do your Urgent Quest!' : ' fight') + '</span>';
   if (I.guard) return head + '<b>' + l1 + '</b><span class="g">🐍 Guardian fight</span>';
   var el = I.elite && ELITES[I.elite];
   return head + '<b>' + l1 + '</b><span>' + (el ? el.icon + ' ' + el.label + ' · ' : '') + 'Enemy ' + Math.min(KILLS_PER_STAGE, I.kills + 1) + ' / ' + KILLS_PER_STAGE + '</span>';
@@ -2729,7 +2730,8 @@ function stageStrip() {
   p.forEach(function (e, i) { if (e) { marks += '<span class="sx' + (i < I.kills ? ' gone' : '') + '" style="left:' + (i / (KILLS_PER_STAGE - 1) * 100).toFixed(1) + '%" title="' + ELITES[e].label + ' elite">' + ELITES[e].icon + '</span>'; if (i >= I.kills && nxt < 0) nxt = i; } });
   if (isGuardStage()) { marks += '<span class="sx g" style="left:100%" title="Guardian">🐍</span>'; }
   var txt;
-  if (I.guard) txt = '<b>Guardian!</b> ' + esc(ENEMY_TYPES[I.etype]) + ' · weak to ' + R[EWEAK[I.etype] || 'F'].klass;
+  if (isMB()) txt = '<b>👑 Mini-boss!</b> ' + esc(mbName()) + (I.mbDown ? ' is on its knees. <a href="#urgent">Finish it with your Urgent Quest</a>' : ' · wear it down, or beat it now with your <a href="#urgent">Urgent Quest</a>');
+  else if (I.guard) txt = '<b>Guardian!</b> ' + esc(ENEMY_TYPES[I.etype]) + ' · weak to ' + R[EWEAK[I.etype] || 'F'].klass;
   else if (nxt >= 0) { var e = ELITES[p[nxt]], ok = e.counter && e.counter === c; txt = (nxt === I.kills ? '<b>Now:</b> ' : '<b>Next:</b> ') + e.icon + ' ' + e.label + (nxt === I.kills ? '' : ' in ' + (nxt - I.kills)) + (e.counter ? ' · counter: ' + R[e.counter].klass + (ok ? ' ✓' : '') : ''); }
   else txt = isGuardStage() ? 'Guardian waits at the end of this stage' : 'No elites left in this stage';
   var gl = stageGated(); if (gl) txt = '<b>🔒 Stage ' + (I.stage + 1 <= wLen() ? I.stage + 1 : 'ahead') + ' needs level ' + gl + '.</b> Farming this stage until then · ' + txt;
@@ -2749,13 +2751,27 @@ var WROSTER = [
 ];
 var WGUARD = ['courtserpent', 'fieryserpent', 'anakim', 'serpent', 'champion', 'giant'];
 var GUARD_EVERY = 50;
+/* update 51: a mini-boss at the end of every stage. The Knight can wear it down while you are away,
+   but only your Urgent Quest (one medium real-life task) defeats it, so the road never runs on forever without you. */
+var MB_HP = 12;
+var MB_TITLE = [['Pharaoh’s Overseer', 'Captain of the Chariots', 'Court Magician'], ['Warlord of the Wastes', 'Chief Grumbler', 'Desert Captain'], ['Champion of Jericho', 'Gatekeeper', 'Chieftain of the Walls'], ['High Priest of the Idols', 'Keeper of the High Place', 'False Prophet'], ['Lord of the Night', 'Whisperer', 'Shadow Captain'], ['Captain of the Guard', 'Chief Scribe', 'Herald of the Court']];
+var MB_PAL = { a: '#3a0812', b: '#a3122a', c: '#ffd23d', e: '#fff6d0' };
+function isMB() { var I = S && S.idle; return !!I && I.mbAt === I.stage && I.stage < wLen(); }
+function mbDue() { var I = S.idle; return S.mbOff !== true && I.stage < wLen() && !(I.stage % GUARD_EVERY === 0); }
+function mbType() { var r = seeded('mb' + worldN() + ':' + S.idle.stage); return bandOf(S.idle.stage)[Math.floor(r() * bandOf(S.idle.stage).length)]; }
+function mbName() { var r = seeded('mbn' + worldN() + ':' + S.idle.stage), t = MB_TITLE[(worldN() - 1) % MB_TITLE.length], n = ENEMY_TYPES[mbType()] || 'Foe'; return n + ', ' + t[Math.floor(r() * t.length)]; }
+function mbDef() { var src = ENEMY_ART[mbType()] || ENEMY_ART.locust, key = 'mb:' + mbType(); if (_edef[key]) return _edef[key]; return (_edef[key] = { id: key, full: true, float: FLOATERS.indexOf(mbType()) >= 0, art: src.art, art2: src.art2, map: src.map, pal: Object.assign({}, src.pal, MB_PAL) }); }
+function mbDamage(dmg) {
+  var I = S.idle; I.ehp = Math.max(1, I.ehp - dmg);
+  if (I.ehp <= 1 && !I.mbDown) { I.mbDown = true; log('The mini-boss is on its knees. Finish it with the Urgent Quest'); if (ARENA) setTimeout(function () { toast('👑 ' + mbName() + ' is on its knees! Finish it with your Urgent Quest.'); render(); }, 900); }
+}
 function bandOf(stage) { return WROSTER[Math.min(WROSTER.length, worldN()) - 1]; }
 function isGuardStage() { var I = S.idle; return I.stage % GUARD_EVERY === 0 && I.stage < wLen() && !stageGated(); }
-function enemyMax() { var el = S.idle.elite && ELITES[S.idle.elite] ? S.idle.elite : null; return isWB() ? wbMax() : stageHp(S.idle.stage) * (S.idle.guard ? 20 : el === 'buffed' ? 5 : el ? 3 : 1); }
-function spawnEnemy() { var I = S.idle; I.guard = false; if (I.stage >= wLen()) { I.etype = null; I.elite = null; I.ehp = wbMax(); return; } if (isGuardStage() && I.kills === KILLS_PER_STAGE - 1) { I.etype = WGUARD[worldN() - 1]; I.elite = null; I.guard = true; I.ehp = enemyMax(); return; } I.etype = rand(bandOf(I.stage)); I.elite = stagePlan(I.stage)[I.kills] || null; I.ehp = enemyMax(); }
+function enemyMax() { var el = S.idle.elite && ELITES[S.idle.elite] ? S.idle.elite : null; return isWB() ? wbMax() : stageHp(S.idle.stage) * (isMB() ? MB_HP : S.idle.guard ? 20 : el === 'buffed' ? 5 : el ? 3 : 1); }
+function spawnEnemy() { var I = S.idle; I.guard = false; if (I.stage >= wLen()) { I.etype = null; I.elite = null; I.ehp = wbMax(); return; } if (isMB()) { I.etype = mbType(); I.elite = null; I.ehp = I.mbDown ? 1 : enemyMax(); return; } if (isGuardStage() && I.kills === KILLS_PER_STAGE - 1) { I.etype = WGUARD[worldN() - 1]; I.elite = null; I.guard = true; I.ehp = enemyMax(); return; } I.etype = rand(bandOf(I.stage)); I.elite = stagePlan(I.stage)[I.kills] || null; I.ehp = enemyMax(); }
 function enemyStrike() {
   var b = buffs(), I = S.idle, el = I.elite && ELITES[I.elite] ? I.elite : null, c = stanceCls(), ctr = el && ELITES[el].counter === c ? 0.5 : 1;
-  var base = ENEMY_DMG * wDmg() * (I.guard ? 2 : 1) * (el && el !== 'golden' ? 2 : 1) * (el === 'buffed' ? 2 : 1), dmg = base, stolen = 0, tag = '';
+  var base = ENEMY_DMG * wDmg() * (I.guard || isMB() ? 2 : 1) * (el && el !== 'golden' ? 2 : 1) * (el === 'buffed' ? 2 : 1), dmg = base, stolen = 0, tag = '';
   if (el === 'poison') { dmg += 4 * wDmg() * (1 - Math.min(1, b.resPoison)) * ctr; tag = ' POISON'; }
   if (el === 'fire' && Math.random() < 0.5) { dmg += 8 * wDmg() * (1 - Math.min(1, b.resFire)) * ctr; tag = ' FIRE'; }
   if (el === 'electric') { dmg += base * (1 - Math.min(1, b.resFrost)) * ctr; tag = ' SHOCK'; }
@@ -2968,12 +2984,12 @@ function idleKill(st) {
     log('Guardian defeated: ' + gn + '. ' + bpm);
     if (ARENA) setTimeout(function () { toast('Guardian down: ' + gn + '! +' + gg + ' G, a chest, and ' + bpm + '.'); }, 1200);
   }
-  if (I.stage < wLen()) { I.kills++; if (I.kills >= KILLS_PER_STAGE && stageGated()) { I.kills = 0; st.gated = stageGated(); } else if (I.kills >= KILLS_PER_STAGE) { I.stage++; I.kills = 0; st.stage = I.stage; if (I.stage % 10 === 0 || I.stage === wLen()) log('Idle: reached stage ' + I.stage + ' of ' + wLen() + (I.stage === wLen() ? '. The World Boss awaits' : '')); } }
+  if (I.stage < wLen()) { I.kills++; if (I.kills >= KILLS_PER_STAGE && stageGated()) { I.kills = 0; st.gated = stageGated(); } else if (I.kills >= KILLS_PER_STAGE && mbDue()) { I.kills = KILLS_PER_STAGE; I.mbAt = I.stage; I.mbDown = false; st.mb = mbName(); log('A mini-boss blocks the road at stage ' + I.stage + ': ' + mbName()); } else if (I.kills >= KILLS_PER_STAGE) { I.stage++; I.kills = 0; st.stage = I.stage; if (I.stage % 10 === 0 || I.stage === wLen()) log('Idle: reached stage ' + I.stage + ' of ' + wLen() + (I.stage === wLen() ? '. The World Boss awaits' : '')); } }
   spawnEnemy();
 }
 function idleAdvance(sec, st) {
   var I = ensureIdle(), pool = idleDps() * sec, guard = 0;
-  while (pool > 0 && guard++ < 20000) { if (isWB()) { wbDamage(pool); pool = 0; break; } var am = hitInfo().avg; if (pool * am >= I.ehp) { pool -= I.ehp / am; idleKill(st); } else { I.ehp -= pool * am; pool = 0; } }
+  while (pool > 0 && guard++ < 20000) { if (isWB()) { wbDamage(pool); pool = 0; break; } if (isMB()) { mbDamage(pool * hitInfo().avg); pool = 0; break; } var am = hitInfo().avg; if (pool * am >= I.ehp) { pool -= I.ehp / am; idleKill(st); } else { I.ehp -= pool * am; pool = 0; } }
   if (!isWB()) I.ehp = Math.max(1, I.ehp);
 }
 function newStats() { return { kills: 0, gold: 0, parts: 0, silver: 0, weapons: [], stage: 0, elites: 0, armor: [], guards: [] }; }
@@ -2983,6 +2999,8 @@ function idleTarget() {
   if (false) { var bo = bossOf(b); return { key: 'boss:' + b.bid, def: bo, hp: bossHpFrac(b), hud: b.status === 'won' ? 'BOSS DOWN' : 'W' + worldN() + ' · STAGE 10 · RAID ' + Math.min(3, b.steps.filter(Boolean).length + 1) + '/3', name: bo.name.replace('The ', ''), won: b.status === 'won', escaped: b.status === 'escaped' }; }
   if (I.elite && !ELITES[I.elite]) I.elite = null;
   if (!I.etype || !ENEMY_TYPES[I.etype]) { I.etype = rand(bandOf(I.stage)); I.elite = null; I.guard = false; }
+  if (isMB()) I.etype = mbType();
+  if (isMB()) return { key: 'mb:' + worldN() + ':' + I.stage, def: mbDef(), hp: I.ehp / enemyMax(), hud: 'MINI-BOSS · W' + worldN() + ' · STAGE ' + I.stage + '/' + wLen() + (I.mbDown ? ' · URGENT QUEST!' : ''), name: mbName(), elite: 'golden' };
   if (I.guard) return { key: 'g:' + I.stage + ':' + I.etype, def: enemyDef(I.etype, null), hp: I.ehp / enemyMax(), hud: 'GUARDIAN · W' + worldN() + ' · STAGE ' + I.stage + '/' + wLen(), name: 'Guardian: ' + ENEMY_TYPES[I.etype], elite: 'golden' };
   if (I.ehp > enemyMax()) I.ehp = enemyMax();
   return { key: 'e:' + I.stage + ':' + I.kills + ':' + I.etype + (I.elite || ''), def: enemyDef(I.etype, I.elite), hp: I.ehp / enemyMax(), hud: (I.elite ? 'ELITE · ' : '') + 'W' + worldN() + ' · STAGE ' + I.stage + '/' + wLen() + ' · ' + (I.kills + 1) + '/' + KILLS_PER_STAGE, name: (I.elite ? ELITES[I.elite].label + ' ' : '') + ENEMY_TYPES[I.etype], elite: I.elite };
@@ -2995,6 +3013,7 @@ function idleBurst(atk, realm, xp) {
   atk.xp = Math.round(xp || 0);
   if (w.el === realm) { atk.dmg = Math.round(atk.dmg * 1.25); atk.affinity = true; }
   if (isWB()) { atk.hpBefore = I.ehp / wbMax(); wbDamage(wbMax() * 0.04); atk.hpAfter = I.ehp / wbMax(); }
+  else if (isMB()) { atk.hpBefore = I.ehp / enemyMax(); mbDamage(enemyMax() * 0.08); atk.hpAfter = I.ehp / enemyMax(); }
   else { var st = newStats(); atk.hpBefore = I.ehp / enemyMax(); idleKill(st); atk.hpAfter = 0; atk.kill = true; atk.loot = st; }
   return atk;
 }
@@ -3009,6 +3028,7 @@ function idleHit(dmg, kind) {
   var I = S.idle, st = newStats(), killed = false;
   if (isWB()) { wbDamage(dmg); if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: false, hpAfter: idleTarget().hp }); return st; }
   var hi = hitInfo(); dmg *= hi.m;
+  if (isMB()) { mbDamage(dmg); if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: false, weak: hi.weak, crit: hi.crit, hpAfter: idleTarget().hp }); return st; }
   I.ehp -= dmg;
   if (I.ehp <= 0) { idleKill(st); killed = true; updateStrip(); }
   if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: killed, gold: st.gold, weak: hi.weak, crit: hi.crit, hpAfter: idleTarget().hp });
@@ -3071,12 +3091,12 @@ function catchUp() {
     k.hp = Math.round(k.hp); k.campNote = false;
   }
   I.last = now; persist();
-  if (!st.kills && !camped) return;
+  if (!st.kills && !camped && !st.mb) return;
   var fmt = function (sec) { var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return (h ? h + 'h ' : '') + m + 'm'; };
   var msg = 'Your Knight fought for ' + fmt(fought) + (fought >= IDLE_CAP ? ' (8h max)' : '') + ': ' + st.kills + ' enemies down, +' + st.gold + ' G' +
     (st.parts ? ', +' + st.parts + ' relic parts' : '') + (st.silver ? ', +' + st.silver + ' Refiner’s Silver' : '') + (st.elites ? ', ' + st.elites + ' elite' + (st.elites > 1 ? 's' : '') + ' slain' : '') + (st.guards && st.guards.length ? ', GUARDIAN DEFEATED: ' + st.guards.join(', ') : '') +
     (st.weapons.length ? '. Found: ' + st.weapons.join('; ') : '') + (st.armor.length ? '. Armor: ' + st.armor.join('; ') : '') +
-    (I.stage > from ? '. Now on stage ' + I.stage + ' of ' + wLen() + '.' : '.') +
+    (I.stage > from ? '. Now on stage ' + I.stage + ' of ' + wLen() + '.' : '.') + (isMB() ? ' 👑 A mini-boss blocks the road: ' + mbName() + '. Beat it with your Urgent Quest.' : '') +
     (camped ? ' 🏕️ He made camp at 25% HP and rested for ' + fmt(camped) + (k.camp ? '. Still resting: heal him with a quest or potion, or let him rest to 50%.' : ', then went back to the fight.') : '') + ' HP: ' + k.hp + ' / ' + KM + '.';
   if ($('#ov').hidden) { showText('WHILE YOU WERE AWAY', msg); render(); } else toast(msg);
 }
@@ -3182,9 +3202,12 @@ function viewWeapons() {
     return '<div class="wcard' + (own ? '' : ' locked') + '"' + (wd ? ' data-dot="w"' : '') + ' style="--wt:' + t.col + '">' + wd + weapCanvas(w.id) + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + R[w.el].klass + '</div><div class="wn">' + (own || WPRICE[w.id] || w.tier === 'common' ? esc(w.name) : '???') + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
       '<div class="sub" style="color:var(--muted);font-size:12px">Power ×' + weaponPower(w.id).toFixed(2) + (own ? '' : ' at +0') + '</div><div class="wacts">' + acts + '</div></div></div>';
   };
-  return head + filterBar('wf', wFilt) + ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'].map(function (t) {
+  var wtile = function (id) { var w = WBY[id], own = weaponLv(id), eqd = S.weapons.eq === id; return bagTile('w', id, weapCanvas(id), { own: own, eq: eqd, lv: own > 1 ? own - 1 : 0, col: WTIER[w.tier].col, name: own || WPRICE[id] || w.tier === 'common' ? w.name : '???', dot: eqd && itemDot('w') ? 'w' : '', pct: !own && hasBp(id) ? Math.round(((S.weapons.parts || {})[id] || 0) / 4 * 100) : null }); };
+  var wcard = function (id) { return cardFor(WBY[id]); };
+  return head + '<section class="panel bagbar">' + filterBar('wf', wFilt) + '<div class="fbar">' + bagToggle() + '<span class="sub">Tap any weapon to see it</span></div></section>' + ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'].map(function (t) {
     var list = WEAPONS.filter(function (w) { return w.tier === t && (wFilt === 'all' || w.el === wFilt); }), have = list.filter(function (w) { return weaponLv(w.id); }).length;
-    return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[t].col + '">' + WTIER[t].label + '</h2><span class="sub">' + have + ' / ' + list.length + ' owned · three for every class</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
+    var ids = list.filter(function (w) { return !bagOwn || weaponLv(w.id); }).map(function (w) { return w.id; });
+    return bagSection('w', WTIER[t].label, WTIER[t].col, have + ' / ' + list.length + ' owned', ids, wtile, wcard);
   }).join('');
 }
 function viewSkills() { return viewSkills1() + safePanel(viewMastery); }
@@ -3984,7 +4007,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail'].indexOf(h) >= 0 ? h : 'camp'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail'].indexOf(h) >= 0 ? h : 'camp'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -4205,6 +4228,20 @@ function relicCard(r) {
   if (done) h += eqd ? '<span class="stamp s">EQUIPPED</span>' : '<button class="btn small" data-act="equipnew" data-id="' + r.id + '">Equip</button>';
   return h + '</div>';
 }
+
+/* update 51: the Armory "bag". Every item is a small tile, grouped by rarity. Tap a tile to open its card right below. */
+var bagSel = { w: null, a: null, r: null }, bagOwn = false;
+function bagTile(k, id, ic, o) {
+  return '<button class="btile' + (o.own ? '' : ' locked') + (o.eq ? ' eq' : '') + (bagSel[k] === id ? ' sel' : '') + '" style="--wt:' + o.col + '" data-act="bsel" data-k="' + k + '" data-id="' + id + '"' + (o.dot ? ' data-dot="' + o.dot + '"' : '') + ' title="' + esc(o.name) + '" aria-label="' + esc(o.name) + '">' + ic +
+    (o.lv ? '<span class="bt-n">+' + o.lv + '</span>' : '') + (o.eq ? '<i class="bt-eq" aria-label="in use">✓</i>' : '') + (o.pct ? '<span class="bt-p"><i style="width:' + o.pct + '%"></i></span>' : '') + (o.dot ? itemDot(o.dot) : '') + (!o.own && !o.pct ? '<span class="bt-lock">' + icon('key') + '</span>' : '') + '</button>';
+}
+function bagSection(k, title, col, sub, ids, tileFn, cardFn, extra, cls) {
+  var tiles = '', sel = bagSel[k] && ids.indexOf(bagSel[k]) >= 0 ? bagSel[k] : null;
+  ids.forEach(function (id) { tiles += tileFn(id); });
+  return '<section class="panel bag ' + (cls || '') + '" style="--wt:' + col + '"><div class="sec-head"><h2 style="color:' + col + '">' + title + '</h2><span class="sub">' + sub + '</span></div>' + (extra || '') +
+    (ids.length ? '<div class="bgrid">' + tiles + '</div>' : '<p class="sub" style="font-size:13px">Nothing here yet.</p>') + (sel ? '<div class="bdetail" id="bdetail">' + cardFn(sel) + '</div>' : '') + '</section>';
+}
+function bagToggle(k) { return '<button class="chipb' + (bagOwn ? ' on' : '') + '" data-act="bown">' + (bagOwn ? '✓ ' : '') + 'Owned only</button>'; }
 function filterBar(act, cur) {
   return '<div class="fbar" role="group" aria-label="Filter by class">' + [['all', 'All']].concat(Object.keys(R).map(function (k) { return [k, R[k].klass]; })).map(function (x) { return '<button class="chipb' + (cur === x[0] ? ' on' : '') + '" data-act="' + act + '" data-v="' + x[0] + '"' + (x[0] !== 'all' ? ' style="--cc:var(--' + R[x[0]].cls + ')"' : '') + '>' + (x[0] !== 'all' ? classIcon(x[0]) : '') + x[1] + '</button>'; }).join('') + '</div>';
 }
@@ -4241,11 +4278,12 @@ function viewArmor() {
     return '<div class="wcard' + (own ? '' : ' locked') + '" style="--wt:' + t.col + '">' + armorIcon(id, 'aico big') + '<div class="wbody"><div class="rr" style="color:' + t.col + '">' + t.label + ' · ' + (isAog(id) ? 'Armor of God' : R[aCls(id)].klass) + '</div><div class="wn">' + esc(aName(id)) + (own > 1 ? ' +' + (own - 1) : '') + '</div>' +
       '<div class="sub" style="color:var(--muted);font-size:12px">' + esc(armorStats(id, own || 1).map(effText).join(' · ')) + '</div>' + (own ? armorLife(id) : '') + '<div class="wacts">' + acts + '</div></div></div>';
   };
-  return head + safePanel(trialPanel) + '<section class="panel">' + slotBar + filterBar('af', aFilt) + '</section>' + ARAR.map(function (r) {
+  var atile = function (id) { var own = A.own[id] || 0, r = aRar(id), pn = A.parts[id] || 0; return bagTile('a', id, armorIcon(id, 'aico'), { own: own, eq: own && A.eq[aSlot(id)] === id, lv: own > 1 ? own - 1 : 0, col: WTIER[r].col, name: aName(id), pct: own ? null : isAog(id) ? Math.round(Math.min(20, A.frag[aSlot(id)] || 0) / 20 * 100) || null : hasABp(id) ? Math.round(pn / 4 * 100) : null }); };
+  return head + safePanel(trialPanel) + '<section class="panel bagbar">' + slotBar + filterBar('af', aFilt) + '<div class="fbar">' + bagToggle() + '<span class="sub">Tap any piece to see it</span></div></section>' + ARAR.map(function (r) {
     var list = ARMORS.filter(function (id) { return aSlot(id) === aSlotF && aRar(id) === r && (aFilt === 'all' || aCls(id) === aFilt); });
     if (r === 'mythic' && (aFilt === 'all' || aFilt === 'F')) list.push(aSlotF + ':aog');
     var have = list.filter(function (id) { return A.own[id]; }).length;
-    return '<section class="panel"><div class="sec-head"><h2 style="color:' + WTIER[r].col + '">' + WTIER[r].label + ' ' + ASLOT_LABEL[aSlotF] + 's</h2><span class="sub">' + have + ' / ' + list.length + ' owned</span></div><div class="wgrid" style="margin-top:10px">' + list.map(cardFor).join('') + '</div></section>';
+    return bagSection('a', WTIER[r].label + ' ' + ASLOT_LABEL[aSlotF] + 's', WTIER[r].col, have + ' / ' + list.length + ' owned', list.filter(function (id) { return !bagOwn || A.own[id]; }), atile, cardFor);
   }).join('');
 }
 function viewCombo() {
@@ -4284,7 +4322,10 @@ function viewRelicsCore() {
     var g = RGATE[k], why = gateWhy(k), locked = why.length > 0;
     if (g) note = RAR[k].need.toLocaleString() + ' parts + its Blueprint, then ' + g.g.toLocaleString() + ' G to break the chains' + (k === 'unob' ? '. Crafted with Mystical Scrap only' : '') + '.';
     var lock = locked ? '<div class="lockreq"><b>' + icon('key') + ' Locked tier</b>' + why.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '<span class="sub">You can still collect parts. Break the chains once these are done.</span></div>' : '';
-    return '<section class="panel rgroup' + (locked ? ' chained' : '') + '"><div class="sec-head"><h2>' + RAR[k].label + '</h2><span class="sub">' + note + '</span></div>' + lock + '<div class="relics" style="margin-top:12px">' + list.map(relicCard).join('') + '</div></section>';
+    var rtile = function (id) { var r = RBY[id], rr = RAR[r.rarity], have = S.parts[id] || 0, done = isComplete(id), started = have > 0 || done, nm = started || r.rarity === 'unob' ? r.name : '???'; return bagTile('r', id, relicIcon(r, 'ico'), { own: done, eq: done && S.equip.indexOf(id) >= 0, col: 'var(' + rr.v + ')', name: nm, pct: !done && have > 0 && r.rarity !== 'trophy' ? Math.max(4, Math.round(Math.min(have, rr.need) / rr.need * 100)) : null }); };
+    var ids = list.filter(function (r) { return !bagOwn || isComplete(r.id) || (S.parts[r.id] || 0) > 0; }).map(function (r) { return r.id; });
+    var done = list.filter(function (r) { return isComplete(r.id); }).length;
+    return bagSection('r', RAR[k].label, 'var(' + RAR[k].v + ')', done + ' / ' + list.length + ' complete · ' + note, ids, rtile, function (id) { return relicCard(RBY[id]); }, lock, 'rgroup' + (locked ? ' chained' : ''));
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Armory</h2><span class="sub">' + got + ' complete · ' + startedN + ' started · ' + RELICS.length + ' total</span></div>' +
     '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. When every part is found, break the relic’s chains with Gold to own it. Each tier also needs a level and every relic of the tier below.</p><div class="scraps">' + scraps + '</div></section>' + groups;
@@ -4356,6 +4397,7 @@ function viewSettings() {
     '<div class="bgm" role="group" aria-label="Background music">' + BGM.map(function (b) { return '<button class="btn small' + (bgmKey() === b[0] ? '' : ' ghost') + '" data-act="bgm" data-k="' + b[0] + '" aria-pressed="' + (bgmKey() === b[0]) + '">' + (bgmKey() === b[0] ? '♪ ' : '') + b[1] + '</button>'; }).join('') + '</div>' +
     '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
+    '<section class="panel"><div class="sec-head"><h2>Mini-bosses</h2><span class="sub">' + (S.mbOff ? 'Off' : 'On: one blocks the end of every stage until you do its Urgent Quest') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="mbtoggle">' + (S.mbOff ? 'Turn mini-bosses on' : 'Turn mini-bosses off') + '</button></div></section>' +
 
     restorePanel() + safePanel(cloudPanel) + savePanel() +
     '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
@@ -4977,6 +5019,62 @@ function viewBrave() {
     '<div class="walks">' + cards + '</div><p class="sub mg-verse">“And when Peter was come down out of the ship, he walked on the water, to go to Jesus.” (Matthew 14:29)</p></section>';
 }
 
+
+/* update 51: Urgent Quests. One medium real-life task beats the mini-boss at the end of each stage. */
+var URGENT = [
+  ['u1', 'F', 'Read one whole chapter of Scripture and write 3 lines on what it says about God.', 25], ['u2', 'F', 'Pray through a list: 5 people, 5 needs, 5 thanks. Write it down.', 20],
+  ['u3', 'F', 'Memorize one verse and say it from memory to someone.', 20], ['u4', 'F', 'Listen to a sermon or Bible talk and write one thing to do this week.', 30],
+  ['u5', 'F', 'Worship set: play or sing 3 worship songs with nothing else open.', 20], ['u6', 'F', 'Write a one-page letter to God about this week. Be honest.', 20],
+  ['u7', 'B', 'Full workout: 3 rounds of push-ups, squats, rows and plank.', 30], ['u8', 'B', 'Go for a 30-minute walk, run or bike ride outside.', 30],
+  ['u9', 'B', 'Cook one healthy meal from scratch.', 40], ['u10', 'B', '20 minutes of mobility: hips, back, shoulders, neck.', 20],
+  ['u11', 'B', 'Pull-up bar session: 5 sets, rest 90 seconds. Log the reps.', 20], ['u12', 'B', 'Lights out 30 minutes earlier tonight, phone outside the room.', 30],
+  ['u13', 'M', '30 minutes of focused study on your hardest class. Timer on, phone away.', 30], ['u14', 'M', 'Solve 3 practice problems and check the answers.', 30],
+  ['u15', 'M', 'Turn one lecture into a one-page summary sheet.', 30], ['u16', 'M', 'Learn one electronics idea and explain it out loud in 2 minutes.', 25],
+  ['u17', 'M', 'Read 20 pages of a real book.', 30], ['u18', 'M', 'Plan tomorrow on paper: top 3 tasks and when you will do them.', 15],
+  ['u19', 'C', 'Clean and reset your room: floor, desk, bed, bottles out.', 25], ['u20', 'C', '30 minutes on a build project. Take a photo of the progress.', 30],
+  ['u21', 'C', 'Guitar practice: learn 8 bars of something new, slow then up to speed.', 30], ['u22', 'C', 'Fix one broken or wobbly thing at home.', 30],
+  ['u23', 'C', 'Draft one video or post idea: hook, 3 points, ending.', 25], ['u24', 'C', 'Do a load of laundry start to finish, folded and put away.', 40],
+  ['u25', 'K', 'Call (not text) someone you have not talked to in a while.', 20], ['u26', 'K', 'Do a chore at home nobody asked you to do.', 25],
+  ['u27', 'K', 'Help a classmate or student with something they are stuck on.', 30], ['u28', 'K', 'Feed or care for an animal, or give your dogs a long walk.', 25],
+  ['u29', 'K', 'Write a real thank-you message to someone who helped you.', 15], ['u30', 'K', 'Pick up litter for 20 minutes somewhere public.', 20],
+  ['u31', 'T', 'Track this week’s spending and find one thing to cut.', 20], ['u32', 'T', 'Prepare your next tutoring lesson completely.', 40],
+  ['u33', 'T', 'Reach out to 2 possible students, clients or buyers.', 20], ['u34', 'T', 'Learn one money skill (budgeting, investing, pricing) for 25 minutes.', 25],
+  ['u35', 'T', 'Write down 3 ways to earn more this month and pick one to start.', 20], ['u36', 'T', 'Put money in savings, even a little, and log it.', 10]
+].map(function (a) { return { id: a[0], realm: a[1], text: a[2], mins: a[3] }; });
+var urgArm = false;
+function ensureUrg() { if (!S.urgent) S.urgent = { n: 0, sw: {}, log: [] }; if (!S.urgent.sw) S.urgent.sw = {}; if (!S.urgent.log) S.urgent.log = []; return S.urgent; }
+function urgKey() { return worldN() + ':' + S.idle.stage; }
+function urgTask() { var U = ensureUrg(), k = urgKey(), r = seeded('urg' + k), a = Math.floor(r() * URGENT.length), b = (a + 1 + Math.floor(r() * (URGENT.length - 1))) % URGENT.length; return URGENT[U.sw[k] ? b : a]; }
+function urgPay(t) { var p = payout({ id: 'urgent', realm: t.realm, tier: 'm', mins: t.mins }); p.gold += Math.round(goldPerKill(S.idle.stage) * 15); return p; }
+function urgentDone() {
+  if (!isMB()) return;
+  if (!urgArm) { urgArm = true; render(); setTimeout(function () { if (urgArm) { urgArm = false; if (tab === 'urgent') render(); } }, 5000); return; }
+  urgArm = false; undoSnap = JSON.stringify(S);
+  var I = S.idle, U = ensureUrg(), t = urgTask(), p = urgPay(t), nm = mbName(), rc = rollRelic(Math.random() < 0.15 ? 'epic' : 'rare'), np = 3 + Math.floor(Math.random() * 4);
+  addXp(p.xp, t.realm); S.gold += p.gold; applyParts(rc, np); I.silver += 3;
+  U.n++; U.log.unshift({ d: todayStr(), w: worldN(), s: I.stage, t: t.id, b: nm }); U.log = U.log.slice(0, 60);
+  I.mbAt = null; I.mbDown = false; I.stage++; I.kills = 0; spawnEnemy();
+  log('Urgent Quest done: ' + t.text + ' Mini-boss defeated: ' + nm);
+  persist(); render(); toast('👑 ' + nm + ' defeated! +' + p.xp + ' XP · +' + p.gold + ' G · +' + np + ' relic parts · +3 Silver. On to stage ' + I.stage + '!', true); beep(3);
+}
+function urgSwap() { var U = ensureUrg(), k = urgKey(); if (U.sw[k] || !isMB()) return; U.sw[k] = 1; persist(); render(); }
+function viewUrgent() {
+  var I = ensureIdle(), U = ensureUrg(), on = isMB(), t = urgTask(), p = urgPay(t), k = urgKey();
+  var hp = on ? Math.min(100, Math.round(I.ehp / enemyMax() * 100)) : 100, left = KILLS_PER_STAGE - I.kills;
+  var head = '<section class="panel urg' + (on ? ' on' : '') + '"><div class="sec-head"><h2>👑 Urgent Quest</h2><span class="sub">World ' + worldN() + ' · Stage ' + I.stage + ' / ' + wLen() + ' · ' + U.n + ' mini-bosses defeated</span></div>';
+  var foe;
+  if (isWB()) foe = '<p class="sub">The World Boss stands at the end of this world. Its Final Strike quest is on your Daily Quests.</p>';
+  else if (on) foe = '<div class="urg-foe"><canvas id="urgCv" width="64" height="64" class="pix"></canvas><div><b>' + esc(mbName()) + '</b><div class="urg-hp"><i style="width:' + Math.max(1, hp) + '%"></i></div><small>' + (I.mbDown ? 'On its knees! Only you can finish it.' : 'HP ' + hp + '%. Your Knight is wearing it down, or you can beat it now.') + '</small></div></div>';
+  else if (S.mbOff) foe = '<p class="sub">Mini-bosses are switched off in Settings.</p>';
+  else foe = '<p class="sub">No mini-boss yet. Your Knight is on stage ' + I.stage + (stageGated() ? ', waiting for level ' + stageGated() : ', ' + left + ' foe' + (left === 1 ? '' : 's') + ' from the end') + '. ' + (mbDue() ? 'A mini-boss waits at the end of this stage and blocks the road until you do its Urgent Quest.' : 'This stage ends with a Guardian instead.') + '</p>';
+  var task = isWB() || S.mbOff ? '' : '<div class="walk urg-t' + (on ? '' : ' locked') + '" style="--rc:var(--' + R[t.realm].cls + ')"><div class="rr">' + R[t.realm].klass + ' · Medium · about ' + t.mins + ' min</div><div class="wn">' + esc(t.text) + '</div>' +
+    '<div class="sub" style="font-size:12px">Reward: ' + p.xp + ' XP · ' + p.gold + ' G · relic parts · 3 Silver · the road opens</div>' +
+    (on ? '<div class="urg-b"><button class="btn small' + (urgArm ? ' arm' : '') + '" data-act="urgdone">' + (urgArm ? 'Tap again: I really did it' : 'I did it: strike!') + '</button>' + (U.sw[k] ? '' : '<button class="btn small ghost" data-act="urgswap">Swap task (once)</button>') + '</div>' : '<span class="stamp">Unlocks when the mini-boss appears</span>') + '</div>';
+  var hist = U.log.length ? '<div class="urg-log"><b>Defeated</b>' + U.log.slice(0, 6).map(function (x) { return '<span>' + esc(x.d.slice(5)) + ' · W' + x.w + ' S' + x.s + ' · ' + esc(x.b) + '</span>'; }).join('') + '</div>' : '';
+  return head + foe + task + '<p class="sub mg-verse">“Whatsoever thy hand findeth to do, do it with thy might.” (Ecclesiastes 9:10)</p>' + hist + '</section>';
+}
+function drawUrgFoe() { var cv = document.getElementById('urgCv'); if (!cv || !isMB()) return; try { var d = mbDef(), x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 64); x.drawImage(bossSprite(d), 0, 0, 64, 64); } catch (e) {} }
+
 /* ---------- update 50: the Camp layout ----------
    Inspired by mobile RPG home screens, in our own pixel style. A top bar (profile, XP, HP, streak, Gems, Gold),
    a bottom bar (Camp / Quests / Journey / Armory / Market), and pages:
@@ -4986,14 +5084,14 @@ function viewBrave() {
    - Quests: big cards for Daily Quests, Bounties, Raid and Water Walk.
    - Journey: the idle battle, the stage strip, your gear and the World Map.
    - Profile (tap your face): Status and Settings. */
-var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave'];
+var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave', 'urgent'];
 var APP_TABS = ['study', 'flee', 'valve', 'scroll', 'mail', 'games'];
 var NAV = [['camp', 'flame', 'Camp'], ['quests', 'book', 'Quests'], ['journey', 'sword', 'Journey'], ['relics', 'shield', 'Armory'], ['shop', 'coin', 'Market']];
 function navOf(t) { return QUEST_TABS.indexOf(t) >= 0 ? 'quests' : t === 'journey' || t === 'relics' || t === 'shop' ? t : t === 'stats' || t === 'settings' ? '' : 'camp'; }
 function navDot(k) {
   try {
     if (k === 'camp') { var d = trayDots(); return d.study || d.valve || d.chest > 0 || d.login || d.advent || d.life || mailUnread() > 0; }
-    if (k === 'quests') { var dd = ensureDay(todayStr()); return dd.cleared ? 0 : Math.max(0, dd.board.length - dd.done.length); }
+    if (k === 'quests') { if (isMB()) return '!'; var dd = ensureDay(todayStr()); return dd.cleared ? 0 : Math.max(0, dd.board.length - dd.done.length); }
     if (k === 'relics') return Object.keys(armDots()).length > 0;
   } catch (e) {}
   return false;
@@ -5099,6 +5197,7 @@ function viewQuestHub() {
     card('#backlog', 'key', 'Bounties', isNight() ? 'Paused until 7:00 AM' : bl + ' open · new ones in <span id="qhBounty">' + fmtHMS(bountyLeft()) + '</span>', bl, 'bounty') +
     card('#boss', 'crown', 'Raid', esc(boss.name) + ' · ' + b.steps.filter(Boolean).length + '/3 steps', b.status === 'active' ? '' : '', 'raid') +
     card('#brave', 'drop', 'Water Walk', wl + ' hard quests left this month', wl, 'walk') +
+    card('#urgent', 'sword', 'Urgent Quest', isMB() ? '👑 ' + esc(mbName()) + (S.idle.mbDown ? ' is on its knees!' : ' blocks the road') : 'Mini-boss at the end of stage ' + S.idle.stage, isMB() ? '!' : '', 'urgent' + (isMB() ? ' hot' : '')) +
     '</div></section>';
 }
 /* the world map: six lands along one road */
@@ -5205,12 +5304,12 @@ function viewApp(k) {
 function render() {
   stopArena(); route(); ensureIdle(); ensureMail(); renderHud();
   var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
-  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
+  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
     tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : viewApp(tab);
   $('#app').innerHTML = '<div class="page page-' + tab + '" style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
   var cc = $('#campCv'); if (cc) paintCamp(cc); var mc = $('#mapCv'); if (mc) paintMap(mc);
-  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
+  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); } if (tab === 'urgent') drawUrgFoe();
 }
 function profTabs() { return '<div class="backbar"><a class="backb" href="#camp">‹ Camp</a><div class="seg"><a href="#stats"' + (tab === 'stats' ? ' aria-current="page"' : '') + '>Status</a><a href="#settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>Settings</a></div></div>'; }
 
@@ -5473,12 +5572,16 @@ document.addEventListener('click', function (e) {
   else if (act === 'wup') upWeapon(b.getAttribute('data-id'));
   else if (act === 'skup') upSkill(b.getAttribute('data-k'));
   else if (act === 'walkdone') walkDone(b.getAttribute('data-id'));
+  else if (act === 'urgdone') urgentDone();
+  else if (act === 'urgswap') urgSwap();
   else if (act === 'mgopen') { mgOpen = b.getAttribute('data-id'); render(); }
   else if (act === 'mgclose') { mgOpen = null; render(); }
   else if (act === 'slingthrow') { if (!e.detail) slThrow(); } // keyboard only; taps fire on pointerdown below
   else if (act === 'slingdiff') slSetDiff(b.getAttribute('data-d'));
   else if (act === 'armtab') { armTab = b.getAttribute('data-t'); render(); }
   else if (act === 'wf') { wFilt = b.getAttribute('data-v'); render(); }
+  else if (act === 'bsel') { var bk = b.getAttribute('data-k'), bid = b.getAttribute('data-id'); bagSel[bk] = bagSel[bk] === bid ? null : bid; render(); var bd = document.getElementById('bdetail'); if (bd && bd.scrollIntoView) bd.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  else if (act === 'bown') { bagOwn = !bagOwn; render(); }
   else if (act === 'af') { aFilt = b.getAttribute('data-v'); render(); }
   else if (act === 'asf') { aSlotF = b.getAttribute('data-v'); render(); }
   else if (act === 'aforge') forgeArmor(b.getAttribute('data-id'));
@@ -5494,6 +5597,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'bkload') bkLoad();
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
+  else if (act === 'mbtoggle') { S.mbOff = !S.mbOff; if (S.mbOff && isMB()) { S.idle.mbAt = null; S.idle.mbDown = false; S.idle.stage++; S.idle.kills = 0; spawnEnemy(); } persist(); render(); toast(S.mbOff ? 'Mini-bosses are off.' : 'Mini-bosses are back on.'); }
   else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }
   else if (act === 'bgm') { S.bgm = b.getAttribute('data-k'); persist(); musicStop(); MUS.step = 0; if (S.musicOn) musicStart(); else { S.musicOn = true; musicStart(); } render(); }
   else if (act === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) musicStart(); else musicStop(); persist(); render(); }

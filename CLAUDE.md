@@ -27,4 +27,5 @@ Wave's Quest is Wave's personal gamified-life RPG. Real-life quests (faith, body
 
 ## Key systems (search these names in js/game.js)
 Layout (update 50): `renderHud` (top bar), `NAV`/`navOf` (bottom bar), `viewCamp` + `paintCamp` + `CAMP_SPOTS` (camp scene and banners), `campWidgets`, `viewQuestHub`, `viewJourney` + `paintMap` (World Map), `viewApp` (Study, Flee!, Check-in, Scroll, Mailbox pages), `ensureMail`/`sendMail`. Tabs: camp, quests, today, backlog, boss, brave, journey, relics, shop, stats, settings, games, study, flee, valve, scroll, mail.
+Mini-bosses + Urgent Quest (update 51): `isMB`, `mbDamage`, `viewUrgent`, `urgentDone`, `URGENT`. Armory tiles: `bagTile`, `bagSection`.
 Quests: `POOL`, `SPECIAL`, `buildBoard`, `ensureDay`, `completeQuest`, `payout`. Idle battle: `idleTick`, `idleHit`, `idleKill`, `spawnEnemy`, `stagePlan`, `enemyStrike`, `catchUp`, `hurtKnight` (Make Camp). Worlds: `WORLDS`, `wLen`, `stageHp`, `WROSTER`, `WGUARD`, `WBOSS`, `paintScene`. Gear: `WEAPONS`, `WSHOP`, `hasBp`, `ARMORS`, `ASERIES`, `COMBOS`, `buffs`. Shop: `SHOP`, `buyItem`, `shopPrice`. Arena: `createArena`, `drawBoss`, `drawKnight`, `swapTarget`.
