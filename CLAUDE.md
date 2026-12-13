@@ -17,6 +17,7 @@ Wave's Quest is Wave's personal gamified-life RPG. Real-life quests (faith, body
 - `js/cloud.js`: Firebase cloud save adapter for the GitHub version (not used by the artifact build).
 - `js/game.js`: all game logic in one IIFE (state, quests, idle battle, arena renderer, shop, armory, UI). Big sections are marked with `/* ... */` comments.
 - `js/os.js`: the life apps (Notes, Life Report, Frog Bank, Screen Time, Sheet Link), opened from the Life button in the tray (update 46; the room home screen from updates 42-45 was removed at Wave's request, it lives in git history). Sheet sync goes through `tools/sheet/Code.gs`, an Apps Script web app Wave pastes into his Life Report sheet. Its URL is a secret kept only in the save (`S.home.os.sheet.url`), never in the repo.
+- `js/phone.js`: the phone home screen (update 47), the first screen. App icons: Wave's Quest (the game), Games (mini games, shown without HUD/tabs), Study, Flee!, Check-in, Scroll (tray panels shown full screen via `showTray`, class `papp`), the Life folder (os.js apps via `WQ_OS.solo`) and Wallpaper (pixel wallpapers drawn in code, choice in `S.phone.wp`). The game's top bar has a Home button (`data-act="phone"`).
 - `tools/`: Python sprite generators (`art32.py` → `art64.py` → `icons.py`, `foes.py`), `scenes.js` (world backdrops, also inlined in game.js), `build_art.py`, `build_single.py`.
 - `docs/history.md`: change log of every update with the key function names.
 

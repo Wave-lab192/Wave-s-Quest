@@ -732,7 +732,8 @@ function hydrate(obj) {
   s.equip = (s.equip || []).slice(0, 3); while (s.equip.length < 3) s.equip.push(null);
   ['parts', 'scrap', 'inv', 'active', 'grants', 'buys'].forEach(function (k) { if (!s[k]) s[k] = {}; });
   if (!s.chain) s.chain = { idx: 0, step: 0, unlockOn: todayStr(), done: 0 };
-  if (!s.home || typeof s.home !== 'object') s.home = {}; // update 42: Wave's Room (js/home.js fills its own defaults)
+  if (!s.home || typeof s.home !== 'object') s.home = {}; // update 42: life apps keep their data in s.home.os (js/os.js)
+  if (!s.phone || typeof s.phone !== 'object') s.phone = { wp: 'dawn' }; // update 47: phone home screen (js/phone.js)
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
@@ -1574,7 +1575,7 @@ function showText(h, p) {
   $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
   var b = $('#ov .btn'); if (b) b.focus();
 }
-function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
+function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); $('#ov').classList.remove('papp'); trayOpen = null; chestArm = null; if (window.WQ_PHONE) WQ_PHONE.paint(); }
 function welcome() {
   if (!justMigrated) return;
   justMigrated = false;
@@ -3491,8 +3492,9 @@ function trayHtml() {
   var btn = function (k, ic, label, dot, n) {
     return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
   };
-  return '<div class="tray" style="--n:' + (adventOn() ? 8 : 7) + '" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
-    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + btn('life', 'check', 'Life', d.life) + '</div>';
+  // update 47: Study, Flee, Check-in, Scroll and Life moved to the phone home screen (js/phone.js)
+  return '<div class="tray" style="--n:6" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
+    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + '</div>';
 }
 function trayBody(k) {
   if (k === 'chest') {
@@ -3512,7 +3514,10 @@ function trayBody(k) {
 function showTray(k) {
   if (k === 'life') { if (window.WQ_OS) window.WQ_OS.desk(); return; } // update 46: Notes, Life Report, Frog Bank, Screen Time, Sheet Link (js/os.js)
   trayOpen = k; var ov = $('#ov'); ov.hidden = false; ov.setAttribute('data-tray', k);
-  ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
+  // update 47: opened from the phone, it fills the screen like an app, with a Home button
+  if (window.WQ_PHONE && WQ_PHONE.isOpen()) ov.classList.add('papp');
+  var app = ov.classList.contains('papp'), nm = { study: 'Study', flee: 'Flee!', valve: 'Check-in', scroll: 'Scroll' }[k] || '';
+  ov.innerHTML = '<div class="ov-card tray-card">' + (app ? '<div class="papp-bar"><button class="papp-home" data-act="closeov" aria-label="Back to home screen">‹ Home</button><b>' + nm + '</b></div>' : '') + trayBody(k) + (app ? '' : '<button class="btn ghost" data-act="closeov">Close</button>') + '</div>';
 }
 /* the gear you wear, on the HUD: tap it to jump to the Armory */
 function gearStrip() {
@@ -3883,7 +3888,7 @@ function renderHud() {
     (function () {
       var dd = S.days[todayStr()], v = 0; if (dd) dd.done.forEach(function (id) { if (dd.skipped.indexOf(id) < 0) v += questById(id, todayStr()).realm === 'F' ? 2 : 1; });
       var k = knightInit(), KM = kmax(), hpc = Math.round(k.hp / KM * 100);
-      return '<div class="cbar"><div class="cb-top"><h1>Wave’s Quest Board</h1><span class="date">' + esc(niceDate(todayStr())) + '</span></div>' +
+      return '<div class="cbar"><div class="cb-top"><button class="homeb" data-act="phone" aria-label="Home screen" title="Home screen">' + icon('home') + '</button><h1>Wave’s Quest Board</h1><span class="date">' + esc(niceDate(todayStr())) + '</span></div>' +
         '<div class="cb-main"><div class="lvl-badge sm" title="' + esc(titleFor(li.level)) + '"><small>LV</small><b>' + li.level + '</b></div><div class="cb-bars">' +
         '<div class="cb-line"><span class="cb-k">XP</span><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i></div><span class="cb-v">' + li.into + '/' + li.need + '</span></div>' +
         '<div class="cb-line"><span class="cb-k">HP</span><div class="bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + k.hp + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i></div><span class="cb-v" id="hudHp">' + (k.down ? '<b style="color:var(--bad)">FALLEN</b>' : Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div></div>' +
@@ -3897,7 +3902,7 @@ function renderHud() {
     (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
   var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
   var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['games', 'Games', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
+  var tabs = [['today', 'Quests', ''], ['boss', 'Raid', bossBadge], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
   $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
@@ -4273,15 +4278,17 @@ function mgReward(xp, g, realm) {
   persist(); return xp || g ? '+' + xp + ' XP +' + g + ' G' : '';
 }
 function mgCapLine(m) { return ' · game rewards today ' + (m.rx || 0) + '/' + MG_CAP.xp + ' XP, ' + (m.rg || 0) + '/' + MG_CAP.g + ' G'; }
+/* update 47: Games is its own app on the phone home screen; the game's HUD and tabs hide while it is open */
+function soloBar() { return '<div class="papp-bar solo-bar"><button class="papp-home" data-act="phone" aria-label="Back to home screen">‹ Home</button><b>Games</b></div>'; }
 function viewGames() {
   var m = ensureMini(), I = mgOpen && MGI[mgOpen];
   if (I) {
     var g = MINIGAMES.filter(function (x) { return x.id === mgOpen; })[0];
-    return '<section class="panel mg"><div class="sec-head"><h2>' + g.icon + ' ' + esc(g.name) + '</h2><span class="sub">' + I.stats(m) + '</span></div>' +
+    return soloBar() + '<section class="panel mg"><div class="sec-head"><h2>' + g.icon + ' ' + esc(g.name) + '</h2><span class="sub">' + I.stats(m) + '</span></div>' +
       (I.top ? I.top() : '') + '<div class="mg-stage"><canvas id="mg-' + g.id + '" width="' + I.w + '" height="' + I.h + '" aria-label="' + esc(I.label) + '"></canvas></div>' + (I.controls ? I.controls() : '') +
       '<p class="sub mg-verse">“' + esc(g.verse) + '”</p><p class="sub" style="font-size:12px;color:var(--muted)">' + mgCapLine(m).slice(3) + '</p><div class="acts"><button class="btn ghost small" data-act="mgclose">← All games</button></div></section>';
   }
-  return '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small games for a break. Each pays a tiny bit of XP and Gold, up to ' + MG_CAP.xp + ' XP and ' + MG_CAP.g + ' G a day.</span></div><div class="mg-list">' +
+  return soloBar() + '<section class="panel"><div class="sec-head"><h2>Mini games</h2><span class="sub">Small games for a break. Each pays a tiny bit of XP and Gold, up to ' + MG_CAP.xp + ' XP and ' + MG_CAP.g + ' G a day.</span></div><div class="mg-list">' +
     MINIGAMES.map(function (g) {
       var note = g.id === 'sheep' && m.sheep ? m.sheep + ' sheep found' : g.id === 'vine' && m.vineBest ? 'Best ' + m.vineBest + ' clusters' : g.id === 'sling' && (m.gE || m.gM || m.gH) ? ((m.gE || 0) + (m.gM || 0) + (m.gH || 0)) + ' giants felled' : '';
       return '<div class="mg-card' + (g.soon ? ' soon' : '') + '"><div class="mg-ic">' + g.icon + '</div><div><div class="wn">' + esc(g.name) + '</div><div class="sub" style="font-size:13px">' + esc(g.what) + '</div>' +
@@ -4871,6 +4878,7 @@ function viewBrave() {
 
 function render() {
   stopArena(); route(); ensureIdle(); renderHud();
+  document.body.classList.toggle('solo', tab === 'games');
   var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : tab === 'brave' ? viewBrave() : viewToday();
   $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
@@ -5049,6 +5057,7 @@ document.addEventListener('click', function (e) {
     if (first) { addXp(Math.round(5 * mult()), 'K'); }
     persist(); render(); if (first) toast('Checked in. +' + Math.round(5 * mult()) + ' Medic XP for being honest with yourself.');
   }
+  else if (act === 'phone') { if (window.WQ_PHONE) WQ_PHONE.show(); }
   else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
   else if (act === 'trayopen') {
     var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
@@ -5197,8 +5206,8 @@ setInterval(function () {
   lastBP = p; el.textContent = isNight() ? 'Paused until 7:00 AM' : 'New bounties in ' + fmtHMS(bountyLeft());
 }, 1000);
 setTimeout(catchUp, 900);
-/* update 42: a small bridge for Wave's Room (js/home.js). The room reads the save and today's board
-   through these, and never pays XP or Gold by itself. */
+/* update 42: a small bridge for the add-on scripts (js/os.js life apps, js/phone.js home screen).
+   They read the save and today's board through these, and never pay XP or Gold by themselves. */
 window.WQ_GAME = {
   S: function () { return S; },
   persist: function () { persist(); },
@@ -5216,7 +5225,10 @@ window.WQ_GAME = {
   dayInfo: function (t) { var d = S.days[t]; return d ? { quests: d.done.length - (d.skipped || []).length, cleared: !!d.cleared } : null; },
   minis: function () { return MINIGAMES.map(function (m) { return { id: m.id, name: m.name, icon: m.icon }; }); },
   gold: function () { return S.gold; },
-  arena: function () { return document.getElementById('arenaCv'); }
+  arena: function () { return document.getElementById('arenaCv'); },
+  // update 47: red dots for the phone icons
+  dots: function () { var d = trayDots(), dd = ensureDay(todayStr()); d.flee = !!S.urge; d.left = dd.board.length - dd.done.length; d.game = d.chest > 0 || d.login || d.advent; return d; },
+  tab: function () { return tab; }
 };
 try { document.dispatchEvent(new Event('wq-ready')); } catch (e) {}
 setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); }, 1000);

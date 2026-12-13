@@ -1,4 +1,4 @@
-/* Wave's Quest: Tabernacle OS (update 43).
+/* Wave's Quest: life apps (update 43; since update 47 they open from the Life folder on the phone home screen, js/phone.js).
    The desktop inside the monitor in Wave's Room. App icons open the game's tabs, the tray tools,
    the mini games, and the life apps: Notes, Life Report, Money (frog bank), Screen Time and Sheet Link.
    Sheet Link talks to Wave's Life Report Google Sheet through an Apps Script web app
@@ -93,7 +93,9 @@
     if (app) openApp(app); else closeApp();
     sync(false);
   }
-  function hideDesk() { if (!desk) return; desk.hidden = true; closeApp(); try { G.render(); } catch (e) {} }
+  function hideDesk() { if (!desk) return; desk.hidden = true; desk.classList.remove('solo'); closeApp(); try { G.render(); } catch (e) {} if (window.WQ_PHONE) WQ_PHONE.paint(); }
+  // update 47: opened from the Life folder on the phone: just the app, and closing it goes back to the phone
+  function soloApp(k) { if (!desk) build(); desk.hidden = false; desk.classList.add('solo'); paintIcons(); openApp(k); sync(false); }
   function onClick(e) {
     if (e.target === desk) { hideDesk(); return; } // tap outside closes
     var b = e.target.closest('button,[data-a]'); if (!b || !desk.contains(b)) return;
@@ -117,7 +119,7 @@
   function draw() {
     if (!open) return;
     var body = open === 'notes' ? notesHtml() : open === 'life' ? lifeHtml() : open === 'money' ? moneyHtml() : open === 'screen' ? screenHtml() : linkHtml();
-    win.innerHTML = '<div class="os-title"><span>' + ico({ notes: 'note', life: 'check', money: 'frog', screen: 'clock', link: 'link' }[open]) + esc(TITLE[open]) + '</span><span class="os-sync">' + syncLine() + '</span><button class="os-x" data-a="close" aria-label="Close">✕</button></div><div class="os-body">' + body + '</div>';
+    win.innerHTML = '<div class="os-title"><span>' + ico({ notes: 'note', life: 'check', money: 'frog', screen: 'clock', link: 'link' }[open]) + esc(TITLE[open]) + '</span><span class="os-sync">' + syncLine() + '</span>' + (desk.classList.contains('solo') ? '<button class="papp-home os-home" data-a="close" aria-label="Back to home screen">‹ Home</button>' : '<button class="os-x" data-a="close" aria-label="Close">✕</button>') + '</div><div class="os-body">' + body + '</div>';
   }
   function syncLine() {
     var s = O().sheet;
@@ -187,7 +189,7 @@
 
   function act(a, b) {
     var o = O();
-    if (a === 'close') { closeApp(); paintIcons(); return; }
+    if (a === 'close') { if (desk.classList.contains('solo')) { hideDesk(); return; } closeApp(); paintIcons(); return; }
     if (a === 'hide') { hideDesk(); return; }
     if (a === 'addnote') { var t = $('#noteIn').value.trim(), l = $('#noteList').value.trim(); if (!t) return; o.notes.push({ id: uid(), text: t, list: l, done: false, upd: now() }); list = l || list; save(); soon(); draw(); var f = $('#noteIn'); if (f) f.focus(); return; }
     if (a === 'delnote') { var n = noteBy(b.getAttribute('data-id')); if (n) { n.del = 1; n.upd = now(); if (!n.s) o.notes.splice(o.notes.indexOf(n), 1); save(); soon(); draw(); } return; }
@@ -268,6 +270,6 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync(false); });
     setTimeout(function () { sync(false); }, 4000);
   }
-  window.WQ_OS = { desk: showDesk, hide: hideDesk, tick: tick, part: part, app: function (k) { showDesk(k); }, sync: sync, isOpen: function () { return desk && !desk.hidden; }, dot: lifeDot };
+  window.WQ_OS = { desk: showDesk, hide: hideDesk, tick: tick, part: part, app: function (k) { showDesk(k); }, sync: sync, isOpen: function () { return desk && !desk.hidden; }, dot: lifeDot, solo: soloApp, apps: function () { return apps(); } };
   if (window.WQ_GAME) init(); else document.addEventListener('wq-ready', init);
 })();
