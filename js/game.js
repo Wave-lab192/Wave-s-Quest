@@ -720,6 +720,7 @@ function hydrate(obj) {
   s.equip = (s.equip || []).slice(0, 3); while (s.equip.length < 3) s.equip.push(null);
   ['parts', 'scrap', 'inv', 'active', 'grants', 'buys'].forEach(function (k) { if (!s[k]) s[k] = {}; });
   if (!s.chain) s.chain = { idx: 0, step: 0, unlockOn: todayStr(), done: 0 };
+  if (!s.home || typeof s.home !== 'object') s.home = {}; // update 42: Wave's Room (js/home.js fills its own defaults)
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
@@ -4234,6 +4235,7 @@ function viewSettings() {
     '<div class="bgm" role="group" aria-label="Background music">' + BGM.map(function (b) { return '<button class="btn small' + (bgmKey() === b[0] ? '' : ' ghost') + '" data-act="bgm" data-k="' + b[0] + '" aria-pressed="' + (bgmKey() === b[0]) + '">' + (bgmKey() === b[0] ? '♪ ' : '') + b[1] + '</button>'; }).join('') + '</div>' +
     '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
+    '<section class="panel"><div class="sec-head"><h2>Wave\u2019s Room</h2><span class="sub">Where the app opens</span></div><p class="sub" style="font-size:13px;margin-top:6px">Your room is the home screen and this game lives inside its monitor (Tabernacle OS). Pick Classic to open straight into this screen instead.</p><div class="row" style="margin-top:10px">' + [['room', 'Start in my room'], ['os', 'Classic: start here']].map(function (o) { var on = ((S.home && S.home.start) || 'room') === o[0]; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="homestart" data-k="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join(' ') + '</div></section>' +
     restorePanel() + safePanel(cloudPanel) + savePanel() +
     '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
     '<section class="panel danger"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>';
@@ -5180,6 +5182,22 @@ setInterval(function () {
   lastBP = p; el.textContent = isNight() ? 'Paused until 7:00 AM' : 'New bounties in ' + fmtHMS(bountyLeft());
 }, 1000);
 setTimeout(catchUp, 900);
+/* update 42: a small bridge for Wave's Room (js/home.js). The room reads the save and today's board
+   through these, and never pays XP or Gold by itself. */
+window.WQ_GAME = {
+  S: function () { return S; },
+  persist: function () { persist(); },
+  render: function () { render(); },
+  today: todayStr,
+  board: function () {
+    var d = ensureDay(todayStr());
+    return d.board.map(function (id) { var q = questById(id, todayStr()); return { id: id, realm: q.realm, text: q.text, done: d.done.indexOf(id) >= 0 || d.skipped.indexOf(id) >= 0 }; });
+  },
+  tray: function (k) { try { showTray(k); } catch (e) {} },
+  gold: function () { return S.gold; },
+  arena: function () { return document.getElementById('arenaCv'); }
+};
+try { document.dispatchEvent(new Event('wq-ready')); } catch (e) {}
 setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); }, 1000);
 setTimeout(function bootPop() { if (cloudHeld()) { setTimeout(bootPop, 1000); return; } if (!$('#ov').hidden) return; if (S.advent || adventOn()) { if (!S.advent) S.advent = { got: 0 }; if (showAdventCatch()) return; } if (loginState().ready) showLogin(); }, 3500);
 })();
