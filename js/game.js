@@ -733,7 +733,10 @@ function hydrate(obj) {
   ['parts', 'scrap', 'inv', 'active', 'grants', 'buys'].forEach(function (k) { if (!s[k]) s[k] = {}; });
   if (!s.chain) s.chain = { idx: 0, step: 0, unlockOn: todayStr(), done: 0 };
   if (!s.home || typeof s.home !== 'object') s.home = {}; // update 42: life apps keep their data in s.home.os (js/os.js)
-  if (!s.phone || typeof s.phone !== 'object') s.phone = { wp: 'dawn' }; // update 47: phone home screen (js/phone.js)
+  // update 50: Mailbox letters, the Scroll library, and a log of Flee! wins and slips
+  if (!Array.isArray(s.mail)) s.mail = [];
+  if (!s.quotes || !Array.isArray(s.quotes.seen)) s.quotes = { seen: [], fav: [] }; if (!Array.isArray(s.quotes.fav)) s.quotes.fav = [];
+  if (!Array.isArray(s.fleeLog)) s.fleeLog = [];
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
@@ -1575,7 +1578,7 @@ function showText(h, p) {
   $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
   var b = $('#ov .btn'); if (b) b.focus();
 }
-function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); $('#ov').classList.remove('papp'); trayOpen = null; chestArm = null; if (window.WQ_PHONE) WQ_PHONE.paint(); }
+function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
 function welcome() {
   if (!justMigrated) return;
   justMigrated = false;
@@ -3512,12 +3515,10 @@ function trayBody(k) {
   return '';
 }
 function showTray(k) {
+  if (['study', 'flee', 'valve', 'scroll'].indexOf(k) >= 0) { location.hash = '#' + k; return; } // update 50: these are pages behind the camp banners now
   if (k === 'life') { if (window.WQ_OS) window.WQ_OS.desk(); return; } // update 46: Notes, Life Report, Frog Bank, Screen Time, Sheet Link (js/os.js)
   trayOpen = k; var ov = $('#ov'); ov.hidden = false; ov.setAttribute('data-tray', k);
-  // update 47: opened from the phone, it fills the screen like an app, with a Home button
-  if (window.WQ_PHONE && WQ_PHONE.isOpen()) ov.classList.add('papp');
-  var app = ov.classList.contains('papp'), nm = { study: 'Study', flee: 'Flee!', valve: 'Check-in', scroll: 'Scroll' }[k] || '';
-  ov.innerHTML = '<div class="ov-card tray-card">' + (app ? '<div class="papp-bar"><button class="papp-home" data-act="closeov" aria-label="Back to home screen">‹ Home</button><b>' + nm + '</b></div>' : '') + trayBody(k) + (app ? '' : '<button class="btn ghost" data-act="closeov">Close</button>') + '</div>';
+  ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
 }
 /* the gear you wear, on the HUD: tap it to jump to the Armory */
 function gearStrip() {
@@ -3983,7 +3984,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['today', 'boss', 'backlog', 'brave', 'relics', 'shop', 'games', 'stats', 'settings'].indexOf(h) >= 0 ? h : 'today'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail'].indexOf(h) >= 0 ? h : 'camp'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -3995,27 +3996,15 @@ function slotHtml(i) {
   return '<button class="slot" data-act="slot" data-i="' + i + '" aria-label="Equip slot ' + (i + 1) + '"><span class="sn">Empty slot</span><span class="sb">Tap to equip a relic</span></button>';
 }
 function renderHud() {
-  var li = levelInfo(S.xp), m = mult(), pct = Math.round(li.into / li.need * 100), chests = S.chests.length;
-  $('#hud').innerHTML =
-    (function () {
-      var dd = S.days[todayStr()], v = 0; if (dd) dd.done.forEach(function (id) { if (dd.skipped.indexOf(id) < 0) v += questById(id, todayStr()).realm === 'F' ? 2 : 1; });
-      var k = knightInit(), KM = kmax(), hpc = Math.round(k.hp / KM * 100);
-      return '<div class="cbar"><div class="cb-top"><button class="homeb" data-act="phone" aria-label="Home screen" title="Home screen">' + icon('home') + '</button><h1>Wave’s Quest Board</h1><span class="date">' + esc(niceDate(todayStr())) + '</span></div>' +
-        '<div class="cb-main"><div class="lvl-badge sm" title="' + esc(titleFor(li.level)) + '"><small>LV</small><b>' + li.level + '</b></div><div class="cb-bars">' +
-        '<div class="cb-line"><span class="cb-k">XP</span><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i></div><span class="cb-v">' + li.into + '/' + li.need + '</span></div>' +
-        '<div class="cb-line"><span class="cb-k">HP</span><div class="bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + k.hp + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i></div><span class="cb-v" id="hudHp">' + (k.down ? '<b style="color:var(--bad)">FALLEN</b>' : Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div></div>' +
-        '<div class="cb-chips"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="XP multiplier">×' + m.toFixed(2) + '</span><span class="cs" title="Streak shields">' + icon('shield') + S.shields + '/2</span><span class="cs" title="Chests">' + icon('chest') + chests + '</span><span class="cs" title="Gems: 1 per Hard quest, 2 per Raid win">💎' + (S.gems || 0) + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>' +
-        '<p class="cb-ident">' + esc(titleFor(li.level)) + ' · all in for <b>Jesus</b> · <span class="votes">' + v + ' votes today</span>' + (k.down ? ' · <b style="color:var(--bad)">do the Revival quest</b>' : '') + '</p></div>';
-    })() +
-    (function () { var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp); return '<a class="arena-panel hud-arena" href="#boss" aria-label="Open the raid"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(boss.name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent, boss health ' + Math.round(bossHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></a>'; })() + stageStrip() +
-    // update 27 layout: the one thing to do next, then the event buttons in one tidy row, then everything you wear on one line
-    safePanel(goalBar) + safePanel(trayHtml) +
-    '<div class="loadout">' + safePanel(gearStrip) + '<div class="rslots" role="group" aria-label="Equipped relics"><span class="rl">Relics</span>' + [0, 1, 2].map(relicMini).join('') + '</div></div>' +
-    (tab !== 'today' ? (function () { var dd = ensureDay(todayStr()), rem = dd.board.length - dd.done.length; return '<a class="btn play" href="#today">Continue · ' + (rem ? rem + ' quest' + (rem === 1 ? '' : 's') + ' left' : 'all quests cleared') + '</a>'; })() : '');
-  var b = ensureBoss(), bossBadge = b.status === 'active' ? '<span class="badge">' + b.steps.filter(Boolean).length + '/3</span>' : '';
-  var bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length;
-  var tabs = [['today', 'Quests', ''], ['backlog', 'Bounties', bl ? '<span class="badge">' + bl + '</span>' : ''], ['boss', 'Raid', bossBadge], ['brave', 'Water Walk', walkLeft() ? '<span class="badge">' + walkLeft() + '</span>' : ''], ['relics', 'Armory', Object.keys(armDots()).length ? '<i class="rdot" aria-label="something to upgrade"></i>' : ''], ['shop', 'Shop', ''], ['stats', 'Status', ''], ['settings', icon('gear') + '<span class="tl">Settings</span>', '']];
-  $('#tabs').innerHTML = tabs.map(function (t) { return '<a href="#' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + t[2] + '</a>'; }).join('');
+  // update 50: the top bar. Tap your face for Status and Settings.
+  var li = levelInfo(S.xp), pct = Math.round(li.into / li.need * 100), k = knightInit(), KM = kmax(), hpc = Math.round(k.hp / KM * 100);
+  $('#hud').innerHTML = '<a class="tb-prof" href="#stats" aria-label="Profile: level ' + li.level + '. Open Status and Settings."><span class="tb-face">' + profFace() + '</span><span class="tb-lv">' + li.level + '</span></a>' +
+    '<div class="tb-mid"><div class="tb-name"><b>Wave</b><small>' + esc(titleFor(li.level)) + '</small></div>' +
+    '<div class="tb-bar xp" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i><span>XP ' + li.into + '/' + li.need + '</span></div>' +
+    '<div class="tb-bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + Math.round(k.hp) + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i><span id="hudHp">' + (k.down ? 'FALLEN · do the Revival quest' : 'HP ' + Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div>' +
+    '<div class="tb-cur"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="Gems: 1 per Hard quest, 2 per Raid win">💎' + (S.gems || 0) + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>';
+  var cur = navOf(tab);
+  $('#tabs').innerHTML = NAV.map(function (n) { var d = navDot(n[0]); return '<a href="#' + n[0] + '"' + (cur === n[0] ? ' aria-current="page"' : '') + '>' + icon(n[1]) + '<span>' + n[2] + '</span>' + (d ? '<i class="rdot">' + (typeof d === 'number' && d > 0 ? d : '') + '</i>' : '') + '</a>'; }).join('');
 }
 function microHtml(q, day, P) {
   var micro = MICRO[q.id]; if (!micro) return '';
@@ -4391,7 +4380,7 @@ function mgReward(xp, g, realm) {
 }
 function mgCapLine(m) { return ' · game rewards today ' + (m.rx || 0) + '/' + MG_CAP.xp + ' XP, ' + (m.rg || 0) + '/' + MG_CAP.g + ' G'; }
 /* update 47: Games is its own app on the phone home screen; the game's HUD and tabs hide while it is open */
-function soloBar() { return '<div class="papp-bar solo-bar"><button class="papp-home" data-act="phone" aria-label="Back to home screen">‹ Home</button><b>Games</b></div>'; }
+function soloBar() { return backBar('#camp', 'Camp', 'Games'); }
 function viewGames() {
   var m = ensureMini(), I = mgOpen && MGI[mgOpen];
   if (I) {
@@ -4988,14 +4977,242 @@ function viewBrave() {
     '<div class="walks">' + cards + '</div><p class="sub mg-verse">“And when Peter was come down out of the ship, he walked on the water, to go to Jesus.” (Matthew 14:29)</p></section>';
 }
 
+/* ---------- update 50: the Camp layout ----------
+   Inspired by mobile RPG home screens, in our own pixel style. A top bar (profile, XP, HP, streak, Gems, Gold),
+   a bottom bar (Camp / Quests / Journey / Armory / Market), and pages:
+   - Camp: a pixel camp of Israel in the wilderness. Ribbon banners open Study, Flee!, Check-in, Scroll, Life,
+     Games and the Mailbox. Chests, Login and Xmas sit on the left. Widgets below: verse, today ring + next up,
+     7-day strip, Storehouse bar, countdowns.
+   - Quests: big cards for Daily Quests, Bounties, Raid and Water Walk.
+   - Journey: the idle battle, the stage strip, your gear and the World Map.
+   - Profile (tap your face): Status and Settings. */
+var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave'];
+var APP_TABS = ['study', 'flee', 'valve', 'scroll', 'mail', 'games'];
+var NAV = [['camp', 'flame', 'Camp'], ['quests', 'book', 'Quests'], ['journey', 'sword', 'Journey'], ['relics', 'shield', 'Armory'], ['shop', 'coin', 'Market']];
+function navOf(t) { return QUEST_TABS.indexOf(t) >= 0 ? 'quests' : t === 'journey' || t === 'relics' || t === 'shop' ? t : t === 'stats' || t === 'settings' ? '' : 'camp'; }
+function navDot(k) {
+  try {
+    if (k === 'camp') { var d = trayDots(); return d.study || d.valve || d.chest > 0 || d.login || d.advent || d.life || mailUnread() > 0; }
+    if (k === 'quests') { var dd = ensureDay(todayStr()); return dd.cleared ? 0 : Math.max(0, dd.board.length - dd.done.length); }
+    if (k === 'relics') return Object.keys(armDots()).length > 0;
+  } catch (e) {}
+  return false;
+}
+function profFace() { try { var A = ensureArmor(); if (A.eq.helmet) return armorIcon(A.eq.helmet, 'ico'); } catch (e) {} return icon('shield'); }
+function backBar(href, label, title) { return '<div class="backbar"><a class="backb" href="' + href + '">‹ ' + esc(label) + '</a><b>' + esc(title) + '</b></div>'; }
+
+/* the camp scene, drawn in code (320 x 220), one painting per time of day */
+var CAMP_CACHE = {};
+function campMode() { var h = new Date().getHours(); return h < 6 || h >= 19 ? 'night' : h < 8 ? 'dawn' : h >= 17 ? 'dusk' : 'day'; }
+function paintCamp(cv) {
+  var mode = campMode(), g = cv.getContext('2d');
+  if (CAMP_CACHE[mode]) { g.drawImage(CAMP_CACHE[mode], 0, 0); return; }
+  var W = 320, H = 220, HZ = 96, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'), night = mode === 'night', seed = 11;
+  var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  var R = function (a, b, w, h, col) { x.fillStyle = col; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  var px = function (a, b, col) { R(a, b, 1, 1, col); };
+  var SKY = { day: ['#4f8fd6', '#6aa6e0', '#8cbde8', '#b4d4ee', '#e4dcc0'], dawn: ['#3a3d78', '#6a4f8a', '#c26a7a', '#f0986a', '#ffd08a'], dusk: ['#2a2350', '#5a2f6a', '#a8405a', '#e8703a', '#f8b060'], night: ['#060818', '#0b1028', '#121a3c', '#1a2550', '#243064'] }[mode];
+  var bh = HZ / SKY.length; SKY.forEach(function (col, i) { R(0, i * bh, W, bh + 1, col); if (i) for (var a = i % 2; a < W; a += 2) px(a, Math.round(i * bh) - 1, col); });
+  if (night) { for (var s = 0; s < 70; s++) px(Math.floor(rnd() * W), Math.floor(rnd() * (HZ - 10)), rnd() > 0.7 ? '#ffffff' : '#8a96d0'); var mx = 40, my = 22; for (var yy = -7; yy <= 7; yy++) { var w0 = Math.round(Math.sqrt(49 - yy * yy)); R(mx - w0, my + yy, w0 * 2 + 1, 1, '#fff3c4'); } for (var y2 = -6; y2 <= 6; y2++) { var w1 = Math.round(Math.sqrt(36 - y2 * y2)); R(mx + 3 - w1, my - 2 + y2, w1 * 2 + 1, 1, SKY[0]); } }
+  else { var sx = mode === 'dawn' ? 40 : mode === 'dusk' ? 280 : 250, sy = mode === 'day' ? 22 : 70; for (var y3 = -9; y3 <= 9; y3++) { var w3 = Math.round(Math.sqrt(81 - y3 * y3)); R(sx - w3, sy + y3, w3 * 2 + 1, 1, mode === 'day' ? '#fff6d0' : '#ffe0a0'); } }
+  // far mountains (Sinai on the right)
+  var hill = function (base, amp, f, ph, col) { for (var a = 0; a < W; a++) { var y = Math.round(base - amp * (0.6 * Math.sin(a * f + ph) + 0.4 * Math.sin(a * f * 2.3 + ph * 1.7))); R(a, y, 1, HZ + 6 - y, col); } };
+  hill(HZ - 6, 8, 0.03, 1, night ? '#1a1f3a' : mode === 'day' ? '#9a8aa8' : '#6a4a6a');
+  for (var m = 0; m < 46; m++) R(250 - m, HZ - 40 + m, m * 2 + 1, 1, night ? '#141830' : mode === 'day' ? '#8a7a96' : '#5a3a5a');
+  // desert floor with dither
+  var sandA = night ? '#3a3248' : mode === 'day' ? '#e2c48a' : '#d09a6a', sandB = night ? '#2e283c' : mode === 'day' ? '#d4b277' : '#b8845a';
+  R(0, HZ, W, H - HZ, sandA); for (var yy2 = HZ; yy2 < H; yy2 += 2) for (var a2 = (yy2 / 2) % 2; a2 < W; a2 += 6) px(a2 + Math.floor(rnd() * 3), yy2, sandB);
+  var dark = night ? '#14101c' : '#3a2418', wood = night ? '#3a2a22' : '#7a4a2a', cloth = night ? '#6a6070' : '#efe2c4', cloth2 = night ? '#4a4252' : '#c8b48e';
+  // palms
+  var palm = function (px0, py0, h) { for (var i = 0; i < h; i++) R(px0 + Math.round(Math.sin(i / 6) * 2), py0 - i, 3, 1, i % 3 ? wood : dark); var tx = px0 + Math.round(Math.sin(h / 6) * 2) + 1, ty = py0 - h; var lf = night ? '#1f3a2a' : '#2f8a3a'; [[-1, 0], [1, 0], [-1, 1], [1, 1], [0, -1]].forEach(function (d) { for (var k = 0; k < 12; k++) px(tx + d[0] * k, ty + d[1] * Math.round(k * k / 18) + (d[1] < 0 ? -Math.round(k / 3) : 0), lf); }); };
+  palm(18, 120, 30); palm(306, 150, 26); palm(118, 104, 18);
+  // Study: a tent of scrolls
+  var tent = function (cx, base, hw, h, col, sh) { for (var i = 0; i <= h; i++) { var w = Math.round(hw * i / h); R(cx - w, base - h + i, w * 2 + 1, 1, col); R(cx + 1, base - h + i, w, 1, sh); } R(cx - 3, base - 12, 7, 12, dark); };
+  tent(80, 128, 26, 30, cloth, cloth2); R(60, 112, 10, 8, '#e8d8a8'); R(60, 112, 10, 1, wood); R(60, 119, 10, 1, wood); // a scroll sign
+  // Life: the Tabernacle courtyard with the pillar of cloud (day) or fire (night)
+  R(128, 100, 88, 4, cloth); for (var p2 = 128; p2 <= 214; p2 += 8) R(p2, 98, 2, 8, wood);
+  R(152, 92, 40, 30, night ? '#2a2038' : '#5a3a6a'); R(152, 92, 40, 4, night ? '#3a2a48' : '#7a5a8a'); R(168, 108, 8, 14, '#c8a040');
+  R(122, 122, 100, 10, cloth); R(122, 122, 100, 2, cloth2); for (var p3 = 122; p3 <= 220; p3 += 10) R(p3, 120, 2, 13, wood); R(164, 122, 16, 10, '#a83a3a'); // gate of the court
+  if (night) { for (var f = 0; f < 46; f++) { var fw = 4 + Math.round(Math.sin(f / 5) * 2); R(171 - fw, 46 + f, fw * 2, 1, f % 4 < 2 ? '#ff8a2a' : '#ffcc44'); } }
+  else { for (var cl = 0; cl < 8; cl++) { var cy = 84 - cl * 6, cr = 6 + (cl % 3); for (var yy3 = -cr; yy3 <= cr; yy3++) { var w4 = Math.round(Math.sqrt(cr * cr - yy3 * yy3)); R(172 + Math.round(Math.sin(cl) * 2) - w4, cy + yy3, w4 * 2 + 1, 1, cl % 2 ? '#f4f0e6' : '#e6dfd0'); } } }
+  // Flee!: the watchtower
+  R(264, 54, 22, 74, night ? '#4a4252' : '#b8a07a'); R(262, 50, 26, 6, night ? '#5a5262' : '#c8b08a'); for (var cr2 = 262; cr2 < 288; cr2 += 6) R(cr2, 45, 4, 5, night ? '#5a5262' : '#c8b08a');
+  for (var br = 60; br < 128; br += 8) R(264, br, 22, 1, night ? '#3a3242' : '#a08a66'); R(271, 112, 8, 16, dark); R(272, 66, 6, 8, night ? '#ffcc44' : dark);
+  // Mailbox: a dove post
+  R(232, 104, 2, 34, wood); R(224, 96, 18, 10, wood); R(226, 98, 14, 6, cloth2); R(230, 99, 6, 4, dark); px(244, 92, '#ffffff'); R(242, 93, 4, 2, '#ffffff'); px(246, 92, '#ffffff');
+  // Check-in: the well
+  R(56, 158, 30, 14, night ? '#5a5462' : '#a89a88'); for (var st = 56; st < 86; st += 6) R(st, 158, 5, 3, night ? '#6a6472' : '#c0b2a0'); R(60, 160, 22, 3, '#1a2a4a');
+  R(57, 140, 2, 18, wood); R(83, 140, 2, 18, wood); R(54, 138, 34, 3, wood); R(70, 141, 1, 10, '#c8b48e'); R(68, 150, 5, 4, wood);
+  // Scroll: the campfire with the elders' logs
+  R(146, 180, 14, 4, wood); R(172, 180, 14, 4, wood); [[160, 178], [164, 174], [168, 178]].forEach(function (s0) { R(s0[0], s0[1], 4, 3, '#8a8478'); });
+  for (var fl = 0; fl < 12; fl++) { var w5 = Math.max(1, 6 - Math.floor(fl / 2)); R(166 - w5, 177 - fl, w5 * 2, 1, fl < 4 ? '#ff6a1a' : fl < 8 ? '#ffaa2a' : '#ffe27a'); }
+  if (night) { x.fillStyle = 'rgba(255,160,60,.18)'; x.beginPath(); x.arc(166, 172, 30, 0, 7); x.fill(); }
+  // Games: the sheep pen
+  for (var fx = 222; fx <= 300; fx += 8) R(fx, 160, 2, 24, wood); R(222, 166, 80, 2, wood); R(222, 176, 80, 2, wood);
+  var sheep = function (sx0, sy0) { R(sx0, sy0, 12, 7, night ? '#b8b4c0' : '#f8f4ec'); R(sx0 + 1, sy0 - 1, 10, 1, night ? '#b8b4c0' : '#f8f4ec'); R(sx0 + 10, sy0 + 1, 4, 4, '#3a3038'); R(sx0 + 2, sy0 + 7, 2, 3, '#3a3038'); R(sx0 + 8, sy0 + 7, 2, 3, '#3a3038'); };
+  sheep(234, 186); sheep(258, 190); sheep(282, 184); sheep(204, 196);
+  // a few stones and shrubs
+  for (var sb = 0; sb < 14; sb++) { var bx = Math.floor(rnd() * W), by = HZ + 30 + Math.floor(rnd() * (H - HZ - 34)); if ((bx > 50 && bx < 230 && by < 190) || bx > 216) continue; R(bx, by, 4, 2, night ? '#2a3a2a' : '#7a9a4a'); }
+  CAMP_CACHE[mode] = c; g.drawImage(c, 0, 0);
+}
+// [tab or action, label, left %, top %]
+var CAMP_SPOTS = [['study', 'Study', 30, 36], ['life', 'Life', 52, 26], ['flee', 'Flee!', 86, 15], ['mail', 'Mailbox', 76, 41], ['valve', 'Check-in', 29, 63], ['scroll', 'Scroll', 52, 72], ['games', 'Games', 82, 65]];
+function campSpotDot(k) {
+  var d = trayDots();
+  if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'flee') return !!S.urge; if (k === 'life') return d.life; if (k === 'mail') return mailUnread();
+  return false;
+}
+function campWidgets() {
+  var t = todayStr(), day = ensureDay(t), n = day.board.length, dn = day.done.length, v = verseFor(t);
+  var R0 = 26, C0 = 2 * Math.PI * R0, f = n ? dn / n : 0;
+  var ring = '<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + R0 + '" class="rg-bg"/><circle cx="32" cy="32" r="' + R0 + '" class="rg-fg" stroke-dasharray="' + (C0 * f).toFixed(1) + ' ' + C0.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
+  var days = ''; for (var i = 6; i >= 0; i--) { var d = addDays(t, -i), dd = S.days[d], c = dd && dd.cleared ? 'ok' : dd && dd.done.length ? 'part' : i ? 'miss' : 'now'; days += '<span class="wk ' + c + (i ? '' : ' today') + '" title="' + esc(shortDate(d)) + '"><small>' + 'SMTWTFS'[parse(d).getDay()] + '</small><b>' + (dd && dd.cleared ? '✓' : dd ? dd.done.length : '·') + '</b></span>'; }
+  var st = S.store || {}, save = st.goal && st.target ? '<a class="panel cw-save" href="#today"><div class="cw-h">' + icon('coin') + '<b>Storehouse</b><span>' + esc(st.goal) + '</span></div><div class="bar"><i style="width:' + storePct() + '%"></i></div><p class="cw-s">' + baht(st.saved) + ' of ' + baht(st.target) + ' · ' + storePct() + '%</p></a>' : '';
+  var wk = mondayOf(t), raidDays = 7 - Math.round((parse(t) - parse(wk)) / 86400000), now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  var md = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  return '<div class="camp-w">' +
+    '<section class="panel cw-today"><a class="cw-ring" href="#today">' + ring + '<span><b>' + dn + '</b>/' + n + '</span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>' +
+    '<section class="panel cw-verse"><p class="cw-k">Memory verse · ' + esc(v[0]) + '</p><p class="vtxt" id="vtxt"' + (verseShown ? '' : ' hidden') + '>' + esc(v[1]) + '</p><button class="btn ghost small" data-act="verse" aria-expanded="' + verseShown + '" aria-controls="vtxt">' + (verseShown ? 'Hide verse' : 'Reveal verse') + '</button></section>' +
+    save +
+    '<section class="panel cw-cd"><p class="cw-k">Timers</p><div class="cds">' +
+    '<a href="#backlog"><span>New bounties</span><b id="cdBounty">' + (isNight() ? 'at 7:00' : fmtHMS(bountyLeft())) + '</b></a>' +
+    '<a href="#today"><span>Day ends</span><b id="cdDay">' + fmtHMS(Math.floor(mid / 1000)) + '</b></a>' +
+    '<a href="#boss"><span>Raid resets</span><b>' + raidDays + ' day' + (raidDays === 1 ? '' : 's') + '</b></a>' +
+    '<a href="#brave"><span>Water Walk</span><b>' + walkLeft() + ' left · ' + md + 'd</b></a></div></section></div>';
+}
+function viewCamp() {
+  var spots = CAMP_SPOTS.map(function (s) {
+    var dot = campSpotDot(s[0]), href = s[0] === 'life' ? '' : ' href="#' + s[0] + '"';
+    return '<a class="banner"' + href + (s[0] === 'life' ? ' data-act="life" role="button" tabindex="0"' : '') + ' style="left:' + s[2] + '%;top:' + s[3] + '%"><span>' + esc(s[1]) + '</span>' + (dot ? '<i class="rdot">' + (typeof dot === 'number' && dot > 1 ? dot : '') + '</i>' : '') + '</a>';
+  }).join('');
+  return '<section class="camp"><canvas id="campCv" width="320" height="220" role="img" aria-label="Your camp: the Tabernacle, tents, a well, a campfire, a watchtower and a sheep pen"></canvas>' +
+    '<div class="camp-ev">' + trayHtml() + '</div>' + spots + '</section>' + campWidgets();
+}
+function viewQuestHub() {
+  var t = todayStr(), day = ensureDay(t), left = day.board.length - day.done.length, b = ensureBoss(), boss = bossOf(b), bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length, wl = walkLeft(), m = mult();
+  var card = function (href, ic, name, sub, badge, cls) { return '<a class="qhub-c ' + (cls || '') + '" href="' + href + '"><span class="qh-ic">' + icon(ic) + (badge ? '<i class="rdot">' + badge + '</i>' : '') + '</span><span class="qh-t"><b>' + esc(name) + '</b><small>' + sub + '</small></span></a>'; };
+  return '<section class="panel"><div class="sec-head"><h2>Quests</h2><span class="sub">Where the real-life work happens</span></div>' + safePanel(goalBar) +
+    '<div class="qh-chips"><span class="cs' + (S.streak ? ' hot' : '') + '">' + icon('flame') + S.streak + ' day streak</span><span class="cs">×' + m.toFixed(2) + ' XP</span><span class="cs">' + icon('shield') + S.shields + '/2 shields</span></div>' +
+    '<div class="qhub">' +
+    card('#today', 'star', 'Daily Quests', day.cleared ? 'Day cleared! Extra quests upgrade your chest.' : left + ' of ' + day.board.length + ' left today', day.cleared ? '' : left, 'daily') +
+    card('#backlog', 'key', 'Bounties', isNight() ? 'Paused until 7:00 AM' : bl + ' open · new ones in <span id="qhBounty">' + fmtHMS(bountyLeft()) + '</span>', bl, 'bounty') +
+    card('#boss', 'crown', 'Raid', esc(boss.name) + ' · ' + b.steps.filter(Boolean).length + '/3 steps', b.status === 'active' ? '' : '', 'raid') +
+    card('#brave', 'drop', 'Water Walk', wl + ' hard quests left this month', wl, 'walk') +
+    '</div></section>';
+}
+/* the world map: six lands along one road */
+var MAP_PTS = [[52, 172], [150, 138], [256, 170], [264, 96], [160, 70], [62, 40]];
+function paintMap(cv) {
+  var x = cv.getContext('2d'), W = 320, H = 210, n = worldN(), done = S.world && S.world.done;
+  var R = function (a, b, w, h, c) { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  R(0, 0, W, H, '#d8c08a'); for (var y = 0; y < H; y += 3) for (var a = (y % 2) * 3; a < W; a += 7) R(a, y, 1, 1, '#c8aa72');
+  R(0, 0, W, 3, '#8a6a3a'); R(0, H - 3, W, 3, '#8a6a3a'); R(0, 0, 3, H, '#8a6a3a'); R(W - 3, 0, 3, H, '#8a6a3a');
+  // the Great Sea on the left, the Nile at the bottom, the desert in the middle
+  for (var s = 0; s < 70; s++) R(3, 20 + s * 2, 16 + Math.round(Math.sin(s / 6) * 6), 2, '#6a9ac0');
+  for (var nl = 0; nl < 60; nl++) R(20 + nl * 2, 190 + Math.round(Math.sin(nl / 5) * 4), 3, 2, '#6a9ac0');
+  // the road
+  for (var i = 0; i < MAP_PTS.length - 1; i++) { var p = MAP_PTS[i], q = MAP_PTS[i + 1], steps = 30; for (var k = 0; k < steps; k += 2) { var t = k / steps; R(p[0] + (q[0] - p[0]) * t - 1, p[1] + (q[1] - p[1]) * t - 1, 3, 3, i + 1 < n || done ? '#8a2a2a' : '#8a7a5a'); } }
+  var icons = [
+    function (cx, cy) { for (var j = 0; j < 14; j++) R(cx - j, cy - 14 + j, j * 2 + 1, 1, j % 2 ? '#c8a060' : '#b89050'); }, // pyramid
+    function (cx, cy) { for (var j = 0; j < 9; j++) R(cx - 10 + j, cy - 9 + j, 20 - j * 2, 1, '#efe2c4'); R(cx - 1, cy - 4, 3, 4, '#3a2418'); }, // tent
+    function (cx, cy) { R(cx - 12, cy - 10, 24, 10, '#a08a66'); for (var j = -12; j < 12; j += 4) R(cx + j, cy - 13, 2, 3, '#a08a66'); R(cx - 2, cy - 6, 4, 6, '#3a2418'); }, // walls
+    function (cx, cy) { R(cx - 12, cy - 4, 24, 4, '#6a6aa8'); R(cx - 8, cy - 8, 16, 4, '#5a5a98'); R(cx - 4, cy - 12, 8, 4, '#4a4a88'); }, // ziggurat
+    function (cx, cy) { R(cx - 10, cy - 6, 20, 6, '#3a7a8a'); R(cx - 12, cy - 4, 4, 4, '#3a7a8a'); R(cx + 6, cy - 9, 2, 3, '#a8e0f8'); }, // the great fish
+    function (cx, cy) { R(cx - 12, cy - 10, 24, 10, '#c8b8a0'); for (var j = -10; j < 12; j += 5) R(cx + j, cy - 8, 3, 5, '#8a7a6a'); R(cx - 12, cy - 12, 24, 2, '#a89880'); } // colosseum
+  ];
+  MAP_PTS.forEach(function (p, i) { var c = i + 1 < n || done ? 1 : i + 1 === n ? 2 : 0; R(p[0] - 15, p[1] - 2, 30, 6, c ? 'rgba(80,50,20,.25)' : 'rgba(80,50,20,.15)'); icons[i](p[0], p[1]); if (!c) { x.fillStyle = 'rgba(216,192,138,.55)'; x.fillRect(p[0] - 14, p[1] - 16, 28, 18); } });
+  // the Knight's flag on the current land
+  if (!done) { var cp = MAP_PTS[n - 1]; R(cp[0] + 12, cp[1] - 26, 1, 20, '#3a2418'); R(cp[0] + 13, cp[1] - 26, 8, 5, '#d83a3a'); }
+}
+function viewJourney() {
+  var b = ensureBoss(), boss = bossOf(b), li = levelInfo(S.xp), n = worldN(), done = S.world && S.world.done, I = S.idle || {};
+  var arena = '<div class="arena-panel hud-arena"><div class="arena-stage"><canvas id="arenaCv" class="arena-cv" width="320" height="128" role="img" aria-label="Pixel battle: your Knight faces ' + esc(idleTarget().name) + '. Knight health ' + Math.round(knightHpFrac(b) * 100) + ' percent."></canvas><div class="arena-top" id="arenaTop" aria-live="polite"></div></div>' + '<div class="arena-names"><span>Knight · Lv ' + li.level + ' · ' + esc(WBY[S.weapons.eq].name) + '</span><span id="tgtName">' + esc(idleTarget().name) + '</span></div></div>';
+  var labels = MAP_PTS.map(function (p, i) { var c = i + 1 < n || done ? 'done' : i + 1 === n ? 'now' : 'lock', w = WORLDS[i]; return '<span class="wm-l ' + c + '" style="left:' + (p[0] / 320 * 100).toFixed(1) + '%;top:' + ((p[1] + 6) / 210 * 100).toFixed(1) + '%"><b>' + (c === 'done' ? '✓ ' : c === 'lock' ? '🔒 ' : '⚔ ') + esc(w.name) + '</b>' + (c === 'now' ? '<small>Stage ' + (I.stage || 1) + ' / ' + wLen() + '</small>' : '') + '</span>'; }).join('');
+  return '<section class="panel jr">' + arena + stageStrip() + '<div class="loadout">' + safePanel(gearStrip) + '<div class="rslots" role="group" aria-label="Equipped relics"><span class="rl">Relics</span>' + [0, 1, 2].map(relicMini).join('') + '</div></div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>World Map</h2><span class="sub">World ' + n + ' of ' + WORLDS.length + ': ' + esc(WORLDS[n - 1].name) + ' · ' + esc(WORLDS[n - 1].sub) + '</span></div><div class="wmap"><canvas id="mapCv" width="320" height="210" role="img" aria-label="World map of the six lands"></canvas>' + labels + '</div>' +
+    '<p class="sub" style="font-size:12px;margin-top:8px">Your Knight marches on while you live your life. Beat the World Boss at the end of each land to move on.</p></section>';
+}
+/* apps behind the camp banners */
+var FLEE_VERSES = [['1 Corinthians 10:13', 'God is faithful, who will not suffer you to be tempted above that ye are able; but will with the temptation also make a way to escape, that ye may be able to bear it.'],
+  ['James 4:7', 'Submit yourselves therefore to God. Resist the devil, and he will flee from you.'], ['Psalm 46:1', 'God is our refuge and strength, a very present help in trouble.'],
+  ['Proverbs 24:16', 'For a just man falleth seven times, and riseth up again.'], ['Genesis 39:12', 'And he left his garment in her hand, and fled, and got him out.']];
+function fleeExtras() {
+  var log = S.fleeLog || [], run = 0; for (var i = log.length - 1; i >= 0; i--) { if (log[i].s) break; run++; }
+  var wins = log.filter(function (l) { return !l.s; }).slice(-24).reverse(), kinds = {}; FLEE_KINDS.forEach(function (k) { kinds[k[0]] = k[1]; });
+  var v = FLEE_VERSES[Math.floor(seeded('fv-' + todayStr())() * FLEE_VERSES.length)];
+  return '<section class="panel"><div class="sec-head"><h2>Standing firm</h2><span class="sub">' + (S.fleeWins || 0) + ' wins in all</span></div><div class="ff-stats"><div><b>' + run + '</b><span>wins in a row</span></div><div><b>' + (S.fleeWins || 0) + '</b><span>times you stood firm</span></div></div>' +
+    '<p class="cw-k" style="margin-top:12px">Wall of wins</p><div class="ff-wall">' + (wins.length ? wins.map(function (w) { return '<span class="ff-w" title="' + esc(kinds[w.k] || 'An urge') + '">' + icon('shield') + '<small>' + esc(shortDate(w.d)) + '</small></span>'; }).join('') : '<p class="sub" style="font-size:13px">Your first win will hang here.</p>') + '</div></section>' +
+    '<section class="panel cw-verse"><p class="cw-k">' + esc(v[0]) + ' (KJV)</p><p class="vtxt">' + esc(v[1]) + '</p></section>';
+}
+function valveChart() {
+  var t = todayStr(), log = {}, sum = 0, cnt = 0, bars = '';
+  (S.valveLog || []).forEach(function (h) { log[h.d] = h.l; });
+  for (var i = 13; i >= 0; i--) { var d = addDays(t, -i), l = log[d]; if (l != null) { sum += l; cnt++; } bars += '<span class="vc' + (l == null ? ' none' : ' l' + l) + '" title="' + esc(shortDate(d)) + (l == null ? ': no check-in' : ': ' + (l + 1) + ' · ' + VALVE[l]) + '"><i style="height:' + (l == null ? 4 : 18 + l * 18) + '%"></i><small>' + parse(d).getDate() + '</small></span>'; }
+  var avg = cnt ? sum / cnt + 1 : 0;
+  return '<section class="panel"><div class="sec-head"><h2>Last 14 days</h2><span class="sub">' + (cnt ? 'Average ' + avg.toFixed(1) + ' of 5 · ' + cnt + ' check-ins' : 'Check in daily to see your pattern') + '</span></div><div class="vchart">' + bars + '</div>' +
+    (cnt >= 3 && avg >= 3.5 ? '<p class="qwhy">Your tank has been running full. Pick one way to let pressure out this week: a walk, a talk with a friend, or writing it out to God.</p>' : '') + '</section>';
+}
+function quoteIdx() { var t = todayStr(); return (Math.floor(seeded('quote-' + t)() * QUOTES.length) + quoteShift) % QUOTES.length; }
+function viewScrollApp() {
+  var Q = S.quotes, i = quoteIdx(), q = QUOTES[i], fav = Q.fav.indexOf(i) >= 0;
+  if (Q.seen.indexOf(i) < 0) { Q.seen.push(i); persist(); }
+  var list = Q.seen.slice().reverse().filter(function (k) { return !scrollFavOnly || Q.fav.indexOf(k) >= 0; });
+  list.sort(function (a, b) { return (Q.fav.indexOf(b) >= 0) - (Q.fav.indexOf(a) >= 0); });
+  return '<section class="panel scroll"><div class="scroll-in"><p class="scroll-k">Today’s scroll</p><blockquote>“' + esc(q[0]) + '”</blockquote><p class="scroll-by">— ' + esc(q[1]) + '</p></div><div class="row"><button class="btn ghost small" data-act="quote">Another</button><button class="btn small' + (fav ? '' : ' ghost') + '" data-act="qfav" data-i="' + i + '" aria-pressed="' + fav + '">' + (fav ? '★ Favorite' : '☆ Favorite') + '</button></div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>Scroll library</h2><span class="sub">' + Q.seen.length + ' of ' + QUOTES.length + ' scrolls found · ' + Q.fav.length + ' ★</span></div><div class="row"><button class="btn small' + (scrollFavOnly ? ' ghost' : '') + '" data-act="qfilter" data-f="0">All</button><button class="btn small' + (scrollFavOnly ? '' : ' ghost') + '" data-act="qfilter" data-f="1">★ Favorites</button></div>' +
+    '<div class="qlib">' + (list.length ? list.map(function (k) { var x = QUOTES[k], fv = Q.fav.indexOf(k) >= 0; return '<div class="ql"><p>“' + esc(x[0]) + '” <small>— ' + esc(x[1]) + '</small></p><button class="ql-star' + (fv ? ' on' : '') + '" data-act="qfav" data-i="' + k + '" aria-label="' + (fv ? 'Remove from favorites' : 'Add to favorites') + '">' + (fv ? '★' : '☆') + '</button></div>'; }).join('') : '<p class="sub" style="font-size:13px">No favorites yet. Tap ☆ on a scroll you love.</p>') + '</div></section>';
+}
+var scrollFavOnly = false, mailOpen = null;
+/* the Mailbox: a weekly report every Monday, and letters for big moments */
+function mailUnread() { return (S.mail || []).filter(function (m) { return !m.read; }).length; }
+function sendMail(id, title, body) { if (!S.mail) S.mail = []; if (S.mail.some(function (m) { return m.id === id; })) return false; S.mail.push({ id: id, d: todayStr(), t: title, b: body, read: 0 }); if (S.mail.length > 60) S.mail = S.mail.slice(-60); return true; }
+function weekReport(wk) {
+  var q = 0, cl = 0, best = 0, bestD = '', fl = 0, vs = [], tot = 0;
+  for (var i = 0; i < 7; i++) { var d = addDays(wk, i), dd = S.days[d]; if (dd) { var n = dd.done.length - (dd.skipped || []).length; q += n; if (dd.cleared) cl++; if (n > best) { best = n; bestD = d; } tot++; } }
+  (S.fleeLog || []).forEach(function (l) { if (!l.s && l.d >= wk && l.d <= addDays(wk, 6)) fl++; });
+  (S.valveLog || []).forEach(function (h) { if (h.d >= wk && h.d <= addDays(wk, 6)) vs.push(h.l + 1); });
+  if (!tot) return null;
+  var avg = vs.length ? (vs.reduce(function (a, b) { return a + b; }, 0) / vs.length).toFixed(1) : null;
+  return 'Here is your week of ' + shortDate(wk) + ' to ' + shortDate(addDays(wk, 6)) + ':\n\n• ' + pl(q, 'quest') + ' done\n• ' + cl + ' of 7 days cleared' + (best ? '\n• Best day: ' + shortDate(bestD) + ' with ' + pl(best, 'quest') : '') + (fl ? '\n• You stood firm ' + pl(fl, 'time') : '') + (avg ? '\n• Pressure check-ins averaged ' + avg + ' of 5' : '') +
+    '\n\n' + (cl >= 5 ? 'A strong week. Well done, good and faithful servant. Keep the fire going.' : cl >= 3 ? 'Solid ground. Pick the one day you missed most and guard it this week.' : 'A quiet week. That is okay: His mercies are new every morning (Lamentations 3:23). Start small today.');
+}
+function ensureMail() {
+  if (!Array.isArray(S.mail)) S.mail = [];
+  if (!S.quotes || !Array.isArray(S.quotes.seen)) S.quotes = { seen: [], fav: [] }; if (!Array.isArray(S.quotes.fav)) S.quotes.fav = [];
+  if (!Array.isArray(S.fleeLog)) S.fleeLog = [];
+  var t = todayStr(), changed = false;
+  changed = sendMail('welcome50', 'Welcome to the Camp', 'Your quest board has moved into a camp in the wilderness.\n\n• Tap the banners to open Study, Flee!, Check-in, Scroll, Life, Games and this Mailbox.\n• Quests holds your Daily Quests, Bounties, Raid and Water Walk.\n• Journey shows your Knight’s battle and the World Map.\n• Tap your face in the top corner for Status and Settings.\n\nA new letter comes every Monday with your weekly report.') || changed;
+  var prev = addDays(mondayOf(t), -7), rep = weekReport(prev);
+  if (rep) changed = sendMail('w:' + prev, 'Weekly report · ' + shortDate(prev), rep) || changed;
+  var lv = levelInfo(S.xp).level; for (var L = 10; L <= lv; L += 10) changed = sendMail('lv:' + L, 'Level ' + L + '!', 'You reached level ' + L + ' and the title “' + titleFor(L) + '”. Every level here is real work you did out there. Keep climbing.') || changed;
+  [7, 30, 100, 365].forEach(function (k) { if ((S.bestStreak || 0) >= k) changed = sendMail('st:' + k, k + '-day streak!', k + ' days in a row. “Let us not be weary in well doing: for in due season we shall reap, if we faint not.” (Galatians 6:9)') || changed; });
+  var wc = worldN() - 1 + (S.world && S.world.done ? 1 : 0);
+  for (var w = 1; w <= wc; w++) { changed = sendMail('wd:' + w, 'You cleared ' + WORLDS[w - 1].name + '!', 'The Knight has left ' + WORLDS[w - 1].name + ' (' + WORLDS[w - 1].sub + ') behind. ' + (WORLDS[w] ? 'Next land: ' + WORLDS[w].name + '. Tougher foes, better loot.' : 'Every land is conquered. Proclaim the Jubilee!')) || changed; }
+  if (changed) persist();
+}
+function viewMail() {
+  var M = (S.mail || []).slice().reverse();
+  return '<section class="panel"><div class="sec-head"><h2>Mailbox</h2><span class="sub">' + mailUnread() + ' unread · weekly reports every Monday</span></div><div class="mail">' +
+    (M.length ? M.map(function (m) { var o = mailOpen === m.id; return '<div class="ml' + (m.read ? '' : ' unread') + (o ? ' open' : '') + '"><button class="ml-h" data-act="mail" data-id="' + esc(m.id) + '" aria-expanded="' + o + '">' + icon('note') + '<b>' + esc(m.t) + '</b><small>' + esc(shortDate(m.d)) + '</small>' + (m.read ? '' : '<i class="rdot"></i>') + '</button>' + (o ? '<div class="ml-b">' + esc(m.b).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('') : '<p class="sub">No letters yet.</p>') + '</div></section>';
+}
+function viewApp(k) {
+  var T = { study: 'Study', flee: 'Flee!', valve: 'Check-in', scroll: 'Scroll', mail: 'Mailbox' }[k];
+  var body = k === 'study' ? '<section class="panel">' + studyBody() + '</section>' : k === 'flee' ? '<section class="panel">' + fleeBody() + '</section>' + fleeExtras() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
+  return backBar('#camp', 'Camp', T) + body;
+}
+
 function render() {
-  stopArena(); route(); ensureIdle(); renderHud();
-  document.body.classList.toggle('solo', tab === 'games');
-  var v = tab === 'boss' ? viewBoss() : tab === 'backlog' ? viewBounties() : tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? viewStats() : tab === 'settings' ? viewSettings() : tab === 'games' ? viewGames() : tab === 'brave' ? viewBrave() : viewToday();
-  $('#app').innerHTML = '<div style="display:grid;gap:16px;min-width:0">' + v + '</div>';
+  stopArena(); route(); ensureIdle(); ensureMail(); renderHud();
+  var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
+  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
+    tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : viewApp(tab);
+  $('#app').innerHTML = '<div class="page page-' + tab + '" style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
+  var cc = $('#campCv'); if (cc) paintCamp(cc); var mc = $('#mapCv'); if (mc) paintMap(mc);
   initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); }
 }
+function profTabs() { return '<div class="backbar"><a class="backb" href="#camp">‹ Camp</a><div class="seg"><a href="#stats"' + (tab === 'stats' ? ' aria-current="page"' : '') + '>Status</a><a href="#settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>Settings</a></div></div>'; }
 
 /* equip pickers */
 function showSlotPicker(i) {
@@ -5057,7 +5274,7 @@ function sfxPickup(kind) {
 }
 function fxBump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 function fxTarget(kind) {
-  var el = kind === 'gold' ? document.getElementById('hudGold') : document.querySelector('.cb-line .bar');
+  var el = kind === 'gold' ? document.getElementById('hudGold') : document.querySelector('.tb-bar.xp');
   if (!el) return { x: innerWidth - 40, y: 20, el: null };
   var r = el.getBoundingClientRect(); return { x: r.left + (kind === 'gold' ? 10 : r.width * 0.5), y: r.top + r.height / 2, el: el };
 }
@@ -5155,11 +5372,11 @@ document.addEventListener('click', function (e) {
   else if (act === 'flee-swap') { if (S.urge) { S.urge.a++; persist(); render(); } }
   else if (act === 'flee-win') {
     if (!S.urge || Date.now() < S.urge.t + FLEE_MIN * 60000) return;
-    S.urge = null; S.fleeWins = (S.fleeWins || 0) + 1; var fx = Math.round(15 * mult()); addXp(fx, 'F'); S.gold += 10;
+    S.fleeLog.push({ d: todayStr(), k: S.urge.k }); S.fleeLog = S.fleeLog.slice(-200); S.urge = null; S.fleeWins = (S.fleeWins || 0) + 1; var fx = Math.round(15 * mult()); addXp(fx, 'F'); S.gold += 10;
     try { bookYear(todayStr()).flee = (bookYear(todayStr()).flee || 0) + 1; } catch (e) {}
     persist(); render(); showText('YOU STOOD FIRM!', 'That’s ' + S.fleeWins + ' time' + (S.fleeWins === 1 ? '' : 's') + ' you walked away and won. +' + fx + ' Faith XP, +10 G. Every win makes the next one easier.');
   }
-  else if (act === 'flee-slip') { S.urge = null; persist(); render(); showText('GRACE, NOT GUILT', 'A slip doesn’t erase a single win. “The righteous falls seven times and rises again” (Proverbs 24:16). Get up, drink some water, and tell someone you trust when you’re ready.'); }
+  else if (act === 'flee-slip') { if (S.urge) { S.fleeLog.push({ d: todayStr(), k: S.urge.k, s: 1 }); S.fleeLog = S.fleeLog.slice(-200); } S.urge = null; persist(); render(); showText('GRACE, NOT GUILT', 'A slip doesn’t erase a single win. “The righteous falls seven times and rises again” (Proverbs 24:16). Get up, drink some water, and tell someone you trust when you’re ready.'); }
   else if (act === 'valve' || act === 'valve-note') {
     var vt = todayStr(), first = !valveDone(), vn = $('#valveNote');
     S.valve = S.valve && S.valve.d === vt ? S.valve : { d: vt, l: 0, n: '' };
@@ -5169,7 +5386,10 @@ document.addEventListener('click', function (e) {
     if (first) { addXp(Math.round(5 * mult()), 'K'); }
     persist(); render(); if (first) toast('Checked in. +' + Math.round(5 * mult()) + ' Medic XP for being honest with yourself.');
   }
-  else if (act === 'phone') { if (window.WQ_PHONE) WQ_PHONE.show(); }
+  else if (act === 'life') { if (window.WQ_OS) window.WQ_OS.desk(); }
+  else if (act === 'qfav') { var qi = +b.getAttribute('data-i'), fv = S.quotes.fav, at = fv.indexOf(qi); if (at >= 0) fv.splice(at, 1); else fv.push(qi); persist(); render(); }
+  else if (act === 'qfilter') { scrollFavOnly = b.getAttribute('data-f') === '1'; render(); }
+  else if (act === 'mail') { var mid = b.getAttribute('data-id'); mailOpen = mailOpen === mid ? null : mid; (S.mail || []).forEach(function (m) { if (m.id === mid) m.read = 1; }); persist(); render(); }
   else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
   else if (act === 'trayopen') {
     var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
@@ -5312,6 +5532,9 @@ connect();
 var lastBP = -1;
 setInterval(idleTick, 250);
 setInterval(function () {
+  var cb = document.getElementById('cdBounty'), cq = document.getElementById('qhBounty'), cdd = document.getElementById('cdDay');
+  if (cb) cb.textContent = isNight() ? 'at 7:00' : fmtHMS(bountyLeft()); if (cq) cq.textContent = fmtHMS(bountyLeft());
+  if (cdd) { var nw = new Date(); cdd.textContent = fmtHMS(Math.floor((new Date(nw.getFullYear(), nw.getMonth(), nw.getDate() + 1) - nw) / 1000)); }
   var el = document.getElementById('bountyTimer'); if (!el) return;
   var p = bountyPeriod();
   if (lastBP >= 0 && p !== lastBP && tab === 'backlog') { lastBP = p; render(); return; }
@@ -5343,6 +5566,6 @@ window.WQ_GAME = {
   tab: function () { return tab; }
 };
 try { document.dispatchEvent(new Event('wq-ready')); } catch (e) {}
-setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); }, 1000);
+setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); else if (tab === 'flee') render(); }, 1000);
 setTimeout(function bootPop() { if (cloudHeld()) { setTimeout(bootPop, 1000); return; } if (!$('#ov').hidden) return; if (S.advent || adventOn()) { if (!S.advent) S.advent = { got: 0 }; if (showAdventCatch()) return; } if (loginState().ready) showLogin(); }, 3500);
 })();

@@ -76,3 +76,12 @@
 - Life folder icon fixed on wide screens (the 46px tile icon rule was overriding the 14px mini icons; now `.ph-tile.ph-fold .ph-ico`).
 - Body anchor (`BODY_ONE`) is now one little exercise a day (10 push-ups, a 30-second plank, ...), mins 3. Rewards unchanged.
 - Tabs: Bounties now comes before Raid. sw.js cache wq-v32.
+
+## Update 50 (the Camp layout)
+- Wave's picks, inspired by mobile RPG home screens in our pixel style. Removed js/phone.js (updates 47-49).
+- Top bar (`renderHud`): profile tile (equipped helmet or shield icon) with level, tap -> `#stats` (Status/Settings switch via `profTabs`), XP and HP bars, streak, Gems, Gold.
+- Bottom bar (`NAV` in `#tabs`): Camp, Quests, Journey, Armory, Market, red dots from `navDot`.
+- Camp (`viewCamp`): a pixel camp drawn by `paintCamp` (sky changes with the time of day; pillar of cloud by day, fire by night), ribbon banners from `CAMP_SPOTS` to Study, Life (os.js panel), Flee!, Mailbox, Check-in, Scroll, Games; Chests/Login/Xmas on the left (`trayHtml`). Widgets (`campWidgets`): today ring + next goal + 7-day strip, memory verse, Storehouse bar, timers.
+- Quests hub (`viewQuestHub`): big cards for Daily Quests, Bounties, Raid, Water Walk; sub pages get a ‹ Quests back bar. Bounties before Raid.
+- Journey (`viewJourney`): the arena (moved out of the HUD), stage strip, gear and relics, World Map (`paintMap`, `MAP_PTS`).
+- Apps (`viewApp`): Study, Flee! (+ `fleeExtras`: wins in a row, wall of wins, verse), Check-in (+ `valveChart`, 14 days), Scroll (`viewScrollApp`: library + favorites in `S.quotes`), Mailbox (`viewMail`; `ensureMail` sends a welcome letter, weekly reports, level/streak/world letters into `S.mail`). New save fields `S.mail`, `S.quotes`, `S.fleeLog` (defaults in hydrate and ensureMail). sw.js cache wq-v33.
