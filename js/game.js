@@ -45,7 +45,19 @@ var SHAPES = {
   drop: ['...##...', '...##...', '..####..', '.######.', '########', '########', '.######.', '..####..'],
   moon: ['..####..', '.###....', '###.....', '###.....', '###.....', '.###....', '..#####.', '...###..'],
   sword: ['......##', '.....###', '....###.', '#..###..', '##.###..', '.####...', '..##....', '.#..#...'],
-  camera: ['..####..', '########', '#.####.#', '#.#..#.#', '#.#..#.#', '#.####.#', '########', '........']
+  camera: ['..####..', '########', '#.####.#', '#.#..#.#', '#.#..#.#', '#.####.#', '########', '........'],
+  note: ['######..', '#....##.', '#.##.###', '#......#', '#.####.#', '#......#', '#.####.#', '########'],
+  check: ['########', '#......#', '#.....##', '#....#.#', '##..##.#', '#.###..#', '#..#...#', '########'],
+  frog: ['.##..##.', '#.#..#.#', '########', '########', '#......#', '.######.', '.#....#.', '##....##'],
+  clock: ['..####..', '.#..#.#.', '#...#..#', '#...#..#', '#...###.', '#......#', '.#....#.', '..####..'],
+  link: ['....###.', '...#...#', '...#..#.', '..#.##..', '..##.#..', '.#..#...', '#...#...', '.###....'],
+  wave: ['........', '.##.....', '#..#..#.', '....##..', '.##.....', '#..#..#.', '....##..', '........'],
+  pin: ['..####..', '.######.', '.######.', '..####..', '...##...', '...##...', '...#....', '...#....'],
+  pad: ['........', '.######.', '##.##.##', '#...####', '##.##..#', '########', '##....##', '........'],
+  run: ['....##..', '....##..', '..####..', '.#.##.#.', '...##...', '..#..#..', '.#....#.', '#.....#.'],
+  scroll: ['.######.', '#......#', '.#.##.#.', '.#....#.', '.#.##.#.', '.#....#.', '#......#', '.######.'],
+  bag: ['..####..', '.#....#.', '########', '#......#', '#.####.#', '#......#', '#......#', '########'],
+  home: ['...##...', '..####..', '.######.', '########', '.#....#.', '.#.##.#.', '.#.##.#.', '.######.']
 };
 var _icoCache = {};
 function iconCells(shape) {
@@ -1280,6 +1292,7 @@ function completeQuest(day, q, t, skipped) {
   if (!skipped && S.armor) { out.polished = polishFor(q.realm); out.awake = checkTrial(); }
   if (!skipped) { try { out.record = bookQuest(q, t, day); } catch (e) {} }
   if (q.id === 'workout' && !skipped) { var bs = bodyStreak(t); if (bs > (S.bestBody || 0)) { if (S.bestBody) out.bodyRecord = bs; S.bestBody = bs; } }
+  if (!skipped) { try { document.dispatchEvent(new CustomEvent('wq-quest', { detail: { id: q.id, realm: q.realm, date: t } })); } catch (e) {} }
   var n = day.board.length;
   if (!day.cleared && day.done.length >= (day.need || 4)) {
     day.cleared = true; out.cleared = true; S.streak++; S.stats.cleared++;
@@ -5194,6 +5207,12 @@ window.WQ_GAME = {
     return d.board.map(function (id) { var q = questById(id, todayStr()); return { id: id, realm: q.realm, text: q.text, done: d.done.indexOf(id) >= 0 || d.skipped.indexOf(id) >= 0 }; });
   },
   tray: function (k) { try { showTray(k); } catch (e) {} },
+  info: function () { var d = S.days[todayStr()] || { done: [], skipped: [] }; return { level: levelInfo(S.xp).level, gold: S.gold, gems: S.gems || 0, quests: d.done.length - (d.skipped || []).length, cleared: !!d.cleared }; },
+  game: function (id) { mgOpen = id; location.hash = '#games'; render(); },
+  toast: function (m) { toast(m); },
+  icon: function (k, c) { return icon(k, c); },
+  dayInfo: function (t) { var d = S.days[t]; return d ? { quests: d.done.length - (d.skipped || []).length, cleared: !!d.cleared } : null; },
+  minis: function () { return MINIGAMES.map(function (m) { return { id: m.id, name: m.name, icon: m.icon }; }); },
   gold: function () { return S.gold; },
   arena: function () { return document.getElementById('arenaCv'); }
 };
