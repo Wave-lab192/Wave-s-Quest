@@ -71,3 +71,8 @@
 ## Update 48 (phone screen polish, 10 Study scrolls)
 - Home screen is now the same box as the game (`--phw` = the game's 860px width, same top edge, game-panel border and shadow); no phone frame, clock or battery, no dock. Wave's Quest and Games are the first two icons in the grid (4 columns on phones, 6 on wide screens). Tiles use the game's tray-button look (light fill, dark border, hard shadow). Study/Check-in/Life app windows line up with the same box.
 - Study: `STUDY_N` = 10 scrolls a day (a day that already started with 3 gets topped up); the first `STUDY_FULL` = 3 pay full (12 XP × mult, 3 G), the rest pay half (`studyPay`). QUIZ grew from 57 to 155 questions (semiconductors, circuits, quantum, instruments, anatomy and first aid, Bible, money, craft, body); no repeats within the last 120 picks when possible. sw.js cache wq-v31.
+
+## Update 49 (small fixes)
+- Life folder icon fixed on wide screens (the 46px tile icon rule was overriding the 14px mini icons; now `.ph-tile.ph-fold .ph-ico`).
+- Body anchor (`BODY_ONE`) is now one little exercise a day (10 push-ups, a 30-second plank, ...), mins 3. Rewards unchanged.
+- Tabs: Bounties now comes before Raid. sw.js cache wq-v32.
