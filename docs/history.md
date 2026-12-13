@@ -99,3 +99,13 @@
 - World progress moved from the Raid tab into Journey under the map (`worldProgress`), with the Bestiary.
 - Shop: 1-Hour Gaming Pass (`gaming60`, 75 G, 1 a day, `mins`); Your passes are icon tiles with Use buttons (`.ptile`).
 - Mini-bosses now use the HD foe art with a red tint (`hdOf` `mb:` ids).
+
+## Update 53
+- Joseph's Ledger anchor quest retired (Wave's request): removed from `buildBoard` and `ANCHOR_IDS`; `ensureDay` drops it from today's board if not done. SPECIAL.ledger stays so old days still read.
+- Chests: `chestBonus(key)` adds a Gold pouch (85%) and an XP scroll (80%), scaled by `BUNDLE`, and rarely Gems (`CHEST_GEM`, 0.8% wooden to 6% boss, x luck). Shown as notes in `showSpin`.
+- Joseph's Storehouse has its own page `#store` (`viewStore`: what it is, `storePanel`, sealed barns, ledger of deposits). Removed from the Daily Quests tab; camp widget and a Market card link to it.
+- Hall of Fame page `#fame` (`viewFame`): 26 lifetime pillars (`FAME`, `fameState`, `fameNew` red dot, `fameSeenAll` stores `S.fameSeen`). Proof Wall, Hall of Records, Book of Wave and boss trophies moved here from Status (Status links to it).
+- Living camp: `tools/camp/alive.js` (Codixel) draws the Hall of Fame and the Storehouse silos into each painting, lifts out the painted flame and one sheep, and writes `tools/camp/live/` (bases, sheep walk frames, `fire_s`/`fire_l` flame strips). `campLive`/`campFrame` animate at 12 fps: flame frames, a wandering sheep, and a gentle row warp of the pillar of cloud/fire (`PIL`). Reduced motion keeps it still.
+- Camp banners: Hall of Fame (`Fame` on phones) and Storehouse (`Barns` on phones); Scroll moved above the fire, Games lower.
+- Quests: focus resets `fo1`-`fo5` (wall time, single-task sprint, slow walk, breath count, dopamine-light hour); New Horizon investor track `hz65`-`hz75` (learning and paper trading, no buy tips) and AI creator track `hz76`-`hz83`; Water Walks `w51`-`w53` (from January; December's picks stay as they were via `WALKS.slice(24, 50)`).
+- Life window restyled to the game's panel look (CSS block "update 53").

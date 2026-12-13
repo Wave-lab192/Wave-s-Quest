@@ -989,3 +989,65 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .wp-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 6px; }
 .wp-steps span { display: grid; place-items: center; height: 22px; border: 2px solid var(--line); font: 8px var(--font-display); color: var(--muted); background: var(--panel2); }
 .wp-steps .done { background: color-mix(in srgb, var(--good, #3cb371) 25%, var(--panel2)); color: var(--ink); } .wp-steps .here { border-color: #d83a2a; color: #d83a2a; }
+
+/* update 53: chest bonus, Storehouse page, Hall of Fame */
+.note.cbonus { display: flex; gap: 14px; justify-content: center; font-weight: 700; }
+.store-intro p { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.store-intro .sub { margin-top: 10px; font-size: 12px; }
+.store-how { margin: 10px 0 0 18px; display: grid; gap: 6px; font-size: 13px; }
+.store-how b { color: var(--ink); }
+.barns { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.barn-done { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; align-items: center; padding: 8px; border: 2px solid var(--line); background: var(--panel2, var(--panel)); }
+.barn-done svg { grid-row: span 2; width: 24px; height: 24px; color: var(--legend); }
+.barn-done span { font-size: 11px; color: var(--muted); }
+.proof .pos { color: var(--good); } .proof .neg { color: var(--bad); }
+.fame-link { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.fame-link svg { width: 28px; height: 28px; color: var(--legend); flex: none; }
+.fame-link span { display: grid; gap: 2px; flex: 1; } .fame-link small { color: var(--muted); font-size: 12px; }
+.fame-link i { font-style: normal; font-size: 22px; color: var(--muted); }
+.fame-hero > .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.pillars { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; margin-top: 12px; }
+.pillar { position: relative; display: grid; justify-items: center; gap: 4px; padding: 14px 8px 10px; text-align: center; border: 2px solid var(--line); background: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0,0,0,.035) 10px 12px), var(--panel); opacity: .72; }
+.pillar .pl-cap { position: absolute; left: -2px; right: -2px; top: -2px; height: 6px; background: var(--line); }
+.pillar .pl-ic svg { width: 28px; height: 28px; color: var(--muted); filter: grayscale(1); }
+.pillar b { font: 9px/1.3 var(--font-display); color: var(--ink); }
+.pillar small { font-size: 11px; color: var(--muted); line-height: 1.3; }
+.pillar em { font-style: normal; font-size: 10px; color: var(--muted); font-family: var(--font-display); }
+.pillar .bar { width: 100%; height: 6px; }
+.pillar.got { opacity: 1; border-color: #c98a1e; background: linear-gradient(180deg, #fff6d8, #f6e2a8); box-shadow: 3px 3px 0 #8a5a12; }
+.pillar.got .pl-cap { background: linear-gradient(90deg, #c98a1e, #f2c14e, #c98a1e); }
+.pillar.got .pl-ic svg { color: #c98a1e; filter: none; }
+.pillar.got b { color: #5a3a08; } .pillar.got small, .pillar.got em { color: #7a5a22; }
+.pillar.fresh { animation: pillarGlow 1.6s ease-in-out infinite; }
+.pillar.fresh em { color: #d9480f; }
+@keyframes pillarGlow { 50% { box-shadow: 3px 3px 0 #8a5a12, 0 0 14px #f2c14e; } }
+@media (prefers-reduced-motion: reduce) { .pillar.fresh { animation: none; } }
+
+/* update 53: the Life window now matches the game (white panel, hard border, offset shadow, tray-style tiles) */
+#osdesk.life { background: rgba(14, 27, 44, .45); color: var(--ink); font-family: var(--font-body); }
+#osdesk.life .os-life { background: var(--panel); border: 2px solid var(--line); border-radius: 0; box-shadow: 4px 4px 0 var(--shadow); }
+#osdesk.life .os-life-head { background: var(--panel2); color: var(--ink); border-bottom: 2px solid var(--line); padding: 10px 12px; }
+#osdesk.life .os-life-head b { font-family: var(--font-display); font-size: 12px; }
+#osdesk.life .os-sync { color: var(--muted); }
+#osdesk.life .os-x, #osdesk.life .os-win .os-x { background: var(--panel); color: var(--ink); border: 2px solid var(--line); border-radius: 0; box-shadow: 2px 2px 0 var(--shadow); width: 30px; height: 28px; }
+#osdesk.life .os-x:hover { border-color: var(--accent); color: var(--accent); }
+#osdesk.life .os-icons { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 8px; padding: 16px 12px 18px; }
+#osdesk.life .os-app { border-radius: 0; gap: 6px; padding: 4px 2px; }
+#osdesk.life .os-app:hover, #osdesk.life .os-app:focus-visible { background: none; }
+#osdesk.life .os-app:hover .os-tile, #osdesk.life .os-app:focus-visible .os-tile { border-color: var(--accent); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow); }
+#osdesk.life .os-tile, #osdesk.life .os-tile.life { width: 54px; height: 54px; border: 2px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--ink); box-shadow: 2px 2px 0 var(--shadow); }
+#osdesk.life .os-tile .os-ico { width: 32px; height: 32px; }
+#osdesk.life .os-name { color: var(--ink); text-shadow: none; font-weight: 700; font-size: 11px; }
+#osdesk.life .os-win { background: var(--panel); color: var(--ink); border: 2px solid var(--line); border-radius: 0; box-shadow: 4px 4px 0 var(--shadow); }
+#osdesk.life .os-title { background: var(--panel2); color: var(--ink); border-bottom: 2px solid var(--line); padding: 8px 10px; }
+#osdesk.life .os-in, #osdesk.life .os-body .chip, #osdesk.life .os-sec, #osdesk.life .os-sums span { border-radius: 0; border-color: var(--line); background: var(--panel); color: var(--ink); }
+#osdesk.life .os-body .chip.on { background: var(--ink); color: var(--panel); }
+#osdesk.life .os-sec h4 { color: var(--ink); }
+#osdesk.life .os-box { border-radius: 0; }
+#osdesk.life .os-box.on { background: color-mix(in srgb, var(--good) 18%, var(--panel)); }
+#osdesk.life .os-empty, #osdesk.life .os-foot, #osdesk.life .os-sums small, #osdesk.life .os-note, #osdesk.life .os-st { color: var(--muted); }
+#osdesk.life .os-notes li, #osdesk.life .os-money li { border-bottom-color: color-mix(in srgb, var(--line) 25%, transparent); }
+#osdesk.life .os-notes em { background: var(--panel2); }
+#osdesk.life .os-bar i { background: var(--treasury); border-color: var(--line); border-radius: 0; }
+.banner .bn-l, .banner .bn-s { font: inherit; color: inherit; } .banner .bn-s { display: none; }
+@media (max-width: 600px) { .banner .bn-l { display: none; } .banner .bn-s { display: inline; } }
