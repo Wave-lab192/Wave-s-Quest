@@ -147,12 +147,75 @@ const frames = {
   right: [toBuf(RIGHT), toBuf(sideStep(RIGHT, 1), -1), toBuf(RIGHT), toBuf(sideStep(RIGHT, 3), -1)],
 };
 
-module.exports = { PAL, W, H, DOWN, UP, RIGHT, toBuf, frames };
+// ---------- update 45: HD frames (32 x 56) ----------
+// Each frame is doubled with EPX on the letter grid (so edges stay smooth and every pixel still knows
+// what it is: hair, skin, shirt...), then detailed at the higher resolution: 1 px outlines, curly hair,
+// soft skin shading, shirt folds and the shorts' print. Clothes only use palette colors so outfits still swap.
+const HDX = { hc: '#141016', hs: '#4a4252', sk: '#d9a27a', sd: '#a46c4b', ey: '#ffffff' };
+function epxRows(rows) {
+  const h = rows.length, w = rows[0].length, out = [];
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? '.' : rows[y][x]);
+  for (let y = 0; y < h; y++) {
+    const r0 = [], r1 = [];
+    for (let x = 0; x < w; x++) {
+      const p = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+      r0.push(C === A && C !== D && A !== B ? A : p, A === B && A !== C && B !== D ? B : p);
+      r1.push(D === C && D !== B && C !== A ? C : p, B === D && B !== A && D !== C ? D : p);
+    }
+    out.push(r0, r1);
+  }
+  return out;
+}
+function toHD(rows, dy = 0, view = 'down') {
+  const g = epxRows(rows), h = g.length, w = g[0].length;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? '.' : g[y][x]);
+  const b = new P.Buf(W * 2, H * 2);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let ch = g[y][x]; if (ch === '.') continue;
+    let col = PAL[ch]; if (!col) continue;
+    const n4 = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)];
+    if (ch === 'o') {
+      // thin the doubled outline: keep only the pixel that touches the outside
+      if (!n4.includes('.')) { const inner = n4.find((c) => c !== 'o' && c !== '.'); if (inner) { ch = inner; col = PAL[inner]; } }
+    }
+    if (ch === 'h' || ch === 'H') {
+      // curls: little arcs of shine and dark pockets
+      const cx = x % 5, cy = (y + (x >> 2) * 2) % 5;
+      if (cx === 1 && cy === 1 || cx === 2 && cy === 0) col = HDX.hs; else if (cx === 3 && cy === 3) col = HDX.hc; else col = PAL.h;
+      if (ch === 'H' && cx < 3) col = PAL.H;
+    }
+    if (ch === 's') {
+      if (at(x, y - 1) === 'h' || at(x, y - 2) === 'h' && view !== 'up') col = PAL.S;          // shadow under the hair
+      else if (at(x + 1, y) === 'o' && view !== 'right') col = PAL.S;
+      else if (at(x - 1, y) === 'o' && at(x, y - 1) !== 'o') col = HDX.sk;
+    }
+    if (ch === 'w') {
+      if (at(x + 1, y) === 'o' || at(x + 2, y) === 'o' && y % 3 === 0) col = PAL.W;           // shade on the right
+      if ((at(x - 1, y) === 's' || at(x + 1, y) === 's') && y % 2) col = PAL.W;               // sleeve folds
+    }
+    if (ch === 'b') {
+      if ((x * 3 + y * 2) % 11 === 0 && x % 2) col = PAL.y;                                               // print
+      if (at(x, y + 1) === 'o' || at(x + 1, y) === 'o') col = PAL.B;
+    }
+    if (ch === 'e' && view === 'down' && at(x, y - 1) === 'g' && x % 2 === 0) col = HDX.ey;      // a white glint in the eye
+    b.pset(x, y + 4 + dy * 2, hex(col));
+  }
+  return b;
+}
+const framesHD = {
+  down: [toHD(DOWN), toHD(legs(DOWN, 'front', 1), -1), toHD(DOWN), toHD(legs(DOWN, 'front', -1), -1)],
+  up: [toHD(UP, 0, 'up'), toHD(legs(UP, 'front', 1), -1, 'up'), toHD(UP, 0, 'up'), toHD(legs(UP, 'front', -1), -1, 'up')],
+  right: [toHD(RIGHT, 0, 'right'), toHD(sideStep(RIGHT, 1), -1, 'right'), toHD(RIGHT, 0, 'right'), toHD(sideStep(RIGHT, 3), -1, 'right')],
+};
+
+module.exports = { PAL, W, H, DOWN, UP, RIGHT, toBuf, frames, framesHD };
 
 if (require.main === module) {
   const items = [];
   for (const d of ['down', 'right', 'up']) frames[d].forEach((f, i) => items.push({ buf: f, label: d.toUpperCase() + ' ' + i, scale: 8 }));
   P.save(P.sheet(items, { cols: 4 }), path.join(OUT, 'char_preview.png'));
+  const hd = []; for (const d of ['down', 'right', 'up']) framesHD[d].forEach((f, i) => hd.push({ buf: f, label: d.toUpperCase() + ' ' + i, scale: 5 }));
+  P.save(P.sheet(hd, { cols: 4 }), path.join(OUT, 'char_hd.png'));
   const walk = [];
   for (const d of ['down', 'right', 'up']) for (let k = 0; k < 8; k++) walk.push(frames[d][k % 4]);
   fs.writeFileSync(path.join(OUT, 'char_walk.gif'), P.gif(walk, { delay: 160, scale: 8 }));

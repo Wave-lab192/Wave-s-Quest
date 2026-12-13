@@ -5,19 +5,25 @@
    Art comes from js/home_art.js (WQ_ROOM, built by tools/room/build.js). Save lives in S.home. */
 (function () {
   'use strict';
-  var A = window.WQ_ROOM;
-  if (!A) return;
+  var ROOM = window.WQ_ROOM;
+  if (!ROOM) return;
   var G = null; // window.WQ_GAME, set when the game is ready
-  var RW = A.w, RH = A.h, FL = A.floor, M = A.marks || {};
+  // update 45: more places than your room (bathroom, balcony gym, porch). Each scene has its own floor,
+  // camera, art and things to tap; useScene() swaps them all. Your bedroom is the scene called 'room'.
+  var SCENES = { room: ROOM }; Object.keys(ROOM.scenes || {}).forEach(function (k) { SCENES[k] = ROOM.scenes[k]; });
+  var A = ROOM, sceneId = 'room', RW = ROOM.w, RH = ROOM.h, FL = ROOM.floor, M = ROOM.marks || {}, RM = ROOM.marks || {};
   // update 44: the room is a small 3D model. You walk on the floor in centimetres (x across, y = depth from
   // the back wall); proj() turns a floor point into a screen pixel with the same camera that drew the room.
   var AFK_MS = 45000, SPEED = 105, CELL = 8;
-  var CAM = A.cam, CE = CAM.E;
+  var CAM, CE, CF, CR, CU;
   function v3sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function v3dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
   function v3norm(a) { var l = Math.sqrt(v3dot(a, a)); return [a[0] / l, a[1] / l, a[2] / l]; }
-  var CF = v3norm(v3sub(CAM.T, CE)), CR = v3norm([CF[1] * 0 - CF[2] * 1, CF[2] * 0 - CF[0] * 0, CF[0] * 1 - CF[1] * 0]);
-  var CU = [CR[1] * CF[2] - CR[2] * CF[1], CR[2] * CF[0] - CR[0] * CF[2], CR[0] * CF[1] - CR[1] * CF[0]];
+  function setCam(c) {
+    CAM = c; CE = c.E; CF = v3norm(v3sub(c.T, CE)); CR = v3norm([CF[1] * 0 - CF[2] * 1, CF[2] * 0 - CF[0] * 0, CF[0] * 1 - CF[1] * 0]);
+    CU = [CR[1] * CF[2] - CR[2] * CF[1], CR[2] * CF[0] - CR[0] * CF[2], CR[0] * CF[1] - CR[1] * CF[0]];
+  }
+  setCam(ROOM.cam);
   function proj(x, h, z) { var d = v3sub([x, h, z], CE), zz = v3dot(d, CF); return [CAM.CX + CAM.F * v3dot(d, CR) / zz, CAM.CY - CAM.F * v3dot(d, CU) / zz]; }
   function unproj(sx, sy) { // screen pixel -> floor point (cm)
     var a = (sx - CAM.CX) / CAM.F, b = (CAM.CY - sy) / CAM.F, dir = [CF[0] + CR[0] * a + CU[0] * b, CF[1] + CR[1] * a + CU[1] * b, CF[2] + CR[2] * a + CU[2] * b];
@@ -28,6 +34,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var now = function () { return Date.now(); };
   var OBJ = {}; A.objs.forEach(function (o) { OBJ[o.id] = o; });
+  var ROOM_OBJ = OBJ;
 
   /* ---------- save ---------- */
   function H() {
@@ -36,7 +43,8 @@
     var h = S.home;
     if (h.v !== 1) { h.v = 1; h.x = 120; h.y = 130; h.dir = 'down'; h.outfit = 'casual'; h.hat = false; h.lamp = false; h.fan = false; h.start = h.start || 'room'; h.gameLog = h.gameLog || {}; h.timer = null; h.play = null; }
     if (!h.gameLog) h.gameLog = {};
-    if (h.room !== 2) { h.room = 2; h.x = 180; h.y = 200; h.timer = h.timer && h.timer.pos ? null : h.timer; } // new 3D room: old pixel spots don't fit
+    if (!h.scene) h.scene = 'room';
+    if (h.room !== 3) { h.room = 3; h.x = 260; h.y = 220; h.timer = h.timer && h.timer.pos ? null : h.timer; } // new 3D room: old pixel spots don't fit
     return h;
   }
   function save() { if (G) G.persist(); }
@@ -45,8 +53,12 @@
 
   /* ---------- images ---------- */
   function img(src) { var i = new Image(); i.src = src; return i; }
-  var bgImg = img(A.bg), sheetImg = img(A.char.img);
-  A.objs.forEach(function (o) { if (o.img) { o.im = img(o.img); o.im.onload = function () { var c = document.createElement('canvas'); c.width = o.w; c.height = o.h; var x = c.getContext('2d'); x.drawImage(o.im, 0, 0); try { o.alpha = x.getImageData(0, 0, o.w, o.h).data; } catch (e) { o.alpha = null; } }; } });
+  var sheetImg = img(ROOM.char.img), bgImg = null;
+  function loadScene(sc) {
+    if (sc.bgImg) return; sc.bgImg = img(sc.bg);
+    sc.objs.forEach(function (o) { if (o.img) { o.im = img(o.img); o.im.onload = function () { var c = document.createElement('canvas'); c.width = o.w; c.height = o.h; var x = c.getContext('2d'); x.drawImage(o.im, 0, 0); try { o.alpha = x.getImageData(0, 0, o.w, o.h).data; } catch (e) { o.alpha = null; } }; } });
+  }
+  loadScene(ROOM); bgImg = ROOM.bgImg;
 
   // outfits are colour swaps of the shirt (w, W) and shorts (b, B, y)
   var OUTFITS = {
@@ -77,9 +89,9 @@
   }
 
   /* ---------- walking grid (4 px cells) ---------- */
-  var GW = Math.ceil(FL[2] / CELL), GH = Math.ceil(FL[3] / CELL), blocked = new Uint8Array(GW * GH);
+  var GW, GH, blocked;
   function buildGrid() {
-    blocked.fill(0);
+    GW = Math.ceil(FL[2] / CELL); GH = Math.ceil(FL[3] / CELL); blocked = new Uint8Array(GW * GH);
     for (var gy = 0; gy < GH; gy++) for (var gx = 0; gx < GW; gx++) {
       var x = gx * CELL + CELL / 2, y = gy * CELL + CELL / 2;
       if (x < FL[0] + 14 || x > FL[2] - 14 || y < FL[1] + 12 || y > FL[3] - 8) blocked[gy * GW + gx] = 1;
@@ -91,6 +103,15 @@
     });
   }
   buildGrid();
+  // switch to another place: art, camera, floor grid and things to tap
+  function useScene(id) {
+    if (!SCENES[id]) id = 'room';
+    var sc = SCENES[id]; loadScene(sc);
+    A = sc; sceneId = id; RW = sc.w; RH = sc.h; FL = sc.floor; M = sc.marks || {}; bgImg = sc.bgImg;
+    setCam(sc.cam); OBJ = {}; sc.objs.forEach(function (o) { OBJ[o.id] = o; }); buildGrid();
+    hiddenObj = {}; flash = null;
+    if (G) { var h = H(); h.scene = id; }
+  }
   function cellOf(x, y) { return [Math.max(0, Math.min(GW - 1, Math.floor(x / CELL))), Math.max(0, Math.min(GH - 1, Math.floor(y / CELL)))]; }
   function nearestFree(c) {
     if (!blocked[c[1] * GW + c[0]]) return c;
@@ -140,7 +161,7 @@
   }
 
   /* ---------- the character ---------- */
-  var me = { x: 180, y: 200, dir: 'down', path: [], walkT: 0, anim: null, hidden: false };
+  var me = { x: 260, y: 220, dir: 'down', path: [], walkT: 0, anim: null, hidden: false };
   var steps = [], curStep = null, stepT = 0, action = null; // action = { label, obj, steps }
   var lastInput = now(), guide = null, bubble = null, hiddenObj = {};
 
@@ -151,6 +172,7 @@
   // A step is one of: { walk: [x, y] } { face: 'up' } { anim: 'read', dur: secs } { timer: mins, anim } { away: 'text', dur } { fn: function }
   function run(label, list, objId) {
     stopAction(true);
+    if (objId && ROOM_OBJ[objId] && sceneId !== 'room' && !(list[0] && list[0].scene)) list = via('room').concat(list);
     action = { label: label, obj: objId || null, started: now() };
     steps = list.slice(); curStep = null; guide = null; nextStep();
     showStatus();
@@ -158,15 +180,16 @@
   function nextStep() {
     curStep = steps.shift() || null; stepT = 0;
     if (!curStep) { endAction(); return; }
-    if (curStep.walk) { walkTo(curStep.walk[0], curStep.walk[1]); if (!me.path.length) { nextStep(); return; } }
+    if (curStep.scene) { useScene(curStep.scene); var at = curStep.at || M.entry || [FL[2] / 2, FL[3] / 2]; me.x = at[0]; me.y = at[1]; me.path = []; me.dir = 'down'; nextStep(); return; }
+    if (curStep.walk) { var w = spotOf(curStep.walk); if (!w) { nextStep(); return; } walkTo(w[0], w[1]); if (!me.path.length) { nextStep(); return; } }
     if (curStep.face) { me.dir = curStep.face; nextStep(); return; }
     if (curStep.fn) { curStep.fn(); nextStep(); return; }
     if (curStep.anim || curStep.away) {
       me.anim = curStep.anim || null; me.hidden = !!curStep.away;
       if (curStep.hide) hiddenObj[curStep.hide] = 1;
-      if (curStep.pos) { me.x = curStep.pos[0]; me.y = curStep.pos[1]; }
+      if (curStep.pos) { var ps = spotOf(curStep.pos); me.x = ps[0]; me.y = ps[1]; }
       if (curStep.timer != null) {
-        var h = H(); h.timer = { label: action.label, anim: curStep.anim || null, away: curStep.away || null, obj: action.obj, start: now(), end: curStep.timer > 0 ? now() + curStep.timer * 60000 : 0, pos: curStep.pos || null, hide: curStep.hide || null, play: !!curStep.play, kind: curStep.kind || null };
+        var h = H(); h.timer = { label: action.label, anim: curStep.anim || null, away: curStep.away || null, obj: action.obj, start: now(), end: curStep.timer > 0 ? now() + curStep.timer * 60000 : 0, pos: curStep.pos ? spotOf(curStep.pos) : null, scene: sceneId, hide: curStep.hide || null, play: !!curStep.play, kind: curStep.kind || null };
         if (curStep.play) h.play = { start: now(), end: h.timer.end };
         save();
       }
@@ -204,6 +227,7 @@
     var h = H(), t = h.timer; if (!t) return;
     if (t.end && now() >= t.end) { if (t.kind) logMins(t.kind, t.start, t.end); if (h.play) { logPlay(h.play.start, h.play.end || now()); say('Your play timer ended while you were away (' + fmtMin((h.play.end || now()) - h.play.start) + '). Time for something real?', 9000); h.play = null; } h.timer = null; save(); return; }
     action = { label: t.label, obj: t.obj, started: t.start };
+    if (t.scene && t.scene !== sceneId) useScene(t.scene);
     if (t.pos) { me.x = t.pos[0]; me.y = t.pos[1]; }
     me.anim = t.anim; me.hidden = !!t.away; if (t.hide) hiddenObj[t.hide] = 1;
     curStep = { anim: t.anim, away: t.away, timer: 1, resumed: true }; steps = [];
@@ -212,7 +236,20 @@
 
   /* ---------- what each thing does ---------- */
   var SP = function (id) { return OBJ[id].spot; };
-  var DESK_SEAT = M.deskSeat, BED_POS = M.bedHead;
+  var DESK_SEAT = RM.deskSeat, BED_POS = RM.bedHead;
+  // a walk target can be [x, z], the id of a thing (its use spot, looked up in whatever scene you're in then), or a mark name
+  function spotOf(w) { if (typeof w === 'function') w = w(); if (typeof w === 'string') return OBJ[w] ? OBJ[w].spot : M[w] || null; return w; }
+  // the doors between places: which door in your room leads where, and the way back
+  var DOOR = { bath: 'doorL', balcony: 'doorR', porch: 'doorR' }, BACK = { bath: 'doorB', balcony: 'doorBal', porch: 'doorP' };
+  var PLACE = { room: 'your room', bath: 'the bathroom', balcony: 'the balcony', porch: 'the porch' };
+  function via(to) {
+    var out = [], from = sceneId;
+    if (from === to) return out;
+    if (from !== 'room') out.push({ walk: BACK[from] }, { face: OBJ[BACK[from]] ? OBJ[BACK[from]].face : 'up' }, { scene: 'room', at: (RM.entry || {})[DOOR[from]] });
+    if (to !== 'room') out.push({ walk: DOOR[to] }, { face: ROOM_OBJ[DOOR[to]].face || 'up' }, { scene: to });
+    return out;
+  }
+  function goPlace(to) { run('Going to ' + PLACE[to], via(to).concat([{ anim: 'stand', dur: 0.2 }])); }
   var TIMES = { read: [5, 10, 20], workout: [5, 10, 20], play: [15, 30, 60, 0], nap: [20, 30], guitar: [15, 30] };
   function tOpt(label, mins, make) { return mins.map(function (m) { return { t: m ? m + ' min' : 'No limit', go: function () { make(m); } }; }); }
 
@@ -249,16 +286,65 @@
         { t: h.hat ? 'Take off hat' : 'Put on hat', go: function () { run('Hat', [{ walk: SP('hat') }, { face: 'up' }, { anim: 'reach', dur: 1.5 }, { fn: function () { H().hat = !H().hat; save(); } }, { face: 'down' }, { anim: 'spin', dur: 1, say: H().hat ? 'Yeehaw. Adventure time.' : 'Hat back on the wall.' }], 'hat'); } },
         { t: 'Go on an adventure', go: function () { openOS('brave'); } }
       ] };
-      case 'doorL': return { title: 'Door', opts: [
-        { t: 'Brush teeth', go: function () { tick('*/Brushes'); goAway('Brushing teeth', 'doorL', 120); } },
-        { t: 'Shower', go: function () { goAway('Showering', 'doorL', 600); } },
-        { t: 'Toilet', go: function () { goAway('Bathroom break', 'doorL', 300); } }
+      case 'doorL': return { title: 'Bathroom', opts: [
+        { t: 'Go to the bathroom', go: function () { goPlace('bath'); } },
+        { t: 'Brush teeth', go: function () { brushTeeth(); } },
+        { t: 'Shower', sub: showerOpts() },
+        { t: 'Toilet', go: function () { toilet(); } }
       ] };
       case 'doorR': return { title: 'Door', opts: [
-        { t: 'Balcony gym', sub: ['Pull-ups', 'Dumbbells'].map(function (w) { return { t: w, go: function () { goAway(w + ' on the balcony', 'doorR', 900); } }; }) },
-        { t: 'Downstairs', sub: [['Ride the bike', 1800], ['Weighted bar', 900], ['Kitchen: eat', 1200], ['Kitchen: water', 60]].map(function (w) { return { t: w[0], go: function () { goAway(w[0], 'doorR', w[1]); } }; }) },
-        { t: 'Go outside', go: function () { goOut('Out the front gate', 'doorR'); } }
+        { t: 'Balcony gym', go: function () { goPlace('balcony'); } },
+        { t: 'Downstairs', go: function () { goPlace('porch'); } },
+        { t: 'Kitchen', sub: [['Eat', 1200], ['Get water', 60]].map(function (w) { return { t: w[0], go: function () { goAway(w[0] === 'Eat' ? 'Eating in the kitchen' : 'Getting water', 'doorR', w[1]); } }; }) },
+        { t: 'Go outside', go: function () { run('Heading out', via('porch').concat([{ walk: 'gate' }, { face: 'right' }, { away: 'Out the front gate', timer: 0 }]), 'gate'); } }
       ] };
+      /* bathroom */
+      case 'sink': return { title: 'Sink', opts: [
+        { t: 'Brush teeth', go: function () { brushTeeth(); } },
+        { t: 'Wash face', go: function () { run('Washing up', [{ walk: 'sink' }, { face: 'left' }, { anim: 'reach', dur: 6, say: 'Cold water, fresh start.' }], 'sink'); } },
+        { t: 'Mirror pep talk', go: function () { run('Pep talk', [{ walk: 'sink' }, { face: 'left' }, { anim: 'stand', dur: 8, say: PEP[Math.floor(Math.random() * PEP.length)] }], 'sink'); } }
+      ] };
+      case 'toilet': return { title: 'Toilet', opts: [{ t: 'Use the toilet', go: function () { toilet(); } }] };
+      case 'shower': return { title: 'Shower', opts: showerOpts() };
+      case 'basin': return { title: 'Basin', opts: [
+        { t: 'Wash clothes', go: function () { run('Washing clothes', [{ walk: 'basin' }, { face: 'up' }, { anim: 'reach', dur: 20, say: 'Hand-washing a few things. Independence, one shirt at a time.' }], 'basin'); } }
+      ] };
+      case 'doorB': return { title: 'Door', opts: [{ t: 'Back to my room', go: function () { goPlace('room'); } }] };
+      /* balcony gym */
+      case 'bar': return { title: 'Pull-up bar', opts: [
+        { t: 'Pull-ups', sub: tOpt('Pull-ups', TIMES.workout, function (m) { run('Pull-ups', via('balcony').concat([{ walk: 'bar' }, { face: 'up' }, { anim: 'pullup', pos: 'barHang', timer: m, kind: 'workout', say: 'Pull-ups for ' + m + ' minutes. Rest between sets.' }]), 'bar'); }) },
+        { t: 'Dead hang', go: function () { run('Dead hang', via('balcony').concat([{ walk: 'bar' }, { face: 'up' }, { anim: 'hang', pos: 'barHang', dur: 20, say: 'Hang on. Grip strength is life strength.' }]), 'bar'); } },
+        { t: 'Clean the bucket', go: function () { run('Cleaning', via('balcony').concat([{ walk: 'bar' }, { face: 'up' }, { anim: 'reach', dur: 15, say: 'Scrubbing the bucket. A clean gym is a gym you use.' }]), 'bar'); } }
+      ] };
+      case 'weights': return { title: 'Weights', opts: [
+        { t: 'Dumbbells', sub: tOpt('Dumbbells', TIMES.workout, function (m) { run('Dumbbells', via('balcony').concat([{ walk: 'weights' }, { face: 'down' }, { anim: 'curl', timer: m, kind: 'workout', say: 'Curls and presses for ' + m + ' minutes.' }]), 'weights'); }) },
+        { t: 'Squats', sub: tOpt('Squats', TIMES.workout, function (m) { run('Squats', via('balcony').concat([{ walk: 'weights' }, { face: 'down' }, { anim: 'squat', timer: m, kind: 'workout', say: 'Squats for ' + m + ' minutes.' }]), 'weights'); }) }
+      ] };
+      case 'rail': return { title: 'Railing', opts: [
+        { t: 'Look at the view', go: function () { run('Taking a breath', [{ walk: 'rail' }, { face: 'left' }, { anim: 'stand', dur: 10, say: 'Breathe in. The heavens declare the glory of God.' }], 'rail'); } },
+        { t: 'Clean the balcony', go: function () { run('Cleaning the balcony', [{ walk: 'workout' }, { anim: 'sweep', dur: 20, say: 'Scrubbing off the bird mess. Future workouts will thank you.' }], 'rail'); } }
+      ] };
+      case 'view': return { title: 'Window', opts: [{ t: 'Look inside', go: function () { run('Looking', [{ walk: 'view' }, { face: 'up' }, { anim: 'stand', dur: 6, say: 'Home sweet home.' }], 'view'); } }] };
+      case 'doorBal': return { title: 'Door', opts: [{ t: 'Back to my room', go: function () { goPlace('room'); } }] };
+      /* porch */
+      case 'bike': return { title: 'Bike', opts: [
+        { t: 'Ride the bike', sub: tOpt('Ride', [10, 20, 30], function (m) { run('Bike ride', via('porch').concat([{ walk: 'bike' }, { face: 'up' }, { away: 'Out on the bike', timer: m, kind: 'workout' }]), 'bike'); }) },
+        { t: 'Ride to uni', go: function () { run('Riding to uni', via('porch').concat([{ walk: 'bike' }, { face: 'up' }, { away: 'At uni', timer: 0 }]), 'bike'); } }
+      ] };
+      case 'wbar': return { title: 'Weighted bar', opts: [
+        { t: 'Lift', sub: tOpt('Lift', TIMES.workout, function (m) { run('Barbell', via('porch').concat([{ walk: 'wbar' }, { face: 'down' }, { anim: 'squat', timer: m, kind: 'workout', say: 'Lifting for ' + m + ' minutes. Form first.' }]), 'wbar'); }) }
+      ] };
+      case 'rack': return { title: 'Laundry rack', opts: [
+        { t: 'Hang the laundry', go: function () { run('Hanging laundry', [{ walk: 'rack' }, { face: 'up' }, { anim: 'reach', dur: 15, say: 'Laundry hung. Doing it yourself feels good.' }], 'rack'); } }
+      ] };
+      case 'plants': return { title: 'Plants', opts: [
+        { t: 'Water the plants', go: function () { run('Watering plants', [{ walk: 'plants' }, { face: 'left' }, { anim: 'reach', dur: 12, say: 'Watering the plants. Small care, every day.' }], 'plants'); } }
+      ] };
+      case 'gate': return { title: 'Gate', opts: [
+        { t: 'Go out', go: function () { run('Heading out', [{ walk: 'gate' }, { face: 'right' }, { away: 'Out the front gate', timer: 0 }], 'gate'); } },
+        { t: 'Go on an adventure', go: function () { openOS('brave'); } }
+      ] };
+      case 'doorP': return { title: 'Door', opts: [{ t: 'Back to my room', go: function () { goPlace('room'); } }] };
       case 'window': return { title: 'Window', opts: [
         { t: 'Look outside', go: function () { run('Looking outside', [{ walk: SP('window') }, { face: 'up' }, { anim: 'stand', dur: 8, say: 'Fresh air and sunlight. Thank You for today.' }], 'window'); } }
       ] };
@@ -289,7 +375,7 @@
       case 'clock': return { title: 'Clock', opts: [{ t: 'What time is it?', go: function () { say('It’s ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. ' + nextHint(), 7000); } }] };
       case 'me': return { title: 'Me', opts: [
         { t: 'Workout', sub: [['Push-ups', 'pushup'], ['Crunches', 'crunch'], ['Squats', 'squat'], ['Jumping jacks', 'jacks']].map(function (w) {
-          return { t: w[0], sub: tOpt(w[0], TIMES.workout, function (m) { run(w[0], [{ walk: M.workout }, { face: 'right' }, { anim: w[1], timer: m, kind: 'workout', say: w[0] + ' with you for ' + m + ' minutes. Go!' }]); }) };
+          return { t: w[0], sub: tOpt(w[0], TIMES.workout, function (m) { run(w[0], [{ walk: 'workout' }, { face: 'right' }, { anim: w[1], timer: m, kind: 'workout', say: w[0] + ' with you for ' + m + ' minutes. Go!' }]); }) };
         }) },
         { t: 'What’s next?', go: function () { startGuide(true); } },
         { t: 'Stretch', go: function () { run('Stretching', [{ anim: 'jacks', dur: 8, say: 'Stretch it out.' }, { fn: function () { tick('*/Stretch'); } }]); } }
@@ -297,6 +383,10 @@
     }
     return null;
   }
+  var PEP = ['You are fearfully and wonderfully made. (Psalm 139:14)', 'I can do all things through Christ who strengthens me. (Philippians 4:13)', 'Be strong and courageous. (Joshua 1:9)', 'You don’t have to be perfect. Just faithful today.', 'Progress, not perfection. Keep going.'];
+  function brushTeeth() { run('Brushing teeth', via('bath').concat([{ walk: 'sink' }, { face: 'left' }, { fn: function () { tick('*/Brushes'); } }, { anim: 'brush', timer: 2, say: 'Two full minutes. Top, bottom, tongue.' }]), 'sink'); }
+  function toilet() { run('Bathroom break', via('bath').concat([{ walk: 'toilet' }, { face: 'up' }, { away: 'Bathroom break', timer: 5 }]), 'toilet'); }
+  function showerOpts() { return [5, 10, 15].map(function (m) { return { t: m + ' min', go: function () { run('Showering', via('bath').concat([{ walk: 'shower' }, { face: 'up' }, { away: 'Showering', timer: m }]), 'shower'); } }; }); }
   function goAway(label, door, secs) { run(label, [{ walk: SP(door) }, { face: 'up' }, { away: label, timer: secs / 60 }], door); }
   function goOut(label, door) { run(label, [{ walk: SP(door) }, { face: 'up' }, { away: label, timer: 0 }], door); }
 
@@ -308,6 +398,7 @@
   function short(t) { t = String(t || '').replace(/\s+/g, ' '); return t.length > 90 ? t.slice(0, 88) + '…' : t; }
   function startGuide(asked) {
     if (action) return;
+    if (sceneId !== 'room') { if (asked) { say('Let’s head back to your room to see what’s next.', 4000); goPlace('room'); } return; }
     var hr = new Date().getHours(), q = nextQuest(), target, text;
     if (hr >= 23 || hr < 5) { target = 'bed'; text = 'It’s late. Sleep is a quest too: phone down, lights off.'; }
     else if (q) { target = ROUTE[q.id] || REALM[q.realm] || 'desk'; text = 'Next up: ' + short(q.text); }
@@ -361,7 +452,7 @@
     for (var i = 0; i < list.length; i++) {
       var o = list[i]; if (o.id === 'chair' && false) continue;
       if (x < o.x - 3 || y < o.y - 3 || x >= o.x + o.w + 3 || y >= o.y + o.h + 3) continue;
-      if (o.alpha && !o.floor && !solidNear(o, x - o.x, y - o.y, 3)) continue;
+      if (o.alpha && !o.floor && !solidNear(o, x - o.x, y - o.y, o.loose ? 9 : 3)) continue;
       if (!o.img && !o.wall) continue;
       var mid = o.menu || o.id; if (!menuFor(mid)) continue; if (mid !== o.id) return mid === 'cabinet' ? 'bible' : mid;
       return o.id === 'cabinet' ? 'bible' : o.id === 'chair' ? 'desk' : o.id === 'amp' ? 'guitar' : o.id;
@@ -446,22 +537,23 @@
   }
 
   /* ---------- drawing ---------- */
-  var FW = A.char.fw, FHh = A.char.fh, ROWS = { down: 0, up: 1, right: 2, left: 2 };
+  var FW = ROOM.char.fw, FHh = ROOM.char.fh, HD = ROOM.char.hd || 1, ROWS = { down: 0, up: 1, right: 2, left: 2 };
   function drawFrame(sh, dir, f, x, y, opt) {
     opt = opt || {};
     var row = ROWS[dir], sx = f * FW, sy = row * FHh, flip = dir === 'left';
     var cut = opt.cut || 0;
     dctx.save();
-    if (flip) { dctx.translate(Math.round(x) + FW / 2, 0); dctx.scale(-1, 1); dctx.drawImage(sh, sx, sy, FW, FHh - cut, 0, Math.round(y) - FHh + (opt.dy || 0), FW, FHh - cut); }
-    else dctx.drawImage(sh, sx, sy, FW, FHh - cut, Math.round(x) - FW / 2, Math.round(y) - FHh + (opt.dy || 0), FW, FHh - cut);
+    if (flip) { dctx.translate(Math.round(x) + FW / 2, 0); dctx.scale(-1, 1); dctx.drawImage(sh, sx * HD, sy * HD, FW * HD, (FHh - cut) * HD, 0, Math.round(y) - FHh + (opt.dy || 0), FW, FHh - cut); }
+    else dctx.drawImage(sh, sx * HD, sy * HD, FW * HD, (FHh - cut) * HD, Math.round(x) - FW / 2, Math.round(y) - FHh + (opt.dy || 0), FW, FHh - cut);
     dctx.restore();
   }
-  function P(x, y, w, h, c) { dctx.fillStyle = c; dctx.fillRect(Math.round(x), Math.round(y), w, h); }
+  function P(x, y, w, h, c) { var q = dctx === cctx ? HD : 1; dctx.fillStyle = c; dctx.fillRect(Math.round(x * q) / q, Math.round(y * q) / q, w, h); }
   // a 2 px limb with a dark outline, from (x0, y0) to (x1, y1)
   function limb(x0, y0, x1, y1, c) {
     var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), i, px, py;
-    for (i = 0; i <= n; i++) { px = x0 + (x1 - x0) * i / n; py = y0 + (y1 - y0) * i / n; P(px - 1, py - 1, 4, 4, '#241a18'); }
-    for (i = 0; i <= n; i++) { px = x0 + (x1 - x0) * i / n; py = y0 + (y1 - y0) * i / n; P(px, py, 2, 2, c); }
+    n *= 2;
+    for (i = 0; i <= n; i++) { px = x0 + (x1 - x0) * i / n; py = y0 + (y1 - y0) * i / n; P(px - 0.5, py - 0.5, 2.5, 2.5, '#241a18'); }
+    for (i = 0; i <= n; i++) { px = x0 + (x1 - x0) * i / n; py = y0 + (y1 - y0) * i / n; P(px, py, 1.5, 1.5, c); }
   }
   function drawHat(x, y) { P(x - 5, y - 26, 10, 4, '#6b4a32'); P(x - 4, y - 28, 8, 2, '#8a6446'); P(x - 8, y - 23, 16, 2, '#4e3321'); P(x - 5, y - 24, 10, 1, '#2b1d13'); }
 
@@ -490,6 +582,14 @@
     }
     if (a === 'pushup' || a === 'crunch') { drawFloorMove(sh, a, x, y, t); return; }
     if (a === 'squat') { var down = Math.floor(t * 1.2) % 2; drawFrame(sh, 'down', 0, x, y + (down ? 4 : 0), { cut: down ? 4 : 0 }); if (down) { P(x - 8, y - 15, 3, 2, '#c98f66'); P(x + 5, y - 15, 3, 2, '#c98f66'); } return; }
+    if (a === 'brush') { drawFrame(sh, me.dir === 'left' ? 'left' : 'down', 0, x, y); var bxp = x + (me.dir === 'left' ? -5 : 3) + (ph ? 1 : -1); P(bxp, y - 21, 4, 1, '#3fb6c8'); P(bxp + (me.dir === 'left' ? 0 : 3), y - 22, 1, 2, '#ffffff'); return; }
+    if (a === 'curl') { drawFrame(sh, 'down', 0, x, y); var cu = ph ? 6 : 0; P(x - 9, y - 12 - cu, 4, 3, '#26262c'); P(x + 5, y - 12 - (ph ? 0 : 6), 4, 3, '#26262c'); P(x - 8, y - 15, 2, 4, '#c98f66'); P(x + 6, y - 15, 2, 4, '#c98f66'); return; }
+    if (a === 'pullup' || a === 'hang') {
+      var lift = a === 'pullup' && ph ? 6 : 0;
+      dctx.save(); dctx.beginPath(); dctx.rect(x - 8, y - 40, 16, 40); dctx.clip(); drawFrame(sh, 'up', 0, x, y - lift); dctx.restore();
+      limb(x - 4, y - 18 - lift, x - 5, y - 30, '#c98f66'); limb(x + 3, y - 18 - lift, x + 4, y - 30, '#c98f66');
+      return;
+    }
     if (a === 'jacks') {
       var up = Math.floor(t * 2.4) % 2;
       if (!up) { drawFrame(sh, 'down', 0, x, y); return; }
@@ -518,7 +618,8 @@
   }
 
   // the character is drawn small (16 x 28), smoothed 4x with Scale2x twice, then placed with perspective
-  var cCv = document.createElement('canvas'); cCv.width = 64; cCv.height = 80; var cctx = cCv.getContext('2d');
+  // update 45: the sheet is HD (2x), so the small canvas is 2x too and only one Scale2x pass is needed
+  var cCv = document.createElement('canvas'); cCv.width = 64 * HD; cCv.height = 80 * HD; var cctx = cCv.getContext('2d'); cctx.imageSmoothingEnabled = false; cctx.setTransform(HD, 0, 0, HD, 0, 0);
   var bigCv = document.createElement('canvas'); bigCv.width = 256; bigCv.height = 320; var bctx = bigCv.getContext('2d');
   var dctx = null;
   function scale2x(src, w, h) {
@@ -532,10 +633,10 @@
     return out;
   }
   function smooth4() {
-    var d = cctx.getImageData(0, 0, 64, 80), s1 = scale2x(new Uint32Array(d.data.buffer), 64, 80), s2 = scale2x(s1, 128, 160);
+    var d = cctx.getImageData(0, 0, 64 * HD, 80 * HD), s2 = HD === 2 ? scale2x(new Uint32Array(d.data.buffer), 128, 160) : scale2x(scale2x(new Uint32Array(d.data.buffer), 64, 80), 128, 160);
     var img = bctx.createImageData(256, 320); new Uint32Array(img.data.buffer).set(s2); bctx.putImageData(img, 0, 0); return bigCv;
   }
-  function charScale(x, z) { return pxPerCm(x, z) * A.char.cm / FHh / 4; }
+  function charScale(x, z) { return pxPerCm(x, z) * ROOM.char.cm / FHh / 4; }
   function paintMe(t) {
     if (me.hidden) { me.box = null; return; }
     if (me.anim === 'sleep') { paintSleep(t); return; }
@@ -547,9 +648,10 @@
   }
   // sleeping: head on the pillow at the back of the mattress, blanket over you toward the front
   function paintSleep(t) {
+    if (sceneId !== 'room') return;
     var sh = sheetFor(H().outfit || 'casual'); if (!sh) return;
     var hx = BED_POS[0], hz = BED_POS[1], X0 = M.bedX[0], X1 = M.bedX[1], Z1 = M.bedFoot[1], Y = 24;
-    cctx.clearRect(0, 0, 64, 80); cctx.drawImage(sh, 0, 0, FW, 13, 24, 61, FW, 13);
+    cctx.clearRect(0, 0, 64, 80); cctx.drawImage(sh, 0, 0, FW * HD, 13 * HD, 24, 61, FW, 13);
     var big = smooth4(), k = charScale(hx, hz) * 0.7, hp = proj(hx, Y, hz);
     ctx.drawImage(big, Math.round(hp[0] - 128 * k), Math.round(hp[1] - 296 * k), Math.round(256 * k), Math.round(320 * k));
     var q = [proj(X0, Y, hz + 8), proj(X1, Y, hz + 8), proj(X1, Y - 6, Z1), proj(X0, Y - 6, Z1)];
@@ -569,14 +671,14 @@
   function drawWorld(t) {
     dctx = ctx;
     ctx.clearRect(0, 0, RW, RH);
-    if (bgImg.complete) ctx.drawImage(bgImg, 0, 0);
+    if (bgImg && bgImg.complete) ctx.drawImage(bgImg, 0, 0);
     // live clock hands
-    var d = new Date(), cc = M.clock || [0, 0], ma = d.getMinutes() / 60 * Math.PI * 2, ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2;
-    for (var r = 0; r < 8; r++) P(cc[0] + Math.sin(ma) * r - 0.5, cc[1] - Math.cos(ma) * r - 0.5, 1, 1, '#241a18');
-    for (var r2 = 0; r2 < 5; r2++) P(cc[0] + Math.sin(ha) * r2 - 0.5, cc[1] - Math.cos(ha) * r2 - 0.5, 2, 2, '#7a2a1a');
+    var d = new Date(), cc = M.clock, ma = d.getMinutes() / 60 * Math.PI * 2, ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2;
+    if (cc) for (var r = 0; r < 8; r++) P(cc[0] + Math.sin(ma) * r - 0.5, cc[1] - Math.cos(ma) * r - 0.5, 1, 1, '#241a18');
+    if (cc) for (var r2 = 0; r2 < 5; r2++) P(cc[0] + Math.sin(ha) * r2 - 0.5, cc[1] - Math.cos(ha) * r2 - 0.5, 2, 2, '#7a2a1a');
     var list = [];
     A.objs.forEach(function (o) { if (o.im && !hiddenObj[o.id]) list.push({ base: o.base, o: o }); });
-    var mb = me.anim === 'sleep' ? OBJ.bed.base + 1 : me.anim === 'sit' || me.anim === 'game' ? OBJ.chair.base + 1 : proj(me.x, 0, me.y)[1];
+    var mb = me.anim === 'sleep' && OBJ.bed ? OBJ.bed.base + 1 : (me.anim === 'sit' || me.anim === 'game') && OBJ.chair ? OBJ.chair.base + 1 : me.anim === 'pullup' || me.anim === 'hang' ? 1e4 : proj(me.x, 0, me.y)[1];
     list.push({ base: mb, me: true });
     list.sort(function (a, b) { return a.base - b.base; });
     var hint = guide && !action ? guide.target : null;
@@ -590,13 +692,15 @@
         if (me.anim === 'game') { var cols = ['#3b6fd8', '#d84a3b', '#3bd87a', '#d8c23b']; P(gx, gy, gw, gh, '#10131c'); for (var k = 0; k < 7; k++) P(gx + ((k * 7 + Math.floor(t * 9)) % (gw - 3)), gy + 1 + ((k * 5 + Math.floor(t * 5)) % (gh - 2)), 3, 2, cols[k % 4]); }
         else P(gx + 2, gy + 1 + Math.floor(t * 2) % (gh - 2), gw - 6, 1, '#d8d6a0');
       }
+      if (o.id === 'shower' && action && action.obj === 'shower') { for (var sp = 0; sp < 6; sp++) { var sy = (t * 14 + sp * 9) % 50; ctx.save(); ctx.globalAlpha = 0.5 * (1 - sy / 50); P(o.x + 10 + sp * 6 + Math.sin(t * 2 + sp) * 3, o.y + 30 - sy, 4, 4, '#ffffff'); ctx.restore(); } }
       if (o.id === 'fan' && H().fan) { var fh = M.fanHead, fa = t * 18; for (var b = 0; b < 3; b++) P(fh[0] + Math.cos(fa + b * 2.09) * 7 - 1, fh[1] + Math.sin(fa + b * 2.09) * 7 - 1, 3, 3, '#5ea865'); }
     });
     // night tint, lamp and window light
     var hr = d.getHours() + d.getMinutes() / 60, night = hr < 6 ? 1 : hr < 7 ? 7 - hr : hr > 19 ? Math.min(1, hr - 19) : 0;
-    if (night > 0) {
+    if (night > 0 && sceneId !== 'room') { ctx.save(); ctx.globalAlpha = 0.45 * night; ctx.fillStyle = '#0b1030'; ctx.fillRect(0, 0, RW, RH); ctx.restore(); }
+    else if (night > 0) {
       var L = nightLayer(H().lamp); ctx.save(); ctx.globalAlpha = 0.55 * night; ctx.drawImage(L, 0, 0); ctx.restore();
-    } else if (H().lamp) { ctx.save(); ctx.globalAlpha = 0.18; ctx.drawImage(glowLayer(), 0, 0); ctx.restore(); }
+    } else if (H().lamp && sceneId === 'room') { ctx.save(); ctx.globalAlpha = 0.18; ctx.drawImage(glowLayer(), 0, 0); ctx.restore(); }
     if (flash) { flash.t -= 1 / 60; if (flash.t <= 0) flash = null; }
   }
   var nl = {}, gl = null;
@@ -657,7 +761,7 @@
   function boot() {
     if (G) return; G = window.WQ_GAME; if (!G) return;
     build();
-    var h = H(); me.x = h.x || 180; me.y = h.y || 200; me.dir = h.dir || 'down';
+    var h = H(); useScene(h.scene || 'room'); me.x = h.x || 260; me.y = h.y || 220; me.dir = h.dir || 'down';
     var c = nearestFree(cellOf(me.x, me.y)); if (c[0] !== Math.floor(me.x / CELL) || c[1] !== Math.floor(me.y / CELL)) { me.x = c[0] * CELL + CELL / 2; me.y = c[1] * CELL + CELL / 2; }
     resumeTimer();
     if (h.start === 'os' && !h.timer) openOS(); else openRoom();
@@ -667,5 +771,5 @@
     requestAnimationFrame(loop);
   }
   if (window.WQ_GAME) boot(); else document.addEventListener('wq-ready', boot);
-  window.WQ_HOME = { open: openRoom, os: openOS, leave: function () { if (!inOS) leaveRoom(); }, inRoom: function () { return !inOS; } };
+  window.WQ_HOME = { open: openRoom, os: openOS, leave: function () { if (!inOS) leaveRoom(); }, inRoom: function () { return !inOS; }, me: function () { return { scene: sceneId, x: me.x, y: me.y, box: me.box, anim: me.anim }; } };
 })();
