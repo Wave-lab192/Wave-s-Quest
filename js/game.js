@@ -361,7 +361,13 @@ var POOL = [
   ['op2', 'T', 'm', 'Look up one event, workshop, competition or club near you and write down the date.', 10],
   ['op3', 'T', 'h', 'Message one person a few steps ahead of you and ask one specific question.', 15, 'Short, specific questions get answers. Big vague ones do not.'],
   ['op4', 'K', 's', 'Say yes to one invitation you would normally skip.', 30],
-  ['op5', 'F', 'e', 'Pray for courage for one thing that scares you this week. Name it.', 3]
+  ['op5', 'F', 'e', 'Pray for courage for one thing that scares you this week. Name it.', 3],
+  // update 53: focus resets (Wave asked for a blank-wall quest to calm a busy mind)
+  ['fo1', 'M', 'e', 'Wall time: sit facing a blank wall for 5 to 10 minutes. No phone, no music. When your mind wanders, notice it and come back.', 8, 'Boredom on purpose trains your attention. It feels hard at first, which is the point.'],
+  ['fo2', 'M', 'e', 'Single-task sprint: one task, phone in another room, 20-minute timer. Write down every distraction thought instead of following it.', 20],
+  ['fo3', 'B', 'e', 'Slow walk: 10 minutes outside with no phone or earbuds. Notice 5 things you never saw before.', 10],
+  ['fo4', 'M', 'e', 'Breath count: count 10 slow breaths, 3 rounds. If you lose count, start again at 1 with no guilt.', 4],
+  ['fo5', 'M', 'm', 'Dopamine-light hour: no short videos, games or scrolling for one hour while you do one real thing.', 60, 'If you slip, just restart the hour. The goal is noticing the pull.']
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', gold: a[6] == null ? undefined : a[6], days: a[7] }; });
 // The old "Gym day" quest is replaced by the daily Workout anchor. It stays defined so old boards still read correctly.
 POOL.forEach(function (q) { if (q.id === 'b3') q.retired = true; });
@@ -431,7 +437,28 @@ var HORIZON = [
   ['hz61', 'F', 'e', 'Pray in a new form: a letter, a list of thanks, or a psalm of your own.', 10],
   ['hz62', 'F', 'g', 'Learn the meaning of one Hebrew or Greek Bible word (shalom, agape, hesed).', 5],
   ['hz63', 'F', 'm', 'Read a short book of the Bible you have never read, in one sitting (Jonah, Ruth, Philemon).', 20],
-  ['hz64', 'F', 'e', 'Write 3 things you would regret never trying. Pick one tiny first step.', 5]
+  ['hz64', 'F', 'e', 'Write 3 things you would regret never trying. Pick one tiny first step.', 5],
+  // update 53: the investor track (learning first, paper money before real money; never advice to buy anything)
+  ['hz65', 'T', 'e', 'Investor’s notebook: for each investment you own, write why you bought it and what would make you sell. Change nothing today.', 10, 'Writing the reason down is what separates investing from guessing.'],
+  ['hz66', 'T', 'm', 'Learn dollar-cost averaging, then use a compound calculator: what does 100 baht a week become in 10 years at 7%?', 15],
+  ['hz67', 'T', 'm', 'Paper trade: “buy” 3 stocks or ETFs with pretend money in a notebook or a paper-trading app. Write why. Check back in a week.', 15, 'Practise with fake money until your rules work, then use real money.'],
+  ['hz68', 'T', 'e', 'Learn one term: P/E ratio, market cap, dividend or expense ratio. Explain it in one sentence.', 5],
+  ['hz69', 'T', 'm', 'Read one company’s yearly results summary (revenue, profit, debt). Write 3 things you noticed.', 20],
+  ['hz70', 'T', 'h', 'Write your investing rules: how much a month, what you buy, how long you hold, and what you never do (borrowed money, hot tips, panic selling).', 30, 'Rules made on a calm day protect you on a scary one.'],
+  ['hz71', 'T', 'e', 'Look up why buying right after a big price jump is risky (FOMO). Write the lesson in one line.', 5],
+  ['hz72', 'T', 'm', 'Learn diversification and the emergency fund rule. Decide how much stays safe in savings before you invest more.', 15],
+  ['hz73', 'T', 'e', 'Market journal: write today’s S&P 500 move and how it made you feel. Do not buy or sell.', 3, 'A week of this shows you how noisy daily prices are.'],
+  ['hz74', 'T', 'm', 'Compare 2 ways to buy a global index fund from Thailand: fees, minimums and taxes. Write the cheapest route.', 20],
+  ['hz75', 'T', 'm', 'Learn what day trading costs: fees, spreads and what share of day traders lose money. Write your honest take.', 15],
+  // update 53: AI creator track (renders, scene videos, clips) with Claude as the planning partner
+  ['hz76', 'C', 'm', 'Ask Claude to help you write a detailed scene prompt, then make your first AI 3D render or image from it.', 20],
+  ['hz77', 'C', 'm', 'Make a 10-second AI scene video: plan the shot with Claude (camera move, light, mood), generate it and keep the best take.', 30],
+  ['hz78', 'C', 'e', 'Before clipping anyone: read one streamer’s clip rules and the basics of fair use and credit. Write the 3 rules you will follow.', 10],
+  ['hz79', 'C', 'h', 'Clip a stream: from a streamer who allows clips, cut a 30 to 60 second highlight with captions and credit. Save it as draft 1.', 45],
+  ['hz80', 'C', 'm', 'Paste a long video transcript into Claude and ask for the 3 best moments with timestamps. Cut one into a short.', 30],
+  ['hz81', 'C', 'm', 'Learn one AI video skill from a tutorial (keeping a character consistent, camera moves, upscaling, lip sync) and try it once.', 25],
+  ['hz82', 'C', 'g', 'Make a silly AI render of your Knight in the real world and set it as your wallpaper.', 10],
+  ['hz83', 'C', 'm', 'Ask Claude to write a hook, 3 beats and an ending for a 30-second clip, then edit your footage to match it.', 30]
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', hz: 1 }; });
 POOL = POOL.concat(HORIZON);
 
@@ -975,7 +1002,7 @@ function payout(q) {
   };
 }
 /* update 14: anchor flames. 7 days in a row lights a flame (+5 G per flame, max 4). Never miss twice: one missed day is forgiven if you show up the next day. */
-var ANCHOR_IDS = ['teeth', 'luke', 'gate', 'workout', 'scripture', 'ledger'];
+var ANCHOR_IDS = ['teeth', 'luke', 'gate', 'workout', 'scripture'];
 var SHEET_URL = 'https://docs.google.com/spreadsheets/d/1ks80oLmoQkkZ2e_vZlXpHq5UPTYjmeufiUF-K0IXMYs/edit';
 function anchorInfo(id, t) {
   t = t || todayStr();
@@ -1129,7 +1156,6 @@ function buildBoard(d) {
   if (wd >= 1 && wd <= 5) board.push('gate');
   board.push('workout'); used.B = 1;
   board.push('scripture'); used.F = 1;
-  board.push('ledger'); used.T = 1;
   if (chainUnlocked(d)) board.push('chain');
   if (forgeUnlocked(d)) board.push('forge');
   dueCustoms(d).forEach(function (c) { board.push(c.id); });
@@ -1144,6 +1170,8 @@ function ensureDay(d) {
   if (!day.micro) day.micro = {};
   if (!day.skipped) day.skipped = [];
   if (d === todayStr() && !day.missed && !day.filled15 && day.board.length < BOARD_N) { buildBoard(d).forEach(function (id) { if (day.board.length < BOARD_N && day.board.indexOf(id) < 0 && day.done.indexOf(id) < 0) day.board.push(id); }); day.filled15 = 1; }
+  // update 53: Joseph's Ledger quest retired at Wave's request; drop it from today if not done
+  if (d === todayStr() && day.board.indexOf('ledger') >= 0 && day.done.indexOf('ledger') < 0) day.board.splice(day.board.indexOf('ledger'), 1);
   if (d === todayStr() && !day.missed) {
     if (day.board.indexOf('workout') < 0 && day.done.indexOf('workout') < 0) day.board.splice(Math.min(2, day.board.length), 0, 'workout');
     if (day.board.indexOf('scripture') < 0 && day.done.indexOf('scripture') < 0) day.board.splice(Math.min(3, day.board.length), 0, 'scripture');
@@ -1412,6 +1440,15 @@ function applyParts(relic, n) {
   if (completed) log('All parts found: ' + relic.name + (RGATE[relic.rarity] ? ' (break its chains to own it)' : ''));
   return { relic: relic, n: n, add: add, over: over, wasNew: have === 0, completed: completed, after: have + add, need: need };
 }
+// update 53: every chest can also hold a Gold pouch and an XP scroll (very common) and, rarely, Gems (legendary)
+var CHEST_GEM = { wooden: 0.008, silver: 0.012, golden: 0.02, level: 0.03, chain: 0.04, boss: 0.06 };
+function chestBonus(key) {
+  var m = BUNDLE[key] || 1, out = { g: 0, x: 0, gem: 0 }, luck = 1 + buffs().luck;
+  if (Math.random() < 0.85) { out.g = Math.round((10 + Math.floor(Math.random() * 21)) * m); S.gold += out.g; }
+  if (Math.random() < 0.8) { out.x = Math.round((8 + Math.floor(Math.random() * 13)) * m * mult()); addXp(out.x, 'T'); }
+  if (Math.random() < (CHEST_GEM[key] || 0.01) * luck) { out.gem = key === 'boss' ? 3 : 1 + Math.floor(Math.random() * 2); S.gems = (S.gems || 0) + out.gem; log('LEGENDARY: ' + out.gem + ' Gem' + (out.gem > 1 ? 's' : '') + ' in a chest'); }
+  return out;
+}
 function openChest(cid) {
   var i = S.chests.map(function (c) { return c.id; }).indexOf(cid);
   if (i < 0 || spinning) return;
@@ -1423,6 +1460,7 @@ function openChest(cid) {
   var res = applyParts(relic, n);
   res.chest = chest;
   if (Math.random() < (RBP_CHANCE[key] || 1 / 60) * (1 + buffs().luck)) res.bp = dropRelicBp(rollRarity(chest));
+  res.bonus = chestBonus(key);
   if (key === 'boss') { ensureIdle(); var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); log('Boss chest gear: ' + wmsg); setTimeout(function () { toast('The boss chest also held a weapon. ' + wmsg + '!'); }, 7000); }
   log('Opened a ' + chestLabel(chest).toLowerCase() + ': +' + n + ' parts of ' + relic.name);
   persist(); render(); chestIntro(res);
@@ -1618,6 +1656,8 @@ function showSpin(res) {
     strip.style.transform = 'translateX(' + (-target) + 'px)';
     var win = strip.querySelector('.win'); if (win) win.classList.add('lit');
     var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100), notes = '';
+    if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">💎 LEGENDARY! +' + res.bonus.gem + ' Gem' + (res.bonus.gem > 1 ? 's' : '') + '</div>';
+    if (res.bonus && (res.bonus.g || res.bonus.x)) notes += '<div class="note cbonus">' + (res.bonus.g ? '<span>🪙 +' + res.bonus.g + ' G</span>' : '') + (res.bonus.x ? '<span>📜 +' + res.bonus.x + ' XP</span>' : '') + '</div>';
     if (res.bp) notes += '<div class="note good bpnote">📜 BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
     if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
     if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
@@ -3519,6 +3559,65 @@ function storePanel() {
     (recent ? '<p class="sub" style="color:var(--muted);font-size:12px;margin-top:8px">Recent: ' + recent + '</p>' : '') +
     '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer;font-size:12px">Change goal</summary><div class="forge-new"><button class="btn ghost small" data-act="store-reset">Start a different goal (keeps your Gold)</button></div></details></section>';
 }
+/* update 53: Joseph's Storehouse gets its own page (camp building), apart from the daily quests */
+function viewStore() {
+  var st = S.store, hist = st.dep.slice(0, 30).map(function (x) { return '<li><span class="pd">' + esc(shortDate(x.d)) + '</span>' + (x.a < 0 ? '<b class="neg">−' + baht(-x.a) + '</b> taken out on a lean day' : '<b class="pos">+' + baht(x.a) + '</b> stored') + '</li>'; }).join('');
+  var barns = st.barns.map(function (b) { return '<div class="barn-done">' + icon('chest') + '<b>' + esc(b.n) + '</b><span>' + baht(b.t) + ' · sealed ' + esc(shortDate(b.d)) + '</span></div>'; }).join('');
+  return '<section class="panel store-intro"><div class="sec-head"><h2>What is the Storehouse?</h2><span class="sub">Genesis 41</span></div>' +
+    '<p>Joseph stored grain in the seven good years, so Egypt had bread in the seven lean ones. This is your real savings jar in game form:</p>' +
+    '<ol class="store-how"><li><b>Build a barn:</b> name one real thing you are saving for and its price in baht.</li>' +
+    '<li><b>Store it:</b> each time you put real money aside, type the amount. Your first deposit each day pays Gold and XP.</li>' +
+    '<li><b>Seven Good Years:</b> save at least once every week and the streak grows your Gold bonus (up to 7 weeks).</li>' +
+    '<li><b>Milestones</b> at 10, 25, 50 and 75% drop chests, and sealing the barn at 100% drops a Golden chest and lands on your Proof Wall.</li></ol>' +
+    '<p class="sub">Only type money you really moved. The game never touches your bank; it just keeps score.</p></section>' +
+    safePanel(storePanel) +
+    (barns ? '<section class="panel"><div class="sec-head"><h2>Sealed barns</h2><span class="sub">' + st.barns.length + ' goal' + (st.barns.length === 1 ? '' : 's') + ' reached</span></div><div class="barns">' + barns + '</div></section>' : '') +
+    (hist ? '<section class="panel"><div class="sec-head"><h2>Ledger</h2><span class="sub">Your last ' + Math.min(30, st.dep.length) + ' moves</span></div><ul class="proof">' + hist + '</ul></section>' : '');
+}
+/* update 53: the Hall of Fame. Pillars are lifetime milestones; the showcase panels moved here from Status. */
+var FAME = [
+  ['q1', 'Mustard Seed', 'Claim your first quest', function () { return [S.stats.quests, 1]; }],
+  ['q100', 'Faithful in Little', 'Claim 100 quests', function () { return [S.stats.quests, 100]; }],
+  ['q1000', 'Good and Faithful Servant', 'Claim 1,000 quests', function () { return [S.stats.quests, 1000]; }],
+  ['q5000', 'Harvest Hundredfold', 'Claim 5,000 quests', function () { return [S.stats.quests, 5000]; }],
+  ['s7', 'Seven Days', 'Reach a 7 day streak', function () { return [S.bestStreak, 7]; }],
+  ['s40', 'Forty Days', 'Reach a 40 day streak', function () { return [S.bestStreak, 40]; }],
+  ['s365', 'Year of Favor', 'Reach a 365 day streak', function () { return [S.bestStreak, 365]; }],
+  ['l10', 'Shepherd Boy', 'Reach level 10', function () { return [S.lvlAwarded, 10]; }],
+  ['l25', 'Mighty Man', 'Reach level 25', function () { return [S.lvlAwarded, 25]; }],
+  ['l50', 'Judge of Israel', 'Reach level 50', function () { return [S.lvlAwarded, 50]; }],
+  ['l100', 'King’s Champion', 'Reach level 100', function () { return [S.lvlAwarded, 100]; }],
+  ['l200', 'Crown of Life', 'Reach level 200', function () { return [S.lvlAwarded, 200]; }],
+  ['r1', 'Giant Slayer', 'Win your first Raid', function () { return [S.stats.bosses, 1]; }],
+  ['r10', 'Ten Plagues', 'Win 10 Raids', function () { return [S.stats.bosses, 10]; }],
+  ['r52', 'A Year of Battles', 'Win 52 Raids', function () { return [S.stats.bosses, 52]; }],
+  ['b1', 'First Barn', 'Seal a Storehouse barn', function () { return [(S.store && S.store.barns.length) || 0, 1]; }],
+  ['b7', 'Seven Full Barns', 'Seal 7 barns', function () { return [(S.store && S.store.barns.length) || 0, 7]; }],
+  ['w1', 'Out of the Boat', 'Finish a Water Walk', function () { return [(S.walk && S.walk.total) || 0, 1]; }],
+  ['w10', 'Walked on Water', 'Finish 10 Water Walks', function () { return [(S.walk && S.walk.total) || 0, 10]; }],
+  ['w50', 'Fisher of Men', 'Finish 50 Water Walks', function () { return [(S.walk && S.walk.total) || 0, 50]; }],
+  ['f10', 'Stood Firm', 'Win 10 Flee! fights', function () { return [S.fleeWins || 0, 10]; }],
+  ['f100', 'Whole Armor of God', 'Win 100 Flee! fights', function () { return [S.fleeWins || 0, 100]; }],
+  ['x1', 'Treasure in Heaven', 'Complete a relic', function () { return [RELICS.filter(function (r) { return isComplete(r.id); }).length, 1]; }],
+  ['x10', 'Ark of Treasures', 'Complete 10 relics', function () { return [RELICS.filter(function (r) { return isComplete(r.id); }).length, 10]; }],
+  ['m2', 'Through the Red Sea', 'Reach World 2', function () { return [worldN(), 2]; }],
+  ['m6', 'The Promised Land', 'Conquer every world', function () { return [S.world && S.world.done ? 6 : worldN() - 1, 6]; }]
+];
+function fameState() { return FAME.map(function (f) { var v = [0, 1]; try { v = f[3](); } catch (e) {} return { id: f[0], name: f[1], how: f[2], have: Math.min(v[0] || 0, v[1]), need: v[1], got: (v[0] || 0) >= v[1] }; }); }
+function fameNew() { var seen = S.fameSeen || {}; return fameState().filter(function (f) { return f.got && !seen[f.id]; }).length; }
+function fameSeenAll() { var n = fameNew(); if (!n) return; S.fameSeen = S.fameSeen || {}; fameState().forEach(function (f) { if (f.got) S.fameSeen[f.id] = todayStr(); }); persist(); }
+function viewFame() {
+  var fs = fameState(), got = fs.filter(function (f) { return f.got; }).length, seen = S.fameSeen || {};
+  var cells = fs.map(function (f) {
+    var pct = Math.round(f.have / f.need * 100), fresh = f.got && !seen[f.id];
+    return '<div class="pillar' + (f.got ? ' got' : '') + (fresh ? ' fresh' : '') + '" title="' + esc(f.how) + '"><span class="pl-cap"></span><span class="pl-ic">' + icon(f.got ? 'crown' : 'star') + '</span><b>' + esc(f.name) + '</b><small>' + esc(f.how) + '</small>' +
+      (f.got ? '<em>' + (seen[f.id] ? esc(shortDate(seen[f.id])) : 'NEW!') + '</em>' : '<div class="bar"><i style="width:' + pct + '%"></i></div><em>' + f.have.toLocaleString('en-US') + ' / ' + f.need.toLocaleString('en-US') + '</em>') + '</div>';
+  }).join('');
+  return '<section class="panel fame-hero"><div class="sec-head"><h2>Pillars of Fame</h2><span class="sub">' + got + ' of ' + fs.length + ' pillars raised</span></div>' +
+    '<p class="sub">Lifetime milestones. Each one raises a golden pillar in your hall, forever. “Well done, good and faithful servant.” (Matthew 25:21)</p>' +
+    '<div class="pillars">' + cells + '</div></section>' +
+    proofWall() + safePanel(recordsPanel) + safePanel(bookPanel) + trophyWall();
+}
 function loginPanel() {
   var ls = loginState(); if (!ls.ready) return '';
   return '<section class="panel login-ready"><div class="sec-head"><h2>Daily login reward</h2><span class="sub">Day ' + ls.day + ' of 7: ' + esc(LOGIN[ls.day - 1][0]) + '</span></div><div class="acts" style="margin-top:10px"><button class="btn" data-act="loginopen">Claim</button></div></section>';
@@ -4053,7 +4152,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail'].indexOf(h) >= 0 ? h : 'camp'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail', 'store', 'fame'].indexOf(h) >= 0 ? h : 'camp'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -4167,7 +4266,7 @@ function viewToday() {
   }
   return debrief +
     '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + mvdHtml(day, t) + '</section>' +
-    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + (S.armor && S.armor.trial ? safePanel(trialPanel) : '') + safePanel(storePanel) +
+    '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + (S.armor && S.armor.trial ? safePanel(trialPanel) : '') +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
     '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
@@ -4396,7 +4495,8 @@ function viewShop() {
   return '<section class="panel"><div class="sec-head"><h2>Black Market</h2><span class="stat gold">' + goldSvg() + S.gold + ' G</span></div>' +
     '<p style="color:var(--muted);font-size:13px;margin-top:8px">Spend Gold on real-life privileges and boosts. These run on the honor system, so use them when you really use them. Daily limits keep the passes meaningful.</p>' + disc +
     '<div class="shop" style="margin-top:12px">' + items + '</div></section>' +
-    '<section class="panel"><div class="sec-head"><h2>Your passes</h2></div><div class="list" style="margin-top:10px">' + (inv || perks.length ? '<div class="ptiles">' + inv + perks.join('') + '</div>' : '<p class="empty">No passes yet. Buy one above, or equip a relic that grants weekly tokens.</p>') + '</div></section>';
+    '<section class="panel"><div class="sec-head"><h2>Your passes</h2></div><div class="list" style="margin-top:10px">' + (inv || perks.length ? '<div class="ptiles">' + inv + perks.join('') + '</div>' : '<p class="empty">No passes yet. Buy one above, or equip a relic that grants weekly tokens.</p>') + '</div></section>' +
+    '<a class="panel fame-link" href="#store">' + icon('coin') + '<span><b>Joseph’s Storehouse</b><small>' + (S.store && S.store.goal ? esc(S.store.goal) + ' · ' + storePct() + '% saved' : 'Save real money for a real goal and earn Gold for it.') + '</small></span><i>›</i></a>';
 }
 function viewStats() {
   var t = todayStr();
@@ -4421,7 +4521,7 @@ function viewStats() {
     '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
     '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
     '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
-    proofWall() + safePanel(recordsPanel) + safePanel(bookPanel) + trophyWall() +
+    '<a class="panel fame-link" href="#fame">' + icon('crown') + '<span><b>Hall of Fame</b><small>Pillars, Proof Wall, records, the Book of Wave and boss trophies now live in the Hall of Fame in your camp.</small></span><i>›</i></a>' +
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>';
 }
@@ -5031,7 +5131,10 @@ var WALKS = [
   ['w47', 'M', 'Museum day', 'Visit a museum, gallery or exhibition alone and write one page about what moved you.', 'Spend 10 minutes in front of just one piece.'],
   ['w48', 'B', 'Martial arts trial', 'Take a trial class in a martial art (Muay Thai, judo, jiu-jitsu, karate).', 'Everyone in the room was a white belt once.'],
   ['w49', 'C', 'New instrument song', 'Learn a full song on an instrument you do not play yet and record it.', 'Pick a song with 3 or 4 chords.'],
-  ['w50', 'K', 'Trip leader', 'Plan and lead a day trip for friends: route, budget, food, everything.', 'Have a plan B for rain.']
+  ['w50', 'K', 'Trip leader', 'Plan and lead a day trip for friends: route, budget, food, everything.', 'Have a plan B for rain.'],
+  ['w51', 'T', 'Paper trader', 'Run a one-month paper-trading challenge with written rules. Log every trade and its reason, then review what worked.', 'Most traders who skip this step pay for the lesson with real money.'],
+  ['w52', 'C', 'AI short film', 'Make a 30 to 60 second AI short with a story: script it with Claude, generate the scenes, edit, add sound, and show one person.', 'Finished beats perfect. Version 1 is the hardest one.'],
+  ['w53', 'M', 'Quiet hour', 'Spend one full hour alone with no screens, music or books: a notebook and a walk are allowed. Write what came up.', 'Your best ideas are waiting behind the noise.']
 ];
 var WALK_N = 5;
 var WALK_PAY = { xp: 250, g: 400, gems: 5 };
@@ -5039,7 +5142,7 @@ var walkArm = null;
 function walkMonth(t) { return (t || todayStr()).slice(0, 7); }
 function ensureWalk() { if (!S.walk) S.walk = { done: {}, total: 0 }; return S.walk; }
 // December 2026 keeps its first 3 (some may already be done) and adds 2 from the new walks.
-function walkPicks(mo) { if (mo <= '2026-12') return shuffle(WALKS.slice(0, 24), seeded('walk' + mo)).slice(0, 3).concat(shuffle(WALKS.slice(24), seeded('walk2' + mo)).slice(0, 2)); return shuffle(WALKS, seeded('walk' + mo)).slice(0, WALK_N); }
+function walkPicks(mo) { if (mo <= '2026-12') return shuffle(WALKS.slice(0, 24), seeded('walk' + mo)).slice(0, 3).concat(shuffle(WALKS.slice(24, 50), seeded('walk2' + mo)).slice(0, 2)); return shuffle(WALKS, seeded('walk' + mo)).slice(0, WALK_N); }
 function walkLeft() { var W = ensureWalk(), mo = walkMonth(); return walkPicks(mo).filter(function (w) { return !W.done[mo + ':' + w[0]]; }).length; }
 function walkDone(id) {
   var W = ensureWalk(), mo = walkMonth(), w = walkPicks(mo).filter(function (x) { return x[0] === id; })[0]; if (!w || W.done[mo + ':' + id]) return;
@@ -5155,8 +5258,72 @@ function artImg(k, cb) {
   if (!im.complete || !im.naturalWidth) { im.onload = cb; return null; } return im;
 }
 function paintCamp(cv) {
-  if (window.WQ_CAMP) { var im = artImg(campMode(), function () { var c2 = document.getElementById('campCv'); if (c2) paintCamp(c2); }); if (im) { var g0 = cv.getContext('2d'); g0.imageSmoothingEnabled = false; g0.drawImage(im, 0, 0); } return; }
+  if (window.WQ_CAMP) {
+    var im = artImg(campMode(), function () { var c2 = document.getElementById('campCv'); if (c2) paintCamp(c2); });
+    if (im) { var g0 = cv.getContext('2d'); g0.imageSmoothingEnabled = false; g0.drawImage(im, 0, 0); if (window.WQ_CAMP.live) campLive(cv); }
+    return;
+  }
   paintCampCode(cv);
+}
+/* update 53: the camp comes alive. The campfire flickers (Codixel flame frames), one sheep wanders and grazes,
+   and the pillar of cloud (fire at night) sways slowly. The layers come from tools/camp/alive.js.
+   Runs at 12 frames a second only while the camp is on screen; with reduced motion the scene stays still. */
+var CL = { raf: 0, cv: null, last: 0, sheep: null, base: {} };
+function campLive(cv) {
+  if (CL.cv === cv && CL.raf) return;
+  CL.cv = cv; cancelAnimationFrame(CL.raf); CL.raf = 0;
+  if (reduced()) { campFrame(cv, performance.now() / 1000, true); return; }
+  var step = function (now) {
+    if (CL.cv !== cv || !document.body.contains(cv)) { CL.raf = 0; CL.cv = null; return; }
+    CL.raf = requestAnimationFrame(step);
+    if (document.hidden || now - CL.last < 83) return;
+    var dt = CL.last ? Math.min(0.25, (now - CL.last) / 1000) : 0; CL.last = now;
+    campFrame(cv, now / 1000, false, dt);
+  };
+  CL.raf = requestAnimationFrame(step);
+}
+// the sky band around the pillar, read once per time of day so each frame warps the clean painting
+var PIL = { x0: 128, x1: 196, y0: 4, y1: 92, cx: 162 };
+function campBase(mode, g) {
+  var b = CL.base[mode]; if (b) return b;
+  var im = artImg(mode); if (!im) return null;
+  var c = document.createElement('canvas'); c.width = 320; c.height = 144; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
+  b = CL.base[mode] = { im: im, sky: x.getImageData(PIL.x0, PIL.y0, PIL.x1 - PIL.x0 + 1, PIL.y1 - PIL.y0 + 1), out: x.createImageData(PIL.x1 - PIL.x0 + 1, PIL.y1 - PIL.y0 + 1) };
+  return b;
+}
+function campFrame(cv, t, still, dt) {
+  var mode = campMode(), g = cv.getContext('2d'), b = campBase(mode, g); if (!b) return;
+  g.imageSmoothingEnabled = false; g.drawImage(b.im, 0, 0);
+  if (!still) {
+    // pillar: each row slides a pixel or two, most at the top, none where it meets the tent
+    var w = PIL.x1 - PIL.x0 + 1, h = PIL.y1 - PIL.y0 + 1, src = b.sky.data, dst = b.out.data;
+    for (var y = 0; y < h; y++) {
+      var wy = PIL.y0 + y, A = 1.8 * Math.max(0, Math.min(1, (86 - wy) / 56)), d = A * (Math.sin(t * 0.9 + wy * 0.09) * 0.7 + Math.sin(t * 0.5 - wy * 0.04) * 0.5);
+      for (var x = 0; x < w; x++) {
+        var k = 1 - Math.abs(PIL.x0 + x - PIL.cx) / 34, sx = Math.max(0, Math.min(w - 1, x - Math.round(d * Math.max(0, k)))), i = (y * w + x) * 4, j = (y * w + sx) * 4;
+        dst[i] = src[j]; dst[i + 1] = src[j + 1]; dst[i + 2] = src[j + 2]; dst[i + 3] = 255;
+      }
+    }
+    g.putImageData(b.out, PIL.x0, PIL.y0);
+  }
+  // campfire
+  var big = mode === 'night' || mode === 'dusk', fire = artImg(big ? 'fire_l' : 'fire_s'), fr = Math.floor(t * 12) % 24;
+  if (fire) g.drawImage(fire, fr * 24, 0, 24, 28, 148, 107, 24, 28);
+  // the wandering sheep
+  var sh = artImg('sheep_' + mode); if (!sh) return;
+  var s = CL.sheep || (CL.sheep = { x: 210, y: 130, tx: 210, ty: 130, face: -1, wait: 2, walk: 0 });
+  if (!still && dt) {
+    if (s.wait > 0) s.wait -= dt;
+    else {
+      var dx = s.tx - s.x, dy = s.ty - s.y, dist = Math.sqrt(dx * dx + dy * dy), sp = 4 * dt;
+      if (dist <= sp) { s.x = s.tx; s.y = s.ty; s.wait = 2 + Math.random() * 5; s.tx = 180 + Math.random() * 42; s.ty = 127 + Math.random() * 3; }
+      else { s.x += dx / dist * sp; s.y += dy / dist * sp; s.face = dx > 0 ? 1 : -1; s.walk += dt; }
+    }
+  }
+  var moving = s.wait <= 0, f = moving && Math.floor(s.walk * 4) % 2 ? 1 : 0, sx0 = Math.round(s.x), sy0 = Math.round(s.y);
+  g.fillStyle = 'rgba(40,24,10,.22)'; g.fillRect(sx0 + 3, sy0 + 12, 11, 1);
+  if (s.face > 0) { g.save(); g.translate(sx0 + 16, sy0); g.scale(-1, 1); g.drawImage(sh, f * 16, 0, 16, 13, 0, 0, 16, 13); g.restore(); }
+  else g.drawImage(sh, f * 16, 0, 16, 13, sx0, sy0, 16, 13);
 }
 function paintCampCode(cv) {
   var mode = campMode(), g = cv.getContext('2d');
@@ -5212,11 +5379,11 @@ function paintCampCode(cv) {
 }
 // [tab or action, label, left %, top %]
 // update 52: banner spots on the painted camp (320 x 144)
-var CAMP_SPOTS_ART = [['study', 'Study', 11, 64], ['life', 'Life', 51, 46], ['flee', 'Flee!', 87, 46], ['mail', 'Mailbox', 70, 64], ['valve', 'Check-in', 27, 86], ['scroll', 'Scroll', 51, 93], ['games', 'Games', 87, 87]];
+var CAMP_SPOTS_ART = [['fame', 'Hall of Fame', 25, 50, 'Fame'], ['store', 'Storehouse', 79, 79, 'Barns'], ['study', 'Study', 11, 64], ['life', 'Life', 51, 46], ['flee', 'Flee!', 87, 46], ['mail', 'Mailbox', 70, 64], ['valve', 'Check-in', 27, 86], ['scroll', 'Scroll', 51, 75], ['games', 'Games', 89, 93]];
 var CAMP_SPOTS = [['study', 'Study', 30, 36], ['life', 'Life', 52, 26], ['flee', 'Flee!', 86, 15], ['mail', 'Mailbox', 76, 41], ['valve', 'Check-in', 29, 63], ['scroll', 'Scroll', 52, 72], ['games', 'Games', 82, 65]];
 function campSpotDot(k) {
   var d = trayDots();
-  if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'flee') return !!S.urge; if (k === 'life') return d.life; if (k === 'mail') return mailUnread();
+  if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'flee') return !!S.urge; if (k === 'life') return d.life; if (k === 'mail') return mailUnread(); if (k === 'fame') return fameNew();
   return false;
 }
 function campWidgets(part) {
@@ -5224,7 +5391,7 @@ function campWidgets(part) {
   var R0 = 26, C0 = 2 * Math.PI * R0, f = n ? dn / n : 0;
   var ring = '<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + R0 + '" class="rg-bg"/><circle cx="32" cy="32" r="' + R0 + '" class="rg-fg" stroke-dasharray="' + (C0 * f).toFixed(1) + ' ' + C0.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
   var days = ''; for (var i = 6; i >= 0; i--) { var d = addDays(t, -i), dd = S.days[d], c = dd && dd.cleared ? 'ok' : dd && dd.done.length ? 'part' : i ? 'miss' : 'now'; days += '<span class="wk ' + c + (i ? '' : ' today') + '" title="' + esc(shortDate(d)) + '"><small>' + 'SMTWTFS'[parse(d).getDay()] + '</small><b>' + (dd && dd.cleared ? '✓' : dd ? dd.done.length : '·') + '</b></span>'; }
-  var st = S.store || {}, save = st.goal && st.target ? '<a class="panel cw-save" href="#today"><div class="cw-h">' + icon('coin') + '<b>Storehouse</b><span>' + esc(st.goal) + '</span></div><div class="bar"><i style="width:' + storePct() + '%"></i></div><p class="cw-s">' + baht(st.saved) + ' of ' + baht(st.target) + ' · ' + storePct() + '%</p></a>' : '';
+  var st = S.store || {}, save = st.goal && st.target ? '<a class="panel cw-save" href="#store"><div class="cw-h">' + icon('coin') + '<b>Storehouse</b><span>' + esc(st.goal) + '</span></div><div class="bar"><i style="width:' + storePct() + '%"></i></div><p class="cw-s">' + baht(st.saved) + ' of ' + baht(st.target) + ' · ' + storePct() + '%</p></a>' : '';
   var wk = mondayOf(t), raidDays = 7 - Math.round((parse(t) - parse(wk)) / 86400000), now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
   var md = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
   if (part === 'today') return '<section class="panel cw-today"><a class="cw-ring" href="#today">' + ring + '<span><b>' + dn + '</b>/' + n + '</span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>';
@@ -5240,7 +5407,7 @@ function campWidgets(part) {
 function viewCamp() {
   var spots = (window.WQ_CAMP ? CAMP_SPOTS_ART : CAMP_SPOTS).map(function (s) {
     var dot = campSpotDot(s[0]), href = s[0] === 'life' ? '' : ' href="#' + s[0] + '"';
-    return '<a class="banner"' + href + (s[0] === 'life' ? ' data-act="life" role="button" tabindex="0"' : '') + ' style="left:' + s[2] + '%;top:' + s[3] + '%"><span>' + esc(s[1]) + '</span>' + (dot ? '<i class="rdot">' + (typeof dot === 'number' && dot > 1 ? dot : '') + '</i>' : '') + '</a>';
+    return '<a class="banner"' + href + (s[0] === 'life' ? ' data-act="life" role="button" tabindex="0"' : '') + ' style="left:' + s[2] + '%;top:' + s[3] + '%"><span>' + (s[4] ? '<b class="bn-l">' + esc(s[1]) + '</b><b class="bn-s">' + esc(s[4]) + '</b>' : esc(s[1])) + '</span>' + (dot ? '<i class="rdot">' + (typeof dot === 'number' && dot > 1 ? dot : '') + '</i>' : '') + '</a>';
   }).join('');
   return campWidgets('today') + '<section class="camp' + (window.WQ_CAMP ? ' art' : '') + '"><canvas id="campCv" width="320" height="' + (window.WQ_CAMP ? 144 : 220) + '" role="img" aria-label="Your camp: the Tabernacle, tents, a well, a campfire, a watchtower and a sheep pen"></canvas>' +
     '<div class="camp-ev">' + trayHtml() + '</div>' + spots + '</section>' + campWidgets();
@@ -5376,11 +5543,11 @@ function render() {
   stopArena(); route(); ensureIdle(); ensureMail(); renderHud();
   var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
   var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
-    tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : viewApp(tab);
+    tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : tab === 'store' ? backBar('#camp', 'Camp', 'Joseph’s Storehouse') + viewStore() : tab === 'fame' ? backBar('#camp', 'Camp', 'Hall of Fame') + viewFame() : viewApp(tab);
   $('#app').innerHTML = '<div class="page page-' + tab + '" style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
   var cc = $('#campCv'); if (cc) paintCamp(cc); var mc = $('#mapCv'); if (mc) paintMap(mc);
-  initArena(); if (tab === 'stats') drawTrophies(); if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); } if (tab === 'urgent') drawUrgFoe();
+  initArena(); if (tab === 'fame') { drawTrophies(); fameSeenAll(); } if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); } if (tab === 'urgent') drawUrgFoe();
 }
 function profTabs() { return '<div class="backbar"><a class="backb" href="#camp">‹ Camp</a><div class="seg"><a href="#stats"' + (tab === 'stats' ? ' aria-current="page"' : '') + '>Status</a><a href="#settings"' + (tab === 'settings' ? ' aria-current="page"' : '') + '>Settings</a></div></div>'; }
 
