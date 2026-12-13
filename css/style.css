@@ -780,42 +780,11 @@ body.os-desk #root { display: none; }
   .os-win { top: 52px; max-height: calc(100vh - 64px); }
 }
 
-/* ---------- update 45: Tabernacle OS looks like a real desktop (taskbar, start menu, window chrome) ---------- */
-body.os-desk #osbar { display: none; }
-#osdesk { padding: 0 !important; overflow: hidden; font-family: 'Segoe UI', 'Chakra Petch', system-ui, sans-serif;
-  background: radial-gradient(ellipse 60% 45% at 58% 46%, rgba(160,210,255,.55), transparent 70%),
-    conic-gradient(from 200deg at 58% 46%, rgba(255,255,255,0) 0deg, rgba(120,190,255,.28) 18deg, rgba(255,255,255,0) 34deg, rgba(90,160,240,.22) 60deg, rgba(255,255,255,0) 80deg, rgba(120,190,255,.2) 120deg, rgba(255,255,255,0) 150deg),
-    linear-gradient(160deg, #06204a 0%, #0b3c86 45%, #0a2a63 75%, #041431 100%); }
-#osdesk .os-icons { position: absolute; inset: 8px 8px 52px 8px; max-width: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 92px); grid-auto-columns: 84px; gap: 4px; align-content: start; }
-#osdesk .os-app { justify-content: flex-start; padding: 6px 2px; border: 1px solid transparent; border-radius: 0; gap: 4px; }
-#osdesk .os-app:hover, #osdesk .os-app:focus-visible { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); }
-#osdesk .os-tile { width: 46px; height: 46px; border-width: 2px; border-radius: 4px; box-shadow: 0 2px 0 rgba(0,0,0,.5); }
-#osdesk .os-tile.game { background: linear-gradient(#e2a04a, #b86a22); color: #fff3d0; }
-#osdesk .os-name { font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-.os-task { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: stretch; background: rgba(16,20,30,.92); backdrop-filter: blur(6px); border-top: 1px solid rgba(255,255,255,.08); z-index: 14; }
-.os-tb { width: 48px; background: none; border: 0; color: #fff; display: grid; place-items: center; cursor: pointer; font-size: 20px; border-bottom: 2px solid transparent; }
-.os-tb:hover, .os-tb:focus-visible { background: rgba(255,255,255,.12); outline: none; }
-.os-tb .os-ico { width: 24px; height: 24px; }
-.os-startbtn { color: #ffd36b; font-size: 22px; }
-.os-search { display: flex; align-items: center; gap: 8px; width: 260px; max-width: 34vw; margin: 0 4px; padding: 0 10px; background: #f3f3f3; color: #555; cursor: text; }
-.os-search span { font-size: 18px; }
-.os-search input { border: 0; background: none; outline: none; width: 100%; font: inherit; font-size: 13px; color: #222; }
-.os-tray { margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #fff; font-size: 12px; }
-.os-clock { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
-.os-clock b { font-weight: 400; }
-.os-start { position: absolute; left: 0; bottom: 44px; width: 280px; max-width: 92vw; background: rgba(28,32,44,.97); color: #fff; z-index: 15; padding: 6px 0 8px; box-shadow: 4px -4px 16px rgba(0,0,0,.5); }
-.os-start[hidden] { display: none; }
-.os-sm-head { padding: 10px 14px 12px; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffd36b; display: flex; flex-direction: column; gap: 6px; }
-.os-sm-head span { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; color: #c8cfdc; }
-.os-start button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px; background: none; border: 0; color: #fff; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.os-start button:hover { background: rgba(255,255,255,.12); }
-.os-start .os-ico { width: 20px; height: 20px; }
-#osdesk .os-win { top: 40px !important; max-height: calc(100vh - 100px); border: 1px solid #2b5797; border-radius: 0; box-shadow: 0 10px 30px rgba(0,0,0,.55); background: #fff; }
-#osdesk .os-title { background: #fff; color: #222; border-bottom: 1px solid #ddd; padding: 0 0 0 10px; height: 32px; }
-#osdesk .os-title > span:first-child { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; }
-#osdesk .os-sync { color: #777; font-size: 11px; padding-right: 8px; }
-.os-wb { width: 46px; height: 32px; background: none; border: 0; color: #222; cursor: pointer; font-size: 14px; border-radius: 0; margin: 0; }
-.os-wb:hover { background: #e5e5e5; }
-#osdesk .os-wb.os-x { background: none; color: #222; border: 0; border-radius: 0; width: 46px; height: 32px; }
-#osdesk .os-wb.os-x:hover { background: #e81123; color: #fff; }
-@media (max-width: 560px) { .os-search { width: auto; flex: 1; max-width: none; } .os-tray .os-cloud { display: none; } #osdesk .os-icons { grid-template-rows: repeat(auto-fill, 88px); grid-auto-flow: row; grid-template-columns: repeat(auto-fill, 80px); grid-auto-columns: auto; } }
+/* ---------- update 46: the life apps open as a small panel over the game (Life button in the tray) ---------- */
+#osdesk.life { position: fixed; inset: 0; z-index: 30; background: rgba(10,8,16,.6); display: flex; align-items: flex-start; justify-content: center; padding: 60px 10px 10px !important; overflow: auto; }
+#osdesk.life[hidden] { display: none; }
+#osdesk.life .os-life { width: min(460px, 100%); background: #241f33; border: 3px solid #000; border-radius: 6px; box-shadow: 6px 6px 0 rgba(0,0,0,.5); }
+#osdesk.life .os-life-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 3px solid #000; background: #3d3358; color: #ffd36b; }
+#osdesk.life .os-life-head b { font-family: 'Press Start 2P', monospace; font-size: 11px; }
+#osdesk.life .os-icons { max-width: none; margin: 0; padding: 14px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px 4px; }
+#osdesk.life .os-win { z-index: 31; }

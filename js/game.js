@@ -3483,15 +3483,16 @@ var trayOpen = null, chestArm = null;
 function trayDots() {
   var ls = loginState(), adv = false;
   if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
-  return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyLeft() > 0, valve: !valveDone() };
+  var life = false; try { life = !!(window.WQ_OS && window.WQ_OS.dot()); } catch (e) {}
+  return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyLeft() > 0, valve: !valveDone(), life: life };
 }
 function trayHtml() {
   var d = trayDots();
   var btn = function (k, ic, label, dot, n) {
     return '<button class="tb" data-act="tray" data-k="' + k + '" aria-label="' + label + (dot ? ' (ready)' : '') + '">' + icon(ic) + '<span>' + label + '</span>' + (dot ? '<i class="rdot">' + (n > 1 ? n : '') + '</i>' : '') + '</button>';
   };
-  return '<div class="tray" style="--n:' + (adventOn() ? 7 : 6) + '" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
-    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + '</div>';
+  return '<div class="tray" style="--n:' + (adventOn() ? 8 : 7) + '" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
+    (adventOn() ? btn('advent', 'star', 'Xmas', d.advent) : '') + btn('study', 'bulb', 'Study', d.study) + btn('flee', 'shield', S.urge ? 'Fleeing…' : 'Flee!', !!S.urge) + btn('valve', 'heart', 'Check-in', d.valve) + btn('scroll', 'book', 'Scroll', false) + btn('life', 'check', 'Life', d.life) + '</div>';
 }
 function trayBody(k) {
   if (k === 'chest') {
@@ -3509,6 +3510,7 @@ function trayBody(k) {
   return '';
 }
 function showTray(k) {
+  if (k === 'life') { if (window.WQ_OS) window.WQ_OS.desk(); return; } // update 46: Notes, Life Report, Frog Bank, Screen Time, Sheet Link (js/os.js)
   trayOpen = k; var ov = $('#ov'); ov.hidden = false; ov.setAttribute('data-tray', k);
   ov.innerHTML = '<div class="ov-card tray-card">' + trayBody(k) + '<button class="btn ghost" data-act="closeov">Close</button></div>';
 }
@@ -4248,7 +4250,7 @@ function viewSettings() {
     '<div class="bgm" role="group" aria-label="Background music">' + BGM.map(function (b) { return '<button class="btn small' + (bgmKey() === b[0] ? '' : ' ghost') + '" data-act="bgm" data-k="' + b[0] + '" aria-pressed="' + (bgmKey() === b[0]) + '">' + (bgmKey() === b[0] ? '♪ ' : '') + b[1] + '</button>'; }).join('') + '</div>' +
     '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
-    '<section class="panel"><div class="sec-head"><h2>Wave\u2019s Room</h2><span class="sub">Where the app opens</span></div><p class="sub" style="font-size:13px;margin-top:6px">Your room is the home screen and this game lives inside its monitor (Tabernacle OS). Pick Classic to open straight into this screen instead.</p><div class="row" style="margin-top:10px">' + [['room', 'Start in my room'], ['os', 'Classic: start here']].map(function (o) { var on = ((S.home && S.home.start) || 'room') === o[0]; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="homestart" data-k="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join(' ') + '</div></section>' +
+
     restorePanel() + safePanel(cloudPanel) + savePanel() +
     '<section class="panel danger"><div class="sec-head"><h2>Start my relics over</h2><span class="sub">Hard mode, from zero</span></div><p class="sub" style="font-size:13px;margin-top:6px">Takes away every relic (Common to Unobtainable), all their parts, blueprints and Scrap. Your level, Gold, weapons, armor and boss trophies stay. A backup is saved on this device first.</p><div class="acts" style="margin-top:10px"><button class="btn ghost small" data-act="relicreset">' + (relicResetArm ? 'Tap again to wipe all relics' : 'Start my relics over') + '</button></div></section>' +
     '<section class="panel danger"><div class="foot"><span id="sync"></span><div class="acts"><button class="btn ghost small" data-act="reset1">Reset everything</button></div></div></section>';
