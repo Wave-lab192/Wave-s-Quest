@@ -34,6 +34,6 @@ Open the game, go to **Status → ☁ Cloud save → Sign in with Google**. Do i
 
 ## How it keeps your save safe
 - The first time a device meets the cloud, it keeps a private copy of its save on that device (`wave-quest-board-v1-precloud`).
-- It always reads the cloud before writing. **More XP wins**, so a fresh phone can never overwrite your real Knight.
+- It always reads the cloud before writing, in one Firebase transaction. Since update 54 it **merges** the two copies instead of picking one: whatever you did on the PC and whatever you did on the iPad are both kept (Gold spent here and earned there adds up, every upgrade counts). A fresh phone with no progress simply takes the cloud save.
 - A "best save" copy is kept in the cloud too, and the **Backup found** panel lets you restore it.
 - Signing out leaves a full copy on the device.

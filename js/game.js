@@ -793,11 +793,13 @@ var S;
 try { var raw = localStorage.getItem(LS); S = raw ? hydrate(JSON.parse(raw)) : newState(); } catch (e) { S = newState(); }
 // update 22: one untouched copy of the save from before this update, just in case
 try { if (raw && !localStorage.getItem(LS + '-pre22')) localStorage.setItem(LS + '-pre22', raw); } catch (e) {}
+// update 54: and one from before the new two-device merge, in case anything ever needs rolling back
+try { if (raw && !localStorage.getItem(LS + '-pre54')) localStorage.setItem(LS + '-pre54', raw); } catch (e) {}
 
 /* ---------- persistence ---------- */
-var remote = null, saveTimer = null, saving = false, dirty = false, syncState = 'local';
-/* Which save wins between devices: a newer deliberate reset first, then more XP, then the newer save.
-   Time alone is never enough, so a fresh game on a new device can't overwrite real progress. */
+var remote = null, saveTimer = null, saving = false, dirty = false, syncState = 'local', editGen = 0, retryTimer = null;
+/* Which copy is "newer" when this device has never synced before (update 54 merges both copies; see js/sync.js):
+   a newer deliberate reset first, then more XP, then the newer save. */
 function remoteWins(r, l) {
   if (!r || r.v !== 1) return false;
   var rr = r.resetAt || 0, lr = l.resetAt || 0;
@@ -811,11 +813,40 @@ function remoteWins(r, l) {
 }
 var syncBase = 0; try { syncBase = +localStorage.getItem(LS + '-base') || 0; } catch (e) {}
 function setBase(t) { syncBase = t || 0; try { localStorage.setItem(LS + '-base', String(syncBase)); } catch (e) {} }
+/* update 54: this device keeps a copy of the last save it shared with the cloud (the "base"), so when the PC and the iPad
+   both changed things, js/sync.js can keep BOTH sets of changes instead of throwing one device's away. */
+var LSY = LS + '-synced', LSP = LS + '-sending';
+function readJ(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function setSynced(o) { try { localStorage.setItem(LSY, JSON.stringify(o)); } catch (e) {} setBase(o && o.savedAt); }
+function clean(o) { var c = Object.assign({}, o); delete c.savedAt; delete c.wid; return c; }
+function sameSave(a, b) { return WQ_SYNC.same(clean(a), clean(b)); }
+// a name for this device, so the cloud copy says who wrote it, and so only one device's Knight fights at a time
+var DEV = (function () { try { var d = localStorage.getItem(LS + '-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(LS + '-dev', d); } return d; } catch (e) { return 'dev'; } })();
+/* the cloud copy r, merged with this device's copy (local defaults to S) */
+function combine(r, local) {
+  local = local || JSON.parse(JSON.stringify(S));
+  var base = readJ(LSY), pend = readJ(LSP);
+  // a save this device sent that landed in the cloud after we stopped waiting (app closed, slow network): it is our base now
+  if (pend && r.wid && r.wid === pend.wid) { base = pend; setSynced(pend); try { localStorage.removeItem(LSP); } catch (e) {} }
+  if (base && (base.resetAt || 0) !== (r.resetAt || 0)) base = null;
+  // a brand-new device with no progress simply takes the cloud save
+  if (!((local.xp || 0) > 0) && (local.resetAt || 0) <= (r.resetAt || 0)) return JSON.parse(JSON.stringify(r));
+  return WQ_SYNC.merge(base, local, r, base ? null : { prefer: remoteWins(r, local) ? 'r' : 'l' });
+}
+/* put a merged save on screen (only if it differs from what is there) */
+function takeMerged(m, quiet) {
+  if (WQ_SYNC.same(m, S)) return false;
+  S = hydrate(m); undoSnap = null; // an Undo from before the sync would also undo the other device's progress
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  render();
+  if (!quiet) toast('Synced from your other device', false);
+  return true;
+}
 /* hold idle catch-up until the cloud copy has arrived, so a waking device doesn't count hours you spent on another one */
 var cloudWait = 0;
 function holdForCloud(ms) { cloudWait = performance.now() + ms; }
 function cloudHeld() { return cloudWait && performance.now() < cloudWait; }
-function releaseCloud() { var was = cloudHeld(); cloudWait = 0; if (was) catchUp(); }
+function releaseCloud() { var was = cloudHeld(); cloudWait = 0; if (!document.hidden) claimKnight(); if (was) { settle(); render(); catchUp(); } }
 var LSB = LS + '-best', bestRemote = null, bestRef = null;
 function readBest() { try { return JSON.parse(localStorage.getItem(LSB) || 'null'); } catch (e) { return null; } }
 function keepBest() {
@@ -826,24 +857,42 @@ function keepBest() {
   }
 }
 function persist() {
-  S.savedAt = Date.now();
+  S.savedAt = Date.now(); editGen++;
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   keepBest();
   if (remote) { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700); }
 }
+function retryLater(ms) { clearTimeout(retryTimer); retryTimer = setTimeout(function () { if (dirty) flush(); }, ms || 8000); }
+/* send this device's progress to the cloud: read the cloud copy, merge, write, all in one go (a transaction on Firebase),
+   so a write never lands on top of changes it hasn't seen. If the cloud can't be read, nothing is written: we try again later. */
 function flush() {
   if (saving || !dirty || !remote) return;
+  if (spinning) { setTimeout(flush, 1200); return; }
   saving = true; dirty = false;
-  // read before write: never overwrite a save in the account that has more progress
-  withTimeout(remote.get(), 8000).then(function (snap) {
-    var r = snap && snap.exists ? snap.data() : null;
-    if (r && remoteWins(r, S)) { saving = false; adoptRemote(r, false, true); return; }
-    var out = JSON.parse(JSON.stringify(S));
-    return remote.set(out).then(function () { syncState = 'cloud'; setBase(out.savedAt); }, function () { syncState = 'local'; });
-  }).catch(function () { syncState = 'local'; }).then(function () {
-    saving = false; paintSync(); if (dirty) flush();
+  var sent = JSON.parse(JSON.stringify(S)), gen = editGen;
+  function build(r) {
+    var out = r ? combine(r, JSON.parse(JSON.stringify(sent))) : JSON.parse(JSON.stringify(sent));
+    out.savedAt = Date.now(); out.wid = DEV + ':' + out.savedAt;
+    try { localStorage.setItem(LSP, JSON.stringify(out)); } catch (e) {}
+    return out;
+  }
+  var job = remote.update ? withTimeout(remote.update(build), 15000) : withTimeout(remote.get(), 8000).then(function (snap) {
+    if (!snap) return null; // could not read the cloud: never write blind
+    var out = build(snap.exists ? snap.data() : null);
+    return withTimeout(remote.set(out), 10000).then(function (ok) { return ok === null ? null : out; });
+  });
+  job.then(function (out) {
+    if (!out) throw new Error('no answer');
+    setSynced(out); try { localStorage.removeItem(LSP); } catch (e) {}
+    syncState = 'cloud';
+    // the cloud had changes from the other device: fold them into what is on screen, keeping anything done while we were saving
+    if (!sameSave(out, sent)) takeMerged(WQ_SYNC.merge(sent, JSON.parse(JSON.stringify(S)), out, { prefer: 'l' }), false);
+    if (editGen !== gen) dirty = true;
+  }).catch(function () { syncState = 'local'; dirty = true; retryLater(); }).then(function () {
+    saving = false; paintSync(); if (dirty && syncState === 'cloud') flush();
   });
 }
+window.addEventListener('online', function () { if (!remote) retryAttach(); else if (dirty) flush(); else pullRemote(); });
 function paintSync() { var el = $('#sync'); if (el) el.textContent = syncState === 'cloud' ? 'Progress saved to your account' : 'Progress saved on this device'; }
 function withTimeout(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]); }
 function connect() {
@@ -876,22 +925,20 @@ function connectFirebase() {
 }
 function detachCloud() {
   if (unlisten) { try { if (typeof unlisten === 'function') unlisten(); } catch (e) {} unlisten = null; }
-  remote = null; bestRef = null; bestRemote = null; syncState = 'local';
+  remote = null; bestRef = null; bestRemote = null; syncState = 'local'; attachArgs = null;
 }
+var attachArgs = null;
+function retryAttach() { if (!remote && attachArgs) attachCloud(attachArgs[0], attachArgs[1]); }
 function attachCloud(ref, best) {
-  bestRef = best;
+  attachArgs = [ref, best]; bestRef = best;
   withTimeout(bestRef.get(), 10000).then(function (bs) { if (bs && bs.exists) { bestRemote = bs.data(); render(); } }).catch(function () {});
   return withTimeout(ref.get(), 10000).then(function (snap) {
-    if (!snap) return;
-    remote = ref;
+    if (remote === ref) return; // another try already connected
+    if (!snap) { setTimeout(retryAttach, 15000); return; } // cloud slow or offline: try again soon (or as soon as the network is back)
+    attachArgs = null; remote = ref;
     var r = snap.exists ? snap.data() : null;
-    if (r && remoteWins(r, S)) {
-      var needsMig = !r.ver;
-      S = hydrate(JSON.parse(JSON.stringify(r))); setBase(r.savedAt);
-      try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
-      if (needsMig) persist();
-      settle(); render(); welcome();
-    } else if (S.savedAt) { dirty = true; flush(); }
+    if (r) { var needsMig = !r.ver; if (adoptRemote(r, true, true)) { if (needsMig) persist(); welcome(); } }
+    else if (S.savedAt) { dirty = true; flush(); }
     syncState = 'cloud'; paintSync();
     listen(); releaseCloud();
   }).catch(function () {});
@@ -908,17 +955,20 @@ function cloudPanel() {
     (cloudMsg ? '<p class="sub" style="font-size:12px;color:var(--muted);margin-top:6px">' + esc(cloudMsg) + '</p>' : '') + '</section>';
 }
 
-// Live sync between devices: adopt any newer save written by another device.
+// Live sync between devices (update 54): merge in whatever another device wrote, keeping this device's changes too.
 var unlisten = null;
-function adoptRemote(r, quiet, force) {
+function adoptRemote(r, quiet, first) {
   if (!r || r.v !== 1) return false;
-  if (!remoteWins(r, S)) { if (remote && (r.savedAt || 0) !== (S.savedAt || 0) && !saving && !dirty) { dirty = true; flush(); } return false; }
-  if (!force && (dirty || saving || (typeof spinning !== 'undefined' && spinning))) return false;
-  S = hydrate(JSON.parse(JSON.stringify(r))); setBase(r.savedAt);
-  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
-  render();
-  if (!quiet) toast('Synced from your other device', false);
-  return true;
+  var base = readJ(LSY);
+  if (!first && base && r.wid && r.wid === base.wid) return false; // already have it (or it is our own save coming back)
+  if (spinning) { setTimeout(function () { adoptRemote(r, quiet, first); }, 1200); return false; }
+  var m = combine(r);
+  setSynced(r);
+  var changed = takeMerged(m, quiet);
+  if (changed && !quiet) settle();
+  // this device had changes the cloud doesn't have yet: send the merged save back
+  if (!sameSave(m, r)) { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
+  return changed;
 }
 function listen() {
   if (!remote || unlisten) return;
@@ -928,7 +978,7 @@ function listen() {
 }
 function pullRemote(done) {
   if (!remote) { if (done) done(); return; }
-  withTimeout(remote.get(), 8000).then(function (snap) { if (snap && snap.exists) adoptRemote(snap.data(), false, true); if (!unlisten) listen(); }).catch(function () {}).then(function () { if (done) done(); });
+  withTimeout(remote.get(), 8000).then(function (snap) { if (snap && snap.exists) adoptRemote(snap.data()); if (!unlisten) listen(); }).catch(function () {}).then(function () { if (done) done(); });
 }
 
 /* ---------- relic, buff and gold helpers ---------- */
@@ -1209,6 +1259,7 @@ function grantWeekly() {
   return ch;
 }
 function settle() {
+  if (cloudHeld()) return; // update 54: wait for the cloud copy, so a missed day is never settled twice (once per device)
   var t = todayStr(), changed = false, d = addDays(S.settledThrough, 1);
   while (d < t) {
     var day = S.days[d];
@@ -3095,8 +3146,12 @@ function idleHit(dmg, kind) {
   if (ARENA && ARENA.idleHit) ARENA.idleHit({ dmg: Math.round(dmg), kind: kind, killed: killed, gold: st.gold, weak: hi.weak, crit: hi.crit, hpAfter: idleTarget().hp });
   return st;
 }
+/* update 54: one Knight, one battlefield. Only the device you used last runs the idle fight, so having the PC and the iPad
+   open at the same time never fights (and pays) twice. Opening or tapping a device brings the Knight to it. */
+function knightHere() { var o = S.idle && S.idle.own; return !o || o.d === DEV; }
+function claimKnight() { var I = ensureIdle(); if (I.own && I.own.d === DEV) return; I.own = { d: DEV, t: Date.now() }; persist(); }
 function idleTick() {
-  if (!S || document.hidden || cloudHeld()) return;
+  if (!S || document.hidden || cloudHeld() || !knightHere()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap > 90) { catchUp(); return; }
   I.last = now; if (gap <= 0) return;
@@ -3134,7 +3189,7 @@ function idleTick() {
   if (I.stage !== before || found.length || now - idleSaveAt > 30000) { idleSaveAt = now; persist(); }
 }
 function catchUp() {
-  if (cloudHeld()) return;
+  if (cloudHeld() || !knightHere()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap < 60) { I.last = now; return; }
   var k = knightInit(), st = newStats(), from = I.stage, fought = 0, camped = 0, campAt = -1, KM = kmax(), b = buffs();
@@ -5654,6 +5709,7 @@ function goldCountUp(from, to) {
   (function step(now) { var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3), cur = document.getElementById('hudGold'); if (!cur) return; cur.textContent = Math.round(from + (to - from) * e) + ' G'; if (p < 1) requestAnimationFrame(step); })(t0);
 }
 document.addEventListener('pointerdown', function (e) {
+  if (!knightHere()) claimKnight();
   var b = e.target.closest('button, a, [data-act], .tb, summary'); if (!b || b.disabled) return;
   sfxClick(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
 }, true);
@@ -5834,7 +5890,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'cloudout') { flush(); WQ_CLOUD.signOut().then(function () { toast('Signed out. This device keeps its own copy.'); }); }
   else if (act === 'bkfile') bkFile();
   else if (act === 'bkload') bkLoad();
-  else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
+  else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); S.resetAt = Math.max(S.resetAt || 0, Date.now()); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
   else if (act === 'mbtoggle') { S.mbOff = !S.mbOff; if (S.mbOff && isMB()) { S.idle.mbAt = null; S.idle.mbDown = false; S.idle.stage++; S.idle.kills = 0; spawnEnemy(); } persist(); render(); toast(S.mbOff ? 'Mini-bosses are off.' : 'Mini-bosses are back on.'); }
   else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }
@@ -5861,16 +5917,17 @@ document.addEventListener('input', function (e) {
 });
 document.addEventListener('change', function (e) { if (e.target.id === 'bkfilein' && e.target.files && e.target.files[0]) { var fr = new FileReader(); fr.onload = function () { var ta = document.getElementById('bkin'); if (ta) ta.value = String(fr.result || ''); bkArm = 0; bkLoad(); }; fr.readAsText(e.target.files[0]); return; } if (e.target.id === 'volSfx') { persist(); beep(1); } else if (e.target.id === 'volMusic') persist(); });
 document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) { settle(); render(); if (remote) { holdForCloud(9000); pullRemote(releaseCloud); } else setTimeout(catchUp, 400); }
+  if (!document.hidden) { claimKnight(); if (remote) { holdForCloud(9000); render(); pullRemote(releaseCloud); } else { settle(); render(); setTimeout(catchUp, 400); } }
   else if (S && S.idle) { persist(); }
 });
 
+if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled())) holdForCloud(12000);
 settle();
 if (justMigrated) persist();
+claimKnight();
 render();
 welcome();
 try { if ($('#ov').hidden) newChapterCheck(); } catch (e) {}
-if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled())) holdForCloud(12000);
 connect();
 var lastBP = -1;
 setInterval(idleTick, 250);
