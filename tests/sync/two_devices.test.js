@@ -297,6 +297,36 @@ const SCENARIOS = [
         ['Both devices match', same(a, b, ['reed', 'xp', 'gold', 'done', 'shields', 'silver']), `PC ${a.gold} G / iPad ${b.gold} G`]
       ];
     }
+  },
+  {
+    name: 'Slow network: open chests on the iPad while the PC Knight keeps fighting and saving (opened chests never come back, no "synced" spam)',
+    async run(w) {
+      const { pc, ipad } = await freshPair(w, { lag: 350 });
+      await pc.run(() => { const T = window.__T, S = T.S(); for (let k = 0; k < 4; k++) S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: T.todayStr() }); T.persist(); });
+      await pc.settle(3000); await ipad.settle(3000);
+      const have = (await peek(ipad)).chests.length;
+      // count every notice the iPad shows
+      await ipad.run(() => { window.__notes = []; new MutationObserver(() => { const t = document.querySelector('#toast'); if (t && t.textContent) window.__notes.push(t.textContent); }).observe(document.querySelector('#toast'), { childList: true, subtree: true }); });
+      const opened = [];
+      for (let k = 0; k < 4; k++) {
+        const id = await ipad.run(() => { const S = window.__T.S(); return S.chests.length ? S.chests[0].id : null; });
+        if (!id) break;
+        await ipad.run((cid) => window.__T.openChest(cid), id); opened.push(id);
+        await ipad.settle(1900); await ipad.run(() => { window.__T.act('skipspin'); window.__T.closeOv(); });
+        await ipad.settle(700);
+      }
+      await ipad.run(() => { window.__T.openChest(window.__T.S().chests.length ? window.__T.S().chests[0].id : 'none'); window.__T.openChest(window.__T.S().chests.length ? window.__T.S().chests[0].id : 'none'); }); // double tap on a chest that is already gone
+      for (let k = 0; k < 3; k++) { await ipad.hide(); await pc.settle(4000); await ipad.show(); await ipad.settle(3000); } // the iPad sleeps and wakes while the PC fights
+      await syncAll(pc, ipad);
+      const a = await peek(pc), b = await peek(ipad), back = opened.filter((id) => a.chests.includes(id) || b.chests.includes(id));
+      const spam = (await ipad.run(() => window.__notes || [])).filter((t) => /synced|other device/i.test(t));
+      return [
+        ['The iPad got the PC\'s chests', have >= 4, `${have} chests`],
+        ['Opened chests never come back on either device', back.length === 0 && opened.length === 4, `opened ${opened.join(',')}; back: ${back.join(',') || 'none'}`],
+        ['Both devices show the same chests', JSON.stringify(a.chests) === JSON.stringify(b.chests), `PC ${a.chests.join(',')} · iPad ${b.chests.join(',')}`],
+        ['No "synced from your other device" spam while the Knight fights', spam.length === 0, spam.length + ' notices: ' + spam.slice(0, 3).join(' | ')]
+      ];
+    }
   }
 ];
 
