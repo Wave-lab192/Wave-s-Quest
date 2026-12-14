@@ -79,7 +79,13 @@ function iconCells(shape) {
   }
   return (_icoCache[shape] = out);
 }
+/* update 59: Wave's own Gemini paintings, pixelated with Codixel (js/art_gem.js, tools/gem59). Classic art stays as the fallback (Status > Art style). */
+var GEM = window.WQ_GEM || null;
+function gemOn() { return !!GEM && !(typeof S !== 'undefined' && S && S.classicArt); }
+function gemSvg(key, g, cls) { return g ? pixSvg('gem:' + key, g.rows, g.pal, cls) : ''; }
+function evIcon(ev, cls) { return gemOn() && GEM.ev[ev.id] ? gemSvg('ev:' + ev.id, GEM.ev[ev.id], (cls || '') + ' evico') : icon(ev.ic, cls); }
 function icon(shape, cls) {
+  if (gemOn() && GEM.icon[shape]) return gemSvg('i:' + shape, GEM.icon[shape], (cls || '') + ' hdico gemico');
   var hi = window.WQ_HD && window.WQ_HD.icon && window.WQ_HD.icon[shape];
   if (hi && !(S && S.classicArt)) return pixSvg('hdi:' + shape, hi.rows, hi.pal, (cls || '') + ' hdico');
   var c = iconCells(shape);
@@ -100,7 +106,7 @@ var CLASS_ICONS = {
   K: { pal: { o: '#0b0d14', K: '#ff7ac8', k: '#ffd0ea', D: '#c0407a', w: '#ffffff' }, rows: ['................', '..oooo....oooo..', '.oKKKKo..oKKKKo.', 'oKkKKKKooKKKKKKo', 'oKkKKKKwwKKKKKKo', 'oKKKKKKwwKKKKKKo', 'oKKKKwwwwwwKKKKo', 'oKKKKwwwwwwKKKKo', '.oKKKKKwwKKKKKo.', '.oKKKKKwwKKKKKo.', '..oKKKKKKKKKKo..', '...oKKKKKKKKo...', '....oDKKKKDo....', '.....oDKKDo.....', '......oDDo......', '.......oo.......'] },
   T: { pal: { o: '#0b0d14', N: '#8a4ad0', n: '#c08af0', D: '#4a2a6a', Y: '#ffe27a', G: '#f2b52e' }, rows: ['......oooo......', '.....oNNNNo.....', '......oGGo......', '.....oNNNNo.....', '....oNnNNNNo....', '...oNnNNNNNNo...', '..oNnNNYYNNNNo..', '.oNnNYGGYNNNNNo.', '.oNNNYGGYNNNNNo.', '.oNNNNYYNNNNNNo.', '.oNNNNNNNNNNNNo.', '.oNNNNNNNNNNNDo.', '..oNNNNNNNNNDo..', '...oDDDDDDDDo...', '....oooooooo....', '................'] }
 };
-function classIcon(k, cls) { var c = CLASS_ICONS[k]; return c ? pixSvg('cls:' + k, c.rows, c.pal, 'cico' + (cls ? ' ' + cls : '')) : ''; }
+function classIcon(k, cls) { if (gemOn() && GEM.cls[k]) return gemSvg('cls:' + k, GEM.cls[k], 'cico' + (cls ? ' ' + cls : '')); var c = CLASS_ICONS[k]; return c ? pixSvg('cls:' + k, c.rows, c.pal, 'cico' + (cls ? ' ' + cls : '')) : ''; }
 var TIER = { e: ['Easy', 10], g: ['Goofy', 15], m: ['Medium', 25], h: ['Hard', 50], s: ['Wildcard', 30], x: ['Epic', 100], a: ['Anchor', 20] };
 var GOLD = { e: 10, g: 15, m: 20, s: 25, h: 40, x: 60, a: 20 };
 var REROLL_COST = 15;
@@ -863,7 +869,7 @@ var SHOP = [
   { id: 'shield', name: 'Streak Freeze Shield', desc: 'Protects your streak from one missed day (the chest is still lost).', price: 100, icon: 'shield', kind: 'instant' },
   { id: 'rest', name: 'Rest Day Pass', desc: "Skip today's workout. It counts toward clearing the day but pays nothing.", price: 150, limit: { w: 1 }, icon: 'heart', kind: 'token' },
   { id: 'potion', name: 'Balm of Gilead Potion', desc: 'Heals 50% of your Knight’s HP and breaks camp. Can’t raise a fallen Knight.', price: 250, limit: { d: 2 }, icon: 'heart', kind: 'instant' },
-  { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver chest: Gold, Silver, XP and often relic parts. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
+  { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver chest with ONE prize: Gold, XP, Silver, relic parts, or (rarely) a Blueprint or Diamonds. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
 ];
 
 var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
@@ -1219,10 +1225,8 @@ function gateWhy(rar) {
   if (g.below) { var bl = RELICS.filter(function (r) { return r.rarity === g.below; }), own = bl.filter(function (r) { return isComplete(r.id); }).length; if (own < bl.length) out.push('Own all ' + bl.length + ' ' + RAR[g.below].label + ' relics (' + own + '/' + bl.length + ')'); }
   return out;
 }
-/* update 30: relic blueprints. Every relic you don't own yet also needs its Blueprint, and Blueprints are
-   super rare: about 1 in 150 small chests, 1 in 30 boss chests (update 58), almost never from enemies. */
-// update 58 (Wave: blueprints should stay rare): about half as often as before
-var RBP_CHANCE = { wooden: 1 / 150, silver: 1 / 120, golden: 1 / 90, level: 1 / 80, chain: 1 / 60, boss: 1 / 30 };
+/* update 30: relic blueprints. Every relic you don't own yet also needs its Blueprint. Update 59: a chest holds a Blueprint
+   0.8% (wooden) to 5% (boss) of the time, see CHEST_DROP, with a drought guard (BP_PITY). */
 function hasRbp(id) { return !!(S.relicBp && S.relicBp[id]); }
 function dropRelicBp(rar) {
   if (!S.relicBp) S.relicBp = {};
@@ -1699,9 +1703,9 @@ var CHEST_ART = { C: ["....oooooooooooooooo....", "...oAsAmAAAAAAAAmAAAo...", ".
   P: {"wooden": {"a": "#b07a3e", "A": "#d9a560", "b": "#7a4a22", "B": "#a8703a", "c": "#8a5528", "d": "#6a3a1a", "M": "#9aa3b2", "m": "#6a7282", "n": "#3e4452", "L": "#d8b04a", "l": "#8a6a2a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "silver": {"a": "#b4c0d4", "A": "#eef3fb", "b": "#7c889e", "B": "#a6b2c6", "c": "#8692a8", "d": "#5c6780", "M": "#e8eef8", "m": "#9aa3b2", "n": "#3a4256", "L": "#f2f6ff", "l": "#7c889e", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "golden": {"a": "#f2c14e", "A": "#ffe58a", "b": "#c98a1e", "B": "#e8b23e", "c": "#c98a1e", "d": "#8a5a10", "M": "#fff2b0", "m": "#d8a83a", "n": "#6a4410", "L": "#ff5a5a", "l": "#a8201a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "boss": {"a": "#c8382f", "A": "#ff6a5f", "b": "#8a1a20", "B": "#b02e28", "c": "#8a1a20", "d": "#5a0e14", "M": "#f2c14e", "m": "#c98a1e", "n": "#4a2a08", "L": "#ffd23d", "l": "#a87a1a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "chain": {"a": "#9a6ae0", "A": "#c8a8ff", "b": "#5e3aa0", "B": "#8a5ed0", "c": "#5e3aa0", "d": "#3a2470", "M": "#c8d2e0", "m": "#8a96aa", "n": "#2a2440", "L": "#7ff6ff", "l": "#2a8aa0", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "level": {"a": "#3ec08a", "A": "#8af0c0", "b": "#1e7a5a", "B": "#33a878", "c": "#1e7a5a", "d": "#10503a", "M": "#f2c14e", "m": "#c98a1e", "n": "#3a3010", "L": "#fff2b0", "l": "#c98a1e", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}} };
 var SILVER_ROWS = ["................", "................", "....oooooooo....", "...oW+WWWWWWo...", "...ommmmmmmmo...", "...oSSSSSSSDo...", "...oDDDDDDDDo...", "oooooooooooooooo", "oW+WWWWooWWWWWWo", "ommmmmmoommmmmmo", "oSSSSSDooSSSSSDo", "oSSSSSDooSSSSSDo", "oDDDDDDooDDDDDDo", "oooooooooooooooo", "................", "................"];
 var SILVER_PAL = { o: '#0b0d14', W: '#f2f6ff', '+': '#ffffff', m: '#aeb9cc', S: '#c8d2e0', D: '#7c889e' };
-function silverIcon(cls) { return pixSvg('silver', SILVER_ROWS, SILVER_PAL, cls); }
+function silverIcon(cls) { if (gemOn()) return gemSvg('i:silver', GEM.icon.silver, cls); return pixSvg('silver', SILVER_ROWS, SILVER_PAL, cls); }
 function chestArtKey(c) { var k = typeof c === 'string' ? c : chestKey(c); return CHEST_ART.P[k] ? k : k === 'shop' ? 'silver' : 'golden'; }
-function chestSvg(c, open, cls) { var k = chestArtKey(c); return pixSvg('chest:' + k + (open ? ':o' : ''), open ? CHEST_ART.O : CHEST_ART.C, CHEST_ART.P[k], cls); }
+function chestSvg(c, open, cls) { var k = chestArtKey(c); if (gemOn() && GEM.chest[k]) return gemSvg('ch:' + k + (open ? ':o' : ''), GEM.chest[k][open ? 'o' : 'c'], cls); return pixSvg('chest:' + k + (open ? ':o' : ''), open ? CHEST_ART.O : CHEST_ART.C, CHEST_ART.P[k], cls); }
 function chestKey(c) { if (c.kind === 'daily') return c.tier; if (c.kind === 'shop') return 'silver'; if (c.kind === 'login') return 'golden'; return c.kind; }
 function chestLabel(c) {
   if (c.src === 'store') return c.kind === 'login' ? 'Golden Storehouse chest' : 'Storehouse chest';
@@ -1745,30 +1749,55 @@ function applyParts(relic, n) {
   if (completed) log('All parts found: ' + relic.name + (RGATE[relic.rarity] ? ' (break its chains to own it)' : ''));
   return { relic: relic, n: n, add: add, over: over, wasNew: have === 0, completed: completed, after: have + add, need: need };
 }
-/* update 58: the loot table. Every chest rolls each prize on its own: Gold (almost always), Refiner's Silver, an XP scroll,
-   relic parts (no longer certain in small chests, so relics take longer), Gems (rare) and a relic Blueprint (very rare, RBP_CHANCE).
-   Each entry is [chance, min, max]. Bigger chests roll better. Luck relics and blessings help the rare rolls. */
-var CHEST_LOOT = {
-  wooden: { parts: 0.6, gold: [0.9, 15, 35], silver: [0.45, 1, 2], xp: [0.6, 10, 20], gem: 0.012 },
-  silver: { parts: 0.75, gold: [0.92, 25, 55], silver: [0.55, 1, 3], xp: [0.7, 15, 30], gem: 0.02 },
-  golden: { parts: 0.9, gold: [0.95, 40, 90], silver: [0.65, 2, 4], xp: [0.8, 25, 45], gem: 0.035 },
-  level: { parts: 1, gold: [1, 60, 120], silver: [0.8, 3, 5], xp: [0.6, 30, 60], gem: 0.05 },
-  chain: { parts: 1, gold: [1, 50, 100], silver: [0.8, 3, 6], xp: [0.7, 30, 60], gem: 0.05 },
-  boss: { parts: 1, gold: [1, 100, 200], silver: [1, 4, 8], xp: [0.8, 40, 80], gem: 0.1 }
+/* update 59 (Wave's design): every chest holds ONE prize: Gold, XP, Refiner's Silver, relic parts, a relic Blueprint or Diamonds (Gems).
+   CHEST_DROP = chance in % of each prize (each row adds up to 100); bigger chests lean to parts, Blueprints and Diamonds.
+   CHEST_AMT = [min, max] of that prize. Because a chest now gives one thing, that one thing is bigger than before.
+   Luck (relics, blessings) makes parts, Blueprints and Diamonds likelier. Blueprint drought guard: after BP_PITY chests
+   without one, each further chest adds +0.5% until one drops (S.bpDry counts them). */
+var CHEST_DROP = {
+  wooden: { gold: 42, xp: 30, silver: 8, parts: 19, bp: 0.8, gem: 0.2 },
+  silver: { gold: 40, xp: 28, silver: 9, parts: 21.5, bp: 1.2, gem: 0.3 },
+  golden: { gold: 36, xp: 26, silver: 10, parts: 25.5, bp: 2, gem: 0.5 },
+  level: { gold: 30, xp: 26, silver: 10, parts: 30.5, bp: 2.5, gem: 1 },
+  chain: { gold: 28, xp: 24, silver: 10, parts: 34.5, bp: 2.5, gem: 1 },
+  boss: { gold: 20, xp: 15, silver: 10, parts: 47, bp: 5, gem: 3 }
 };
-function chestBonus(key) {
-  var L = CHEST_LOOT[key] || CHEST_LOOT.silver, bf = buffs(), luck = 1 + bf.luck, out = { g: 0, s: 0, x: 0, gem: 0 };
-  var roll = function (a) { return a[1] + Math.floor(Math.random() * (a[2] - a[1] + 1)); };
-  if (Math.random() < L.gold[0]) out.g = roll(L.gold);
-  if (Math.random() < L.silver[0] * (1 + (bf.silverDrop || 0))) out.s = roll(L.silver);
-  if (Math.random() < L.xp[0]) out.x = Math.round(roll(L.xp) * mult());
-  if (Math.random() < L.gem * luck) out.gem = key === 'boss' ? 2 + Math.floor(Math.random() * 2) : Math.random() < 0.25 ? 2 : 1;
-  if (!out.g && !out.s && !out.x && !out.gem) out.g = roll(L.gold); // never an empty chest
+var CHEST_AMT = {
+  wooden: { gold: [40, 80], xp: [25, 45], silver: [2, 4], gem: [2, 3] },
+  silver: { gold: [60, 120], xp: [35, 60], silver: [3, 5], gem: [2, 3] },
+  golden: { gold: [100, 180], xp: [50, 90], silver: [4, 7], gem: [3, 4] },
+  level: { gold: [150, 260], xp: [70, 120], silver: [5, 8], gem: [3, 5] },
+  chain: { gold: [130, 240], xp: [70, 120], silver: [6, 9], gem: [3, 5] },
+  boss: { gold: [250, 450], xp: [100, 160], silver: [8, 14], gem: [5, 8] }
+};
+var BP_PITY = 60, DROP_ORDER = ['gold', 'xp', 'silver', 'parts', 'bp', 'gem'];
+var DROP_NAME = { gold: 'Gold', xp: 'XP', silver: 'Refiner’s Silver', parts: 'Relic parts', bp: 'Blueprint', gem: 'Diamonds (Gems)' };
+function bpLeft() { return RELICS.some(function (r) { return RGATE[r.rarity] && !isComplete(r.id) && !hasRbp(r.id); }); }
+// the odds right now for one kind of chest (luck and the drought guard included), in %
+function chestOdds(key) {
+  var w = Object.assign({}, CHEST_DROP[key] || CHEST_DROP.silver), luck = 1 + buffs().luck, tot = 0;
+  w.parts *= luck; w.bp = w.bp * luck + Math.max(0, (S.bpDry || 0) - BP_PITY) * 0.5; w.gem *= luck;
+  if (!bpLeft()) { w.parts += w.bp; w.bp = 0; }
+  DROP_ORDER.forEach(function (k) { tot += w[k]; });
+  DROP_ORDER.forEach(function (k) { w[k] = w[k] / tot * 100; });
+  return w;
+}
+function chestPrize(key) { var w = chestOdds(key), r = Math.random() * 100, acc = 0; for (var i = DROP_ORDER.length - 1; i >= 0; i--) { acc += w[DROP_ORDER[i]]; if (r < acc) return DROP_ORDER[i]; } return 'gold'; }
+// a Blueprint of the rolled rarity; if you already hold every one of those, the nearest rarity that still has one
+function bpDrop(chest) {
+  var want = rollRarity(chest), order = ['common', 'rare', 'epic', 'legend', 'mystical', 'unob'], i = order.indexOf(want), tries = [want];
+  for (var d = 1; d < order.length; d++) { if (order[i - d]) tries.push(order[i - d]); if (order[i + d]) tries.push(order[i + d]); }
+  for (var k = 0; k < tries.length; k++) { var r = dropRelicBp(tries[k]); if (r) return r; }
+  return null;
+}
+function chestBonus(key, type) {
+  var A = CHEST_AMT[key] || CHEST_AMT.silver, out = { g: 0, s: 0, x: 0, gem: 0 };
+  var roll = function (a) { return a[0] + Math.floor(Math.random() * (a[1] - a[0] + 1)); };
   ensureIdle();
-  if (out.g) S.gold += out.g;
-  if (out.s) S.idle.silver += out.s;
-  if (out.x) addXp(out.x, 'T');
-  if (out.gem) { S.gems = (S.gems || 0) + out.gem; log('LEGENDARY: ' + out.gem + ' Gem' + (out.gem > 1 ? 's' : '') + ' in a chest'); }
+  if (type === 'gold') { out.g = roll(A.gold); S.gold += out.g; }
+  if (type === 'silver') { out.s = Math.round(roll(A.silver) * (1 + (buffs().silverDrop || 0))); S.idle.silver += out.s; }
+  if (type === 'xp') { out.x = Math.round(roll(A.xp) * mult()); addXp(out.x, 'T'); }
+  if (type === 'gem') { out.gem = roll(A.gem); S.gems = (S.gems || 0) + out.gem; log('LEGENDARY: ' + out.gem + ' Diamonds (Gems) in a chest'); }
   return out;
 }
 var chestBusy = false; // one chest at a time: a double tap or a sync can never open two at once
@@ -1776,33 +1805,31 @@ function openChest(cid) {
   var i = S.chests.map(function (c) { return c.id; }).indexOf(cid);
   if (i < 0 || spinning || chestBusy) return;
   var chest = S.chests[i]; undoSnap = null; chestBusy = true;
-  var key = chestKey(chest), L = CHEST_LOOT[key] || CHEST_LOOT.silver, res = {};
+  var key = chestKey(chest), type = chestPrize(key), res = {}, bp = null;
   S.chests.splice(i, 1);
   if (chest.kind === 'daily' && S.days[chest.date]) S.days[chest.date].opened = true; // so a sync can't bring a second chest for that day
-  if (Math.random() < Math.min(1, L.parts * (1 + buffs().luck))) {
+  if (type === 'bp') { bp = bpDrop(chest); if (!bp) type = 'parts'; }
+  S.bpDry = type === 'bp' ? 0 : Math.max(0, S.bpDry || 0) + 1;
+  if (type === 'parts') {
     var relic = rollRelic(rollRarity(chest));
-    var base = key === 'boss' ? 25 + Math.floor(Math.random() * 16) : 5 + Math.floor(Math.random() * 11);
-    var n = Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts)));
-    res = applyParts(relic, n);
+    var base = key === 'boss' ? 60 + Math.floor(Math.random() * 31) : 18 + Math.floor(Math.random() * 17);
+    res = applyParts(relic, Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts))));
   }
-  res.chest = chest;
-  if (Math.random() < (RBP_CHANCE[key] || 1 / 150) * (1 + buffs().luck)) res.bp = dropRelicBp(rollRarity(chest));
-  res.bonus = chestBonus(key);
+  res.chest = chest; res.type = type; res.bp = bp;
+  res.bonus = chestBonus(key, type);
   if (key === 'boss') { var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); res.gear = wmsg; log('Boss chest gear: ' + wmsg); }
-  var bn = res.bonus, bits = [];
-  if (res.relic) bits.push('+' + res.n + ' parts of ' + res.relic.name);
-  if (bn.g) bits.push('+' + bn.g + ' G'); if (bn.s) bits.push('+' + bn.s + ' silver'); if (bn.x) bits.push('+' + bn.x + ' XP'); if (bn.gem) bits.push('+' + bn.gem + ' Gems');
-  log('Opened a ' + chestLabel(chest).toLowerCase() + ': ' + bits.join(', '));
+  var bn = res.bonus, what = res.relic ? '+' + res.n + ' parts of ' + res.relic.name : bp ? 'the Blueprint of ' + bp.name : bn.g ? '+' + bn.g + ' G' : bn.s ? '+' + bn.s + ' silver' : bn.x ? '+' + bn.x + ' XP' : '+' + bn.gem + ' Diamonds';
+  log('Opened a ' + chestLabel(chest).toLowerCase() + ': ' + what);
   persist(); render(); chestIntro(res);
 }
 /* the chest shakes, bursts open, then the relic reel spins (if it held parts) or the loot pops straight out */
 function chestIntro(res) {
-  var after = function () { spinning = false; if (res.relic) showSpin(res); else showLoot(res); };
+  var after = function () { spinning = false; if (res.relic) showSpin(res); else { showLoot(res); if (res.bp || res.type === 'gem') bigReveal(res); } };
   if (reduced()) { after(); return; }
   var ov = $('#ov'); ov.hidden = false; spinning = true;
   ov.innerHTML = '<div class="ov-card chest-ov"><div class="chest-stage"><i class="rays"></i>' + chestSvg(res.chest, false, 'chest-spr shake') + '</div><div class="rar">LOOT INCOMING…</div><h2>' + esc(chestLabel(res.chest)) + '</h2><p class="sub chest-from">' + esc(chestFrom(res.chest)) + '</p></div>';
-  sfx('thud'); setTimeout(function () { tick(0.6); }, 250); setTimeout(function () { tick(0.75); }, 500); setTimeout(function () { tick(0.9); }, 750);
-  setTimeout(function () { var st = ov.querySelector('.chest-stage'); if (st) { st.classList.add('open'); st.innerHTML = '<i class="rays"></i>' + chestSvg(res.chest, true, 'chest-spr pop'); } sfx('creak'); setTimeout(function () { beep(2); }, 160); }, 950);
+  lootSfx('thud'); setTimeout(function () { tick(0.6); }, 250); setTimeout(function () { tick(0.75); }, 500); setTimeout(function () { tick(0.9); }, 750);
+  setTimeout(function () { var st = ov.querySelector('.chest-stage'); if (st) { st.classList.add('open'); st.innerHTML = '<i class="rays"></i>' + chestSvg(res.chest, true, 'chest-spr pop'); } lootSfx('creak'); setTimeout(function () { beep(2); }, 160); }, 950);
   setTimeout(after, 1700);
 }
 /* the loot as tiles that pop in one by one */
@@ -1813,14 +1840,14 @@ function lootTiles(res) {
   if (b.g) tile('gold', icon('coin'), '+' + b.g, 'Gold');
   if (b.s) tile('silver', silverIcon(), '+' + b.s, 'Silver');
   if (b.x) tile('xp', icon('scroll'), '+' + b.x, 'XP');
-  if (b.gem) tile('gem legend', icon('gem'), '+' + b.gem, b.gem > 1 ? 'Gems!' : 'Gem!');
-  if (res.bp) tile('bp legend', relicIcon(res.bp, 'ico'), 'Blueprint', esc(res.bp.name));
-  return '<div class="loot">' + t.join('') + '</div>';
+  if (b.gem) tile('gem legend', icon('gem'), '+' + b.gem, 'Diamonds!');
+  if (res.bp) tile('bp r-' + res.bp.rarity, bpArt(res.bp), 'Blueprint', esc(res.bp.name));
+  return '<div class="loot' + (t.length === 1 ? ' one' : '') + '">' + t.join('') + '</div>';
 }
 function lootNotes(res) {
   var notes = '';
   if (res.bp) notes += '<div class="note good bpnote">BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
-  if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">LEGENDARY! +' + res.bonus.gem + ' Gem' + (res.bonus.gem > 1 ? 's' : '') + '</div>';
+  if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">LEGENDARY! +' + res.bonus.gem + ' Diamonds (Gems)</div>';
   if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
   if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
   if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + RAR[res.relic.rarity].label + ' Scrap from overflow parts</div>';
@@ -1839,13 +1866,12 @@ function showLoot(res) {
   chestBusy = false;
   var ov = $('#ov'); ov.hidden = false;
   ov.innerHTML = '<div class="ov-card chest-ov"><div class="rar">' + esc(chestLabel(res.chest).toUpperCase()) + '</div><div class="chest-stage open still"><i class="rays"></i>' + chestSvg(res.chest, true, 'chest-spr') + '</div>' +
-    lootTiles(res) + '<p class="sub" style="font-size:12px;margin-top:8px">No relic parts in this one. Bigger chests hold parts more often.</p>' + lootNotes(res) + '<div class="acts">' + chestActs() + '</div></div>';
+    lootTiles(res) + '<p class="sub" style="font-size:12px;margin-top:8px">Every chest holds one prize. Bigger chests hold parts, Blueprints and Diamonds more often.</p>' + lootNotes(res) + '<div class="acts">' + chestActs() + '</div></div>';
   lootSound(res);
 }
 function lootSound(res) {
   var tl = document.querySelectorAll('#ov .loot-t'), n = tl.length;
-  Array.prototype.forEach.call(tl, function (el, k) { var c = el.classList, nm = c.contains('gold') ? 'coin' : c.contains('silver') ? 'silver' : c.contains('xp') ? 'xp' : c.contains('gem') ? 'gem' : null; setTimeout(function () { if (nm) sfx(nm); else tick(0.5); }, 180 + k * 160); });
-  if ((res.bonus && res.bonus.gem) || res.bp) setTimeout(function () { beep(3); }, 200 + n * 160);
+  Array.prototype.forEach.call(tl, function (el, k) { var c = el.classList, nm = c.contains('gold') ? 'coin' : c.contains('silver') ? 'silver' : c.contains('xp') ? 'xp' : c.contains('gem') ? 'gem' : null; setTimeout(function () { if (nm) lootSfx(nm); else tick(0.5); }, 180 + k * 160); });
 }
 function craft(id, n) {
   var r = RBY[id]; if (!r || r.rarity === 'trophy' || r.rarity === 'armor') return;
@@ -1971,9 +1997,9 @@ function beep(kind) {
     });
   } catch (e) {}
 }
-/* update 58: small loot sounds. coin = the classic two-note coin, silver = a lighter ting, xp = a rising blip,
+/* update 58: small loot sounds (update 59: renamed lootSfx, the arena's own sfx() further down had been hiding them). coin = the classic two-note coin, silver = a lighter ting, xp = a rising blip,
    gem = a sparkle run, creak = the lid opening, thud = the chest landing. All made from tiny waves, no sound files. */
-function sfx(name) {
+function lootSfx(name) {
   if (!S.sound) return;
   var a = audio(); if (!a) return;
   var V = { coin: [['square', [988, 1319], 0.06, 0.08]], silver: [['triangle', [1568, 2093], 0.05, 0.09]], xp: [['square', [523, 659, 784], 0.04, 0.05]],
@@ -2026,6 +2052,40 @@ function sampleRarity() {
 }
 function randRelic(rar) { return rand(RELICS.filter(function (r) { return r.rarity === rar; })); }
 function cardHtml(relic, rar, extra) { return '<div class="rc ' + rar + (extra || '') + '">' + relicIcon(relic, 'ico') + '<span>' + esc(relic.name) + '</span></div>'; }
+/* update 59: the big reveal for parts, Blueprints and Diamonds (Wave: "make it big, with coloured lights for the rarity").
+   Light rays and a glow in the rarity colour turn behind the prize, sparks fly out, a little fanfare plays
+   (longer for rarer finds). One tap anywhere and it's gone, showing the chest card underneath. */
+var RV_COL = { common: '--common', rare: '--rare', epic: '--epic', legend: '--legend', mystical: '--mystic', unob: '--unob', trophy: '--legend', gem: '--gemc' };
+var RV_NOTES = { common: 2, rare: 3, epic: 4, legend: 5, mystical: 6, unob: 7, trophy: 5, gem: 6 };
+function bpArt(r, cls) {
+  var scroll = gemOn() && GEM.bp ? gemSvg('bp', GEM.bp, 'bp-scroll') : icon('scroll', 'bp-scroll');
+  return '<span class="bpart' + (cls ? ' ' + cls : '') + '">' + scroll + (r ? '<span class="bp-badge r-' + r.rarity + '">' + relicIcon(r, 'ico') + '</span>' : '') + '</span>';
+}
+function bigReveal(res) {
+  var r = res.bp || res.relic, rar = res.bp || res.relic ? r.rarity : 'gem', old = document.getElementById('reveal');
+  if (old) old.remove();
+  var kind, art, title, line;
+  if (res.bp) { kind = 'BLUEPRINT FOUND!'; art = bpArt(res.bp, 'rv-bp'); title = res.bp.name; line = 'FINALLY! Now fill its parts and break its chains in the Armory.'; }
+  else if (res.relic) { kind = res.wasNew ? 'NEW RELIC DISCOVERED!' : res.completed ? 'ALL PARTS FOUND!' : 'RELIC PARTS'; art = relicIcon(res.relic, 'rv-ico'); title = res.relic.name; line = '+' + res.n + ' parts · ' + res.after + ' / ' + res.need; }
+  else { kind = 'DIAMONDS!'; art = icon('gem', 'rv-ico'); title = '+' + res.bonus.gem + ' Diamonds'; line = 'Spend them on skill upgrades. The rarest prize a chest can hold.'; }
+  var label = rar === 'gem' ? 'LEGENDARY' : (RAR[rar] ? RAR[rar].label : rar).toUpperCase(), sparks = '';
+  for (var k = 0; k < 14; k++) sparks += '<b style="--a:' + Math.round(k * 360 / 14 + Math.random() * 12) + 'deg;--d:' + (0.9 + Math.random() * 0.9).toFixed(2) + 's;--w:' + (k % 3) + '"></b>';
+  var el = document.createElement('div');
+  el.id = 'reveal'; el.className = 'reveal rv-' + rar; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', kind + ' ' + label + ' ' + title); el.tabIndex = 0;
+  el.style.setProperty('--rv', 'var(' + (RV_COL[rar] || '--legend') + ')');
+  el.innerHTML = '<i class="rv-rays"></i><i class="rv-glow"></i><i class="rv-sparks">' + sparks + '</i><div class="rv-body"><div class="rv-kind">' + kind + '</div><div class="rv-art">' + art + '</div>' +
+    '<div class="rv-rar">' + label + '</div><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (res.relic ? '<div class="pbar" style="--rr:var(--rv)"><i style="width:' + Math.round(res.after / res.need * 100) + '%"></i></div>' : '') + '<small>Tap anywhere to continue</small></div>';
+  var shut = function (e) { if (e && e.type === 'keydown' && !/Escape|Enter| /.test(e.key)) return; el.classList.add('out'); setTimeout(function () { el.remove(); }, 180); document.removeEventListener('keydown', shut); };
+  el.addEventListener('click', shut); document.addEventListener('keydown', shut);
+  document.body.appendChild(el); try { el.focus({ preventScroll: true }); } catch (e) {}
+  revealSound(rar);
+}
+function revealSound(rar) {
+  if (!S.sound) return; var n = RV_NOTES[rar] || 3, base = [392, 494, 587, 784, 988, 1175, 1568];
+  lootSfx(rar === 'gem' ? 'gem' : 'creak');
+  for (var i = 0; i < n; i++) tone(base[i], base[i], i === n - 1 ? 0.4 : 0.12, i % 2 ? 'triangle' : 'square', 0.035, 0.12 + i * 0.09);
+  if (n >= 5) setTimeout(function () { lootSfx('gem'); }, 200 + n * 90);
+}
 function showSpin(res) {
   var ov = $('#ov'); ov.hidden = false;
   var W = 50, total = 60, cards = [];
@@ -2053,8 +2113,7 @@ function showSpin(res) {
     $('#spinres').innerHTML = relicIcon(res.relic, 'big ico') + '<div class="rar" style="color:var(' + rr.v + ')">' + rr.label.toUpperCase() + '</div><h2>' + esc(res.relic.name) + '</h2>' +
       '<p><b>+' + res.n + ' parts</b> · ' + res.after + ' / ' + res.need + '</p><div class="pbar" style="--rr:var(' + rr.v + ')"><i style="width:' + pct + '%"></i></div>' + lootTiles(res) + lootNotes(res);
     $('#spinacts').innerHTML = chestActs();
-    lootSound(res);
-    beep(res.relic.rarity === 'common' ? 2 : 3);
+    if (dur) setTimeout(function () { bigReveal(res); }, 350); else bigReveal(res);
   }
   finishFn = finish;
   function frame(now) {
@@ -2107,6 +2166,8 @@ function silhouette(key, src, col) {
 /* update 24: HD sprites made from Wave's painted art (js/art_hd.js). Classic art stays as the fallback. */
 var HD = window.WQ_HD || null, HDIMG = {}, _blank = null;
 function hdOn() { return !!HD && !(S && S.classicArt); }
+// update 59: Wave's painted scorpion joins the HD foes (60x54 -> centred on the 64x64 foe canvas)
+if (HD && HD.foe && GEM && GEM.foe.scorpion && !HD.foe.scorpion) HD.foe.scorpion = { pal: GEM.foe.scorpion.pal, rows: Array(10).fill('.'.repeat(64)).concat(GEM.foe.scorpion.rows.map(function (r) { return '..' + r + '..'; })) };
 function blankSprite() { if (!_blank) { _blank = document.createElement('canvas'); _blank.width = 64; _blank.height = 64; } return _blank; }
 function hdKnightKey(L) {
   var lv = L >= 25 ? 'c25' : L >= 20 ? 'c20' : L >= 15 ? 'c15' : L >= 10 ? 'c10' : L >= 5 ? 'c5' : 'base';
@@ -4066,11 +4127,20 @@ function chestGrid() {
       '<b>' + esc(gp.label) + '</b><small>' + (arm ? 'Tap again to open it now' : gp.risky ? 'Grows with every quest today' : esc(chestFrom(c))) + '</small><span class="ch-go">' + (arm ? 'Open now' : 'Open') + '</span></button>';
   }).join('') + '</div>';
 }
+// update 59: "What's inside?" the odds of each prize for every chest kind, right now (luck included)
+function chestOddsBox() {
+  var kinds = ['wooden', 'silver', 'golden', 'level', 'chain', 'boss'], f = function (v) { return v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v.toFixed(2) + '%'; };
+  var head = '<tr><th></th>' + kinds.map(function (k) { return '<th>' + chestSvg(k, false, 'chest-spr') + '</th>'; }).join('') + '</tr>';
+  var rows = DROP_ORDER.map(function (d) { return '<tr class="od-' + d + '"><td>' + DROP_NAME[d] + '</td>' + kinds.map(function (k) { return '<td>' + f(chestOdds(k)[d]) + '</td>'; }).join('') + '</tr>'; }).join('');
+  var dry = S.bpDry || 0;
+  return '<details class="odds"><summary>What’s inside? Odds of each prize</summary><p class="sub">Every chest holds ONE prize. Boss chests also hold a weapon and armor.</p><div class="odds-wrap"><table>' + head + rows + '</table></div>' +
+    '<p class="sub">Blueprint guard: ' + (dry > BP_PITY ? 'it has been ' + dry + ' chests, so Blueprints are getting likelier with every chest.' : dry + ' / ' + BP_PITY + ' chests without a Blueprint. After ' + BP_PITY + ', every chest makes one likelier until it drops.') + '</p></details>';
+}
 function trayBody(k) {
   if (k === 'chest') {
     if (!S.chests.length) return '<h2>Chests</h2><div class="chest-empty">' + chestSvg('wooden', false, 'chest-spr dim') + '<p>No chests right now. Clear your day and one drops here. Guardians, bosses, level-ups and the login calendar drop them too.</p></div>';
     var t = todayStr(), dd = S.days[t], left = dd ? dd.board.length - dd.done.length : 0;
-    return '<h2>Chests <span class="ch-total">' + S.chests.length + '</span></h2><p class="sub" style="font-size:13px">Tap a chest to open one. The number is how many of that kind you have.' + (left && S.chests.some(chestRisky) ? ' Today’s daily chest still grows with every quest (' + left + ' left on the board), so it asks twice.' : '') + '</p>' + chestGrid();
+    return '<h2>Chests <span class="ch-total">' + S.chests.length + '</span></h2><p class="sub" style="font-size:13px">Tap a chest to open one. The number is how many of that kind you have.' + (left && S.chests.some(chestRisky) ? ' Today’s daily chest still grows with every quest (' + left + ' left on the board), so it asks twice.' : '') + '</p>' + chestGrid() + chestOddsBox();
   }
   if (k === 'login') { var ls = loginState(); return '<h2>Daily login reward</h2>' + loginGrid(ls) + (ls.ready ? '<p>Day ' + ls.day + ' of 7 is ready: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginclaim">Claim day ' + ls.day + '</button></div>' : '<p>Day ' + ls.day + ' claimed. Come back tomorrow for day ' + (ls.day % 7 + 1) + ': ' + esc(LOGIN[ls.day % 7][0]) + '.</p>'); }
   if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
@@ -4754,7 +4824,7 @@ function stonePanel() {
     (past ? '<div class="stone-pile">' + past + '</div>' : '') + '</section>';
 }
 var STONE_ROWS = ['................', '................', '.....oooooo.....', '...ooHHhhhhoo...', '..oHHhhhhhhhho..', '.oHhhhhhhhhhhdo.', '.oHhhhhXhhhhhdo.', 'oHhhhhXXXhhhhhdo', 'ohhhhhhXhhhhhddo', 'ohhhhhhXhhhhdddo', 'ohhhhhhhhhhddddo', '.odhhhhhhhdddddo', '.oddddddddddddo.', '..oooooooooooo..', '................', '................'];
-function stoneSvg() { return pixSvg('stone', STONE_ROWS, { o: '#0b0d14', H: '#d8d2c4', h: '#aaa294', d: '#7a7466', X: '#f2c14e' }, 'ico'); }
+function stoneSvg() { if (gemOn()) return gemSvg('i:stone', GEM.icon.stone, 'ico'); return pixSvg('stone', STONE_ROWS, { o: '#0b0d14', H: '#d8d2c4', h: '#aaa294', d: '#7a7466', X: '#f2c14e' }, 'ico'); }
 function stoneAct(act, b) {
   if (act === 'stone-add') {
     var tx = $('#stoneTxt'), th = $('#stoneThanks'), txt = tx ? tx.value.trim().slice(0, 240) : '', g = th ? th.value.trim().replace(/^for\s+/i, '').slice(0, 80) : '';
@@ -4972,7 +5042,7 @@ function questCard(q, i, day) {
   if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
   var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
   return '<article class="q r-' + rc + (done ? ' done' : '') + '" data-qid="' + esc(q.id) + '">' +
-    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.hz ? '<span class="chip hz" title="A brand-new skill or mindset">✨ New Horizon</span>' : '') + (q.ev ? (function () { var E = EVENTS.filter(function (e) { return e.id === q.ev; })[0]; return E ? '<span class="chip evc" title="Holiday event quest">' + icon(E.ic) + esc(E.name) + '</span>' : ''; })() : '') + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
+    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.hz ? '<span class="chip hz" title="A brand-new skill or mindset">✨ New Horizon</span>' : '') + (q.ev ? (function () { var E = EVENTS.filter(function (e) { return e.id === q.ev; })[0]; return E ? '<span class="chip evc" title="Holiday event quest">' + evIcon(E) + esc(E.name) + '</span>' : ''; })() : '') + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
     '<p class="q-text">' + esc(q.text) + '</p>' + (q.why ? '<p class="q-why">' + esc(q.why) + '</p>' : '') + extra +
     (micro && !done ? microHtml(q, day, P) : '') + (q.id === 'scripture' && !done ? verseHtml(swordNow) : '') +
     '<div class="q-foot"><span class="xp">+' + xp + ' XP</span>' +
@@ -5107,7 +5177,7 @@ function relicCard(r) {
   else if (trophy) h += '<div class="pnum">Boss trophy · complete</div>';
   else if (done && gate) h += '<div class="pnum">Owned</div>';
   else h += '<div class="pbar"><i style="width:' + pct + '%"></i></div><div class="pnum">' + Math.min(have, rr.need).toLocaleString() + ' / ' + rr.need.toLocaleString() + ' parts' + (done ? ' · complete' : '') + '</div>';
-  if (!done && gate && showName) h += '<div class="pnum bpline' + (hasRbp(r.id) ? ' got' : '') + '">📜 Blueprint: ' + (hasRbp(r.id) ? 'found ✓' : 'not found yet (super rare chest drop)') + '</div>';
+  if (!done && gate && showName) h += '<div class="pnum bpline' + (hasRbp(r.id) ? ' got' : '') + '">' + bpArt(hasRbp(r.id) ? r : null, 'mini') + 'Blueprint: ' + (hasRbp(r.id) ? 'found ✓' : 'not found yet (rare chest drop)') + '</div>';
   if (!done && full && gate) {
     var why = gateWhy(r.rarity).concat(hasRbp(r.id) ? [] : ['Find its Blueprint']), ok = !why.length && S.gold >= gate.g;
     h += '<button class="btn small chainbtn" data-act="relicbuy" data-id="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + icon('key') + ' Break the chains · ' + gate.g.toLocaleString() + ' G</button>' +
@@ -5302,6 +5372,7 @@ function viewSettings() {
     '<div class="bgm" role="group" aria-label="Background music">' + BGM.map(function (b) { return '<button class="btn small' + (bgmKey() === b[0] ? '' : ' ghost') + '" data-act="bgm" data-k="' + b[0] + '" aria-pressed="' + (bgmKey() === b[0]) + '">' + (bgmKey() === b[0] ? '♪ ' : '') + b[1] + '</button>'; }).join('') + '</div>' +
     '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
+    (GEM ? '<section class="panel"><div class="sec-head"><h2>Portrait</h2><span class="sub">Your face in the top bar</span></div><div class="row faces" style="margin-top:10px">' + FACES.map(function (f) { var on = (S.face || 'rune') === f[0]; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="face" data-k="' + f[0] + '" aria-pressed="' + on + '">' + (f[0] === 'helmet' ? icon('shield') : gemSvg('face:' + f[0], GEM.face[f[0]], 'ico face')) + f[1] + '</button>'; }).join('') + '</div></section>' : '') +
     '<section class="panel"><div class="sec-head"><h2>Mini-bosses</h2><span class="sub">' + (S.mbOff ? 'Off' : 'On: one blocks the end of every stage until you do its Urgent Quest') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="mbtoggle">' + (S.mbOff ? 'Turn mini-bosses on' : 'Turn mini-bosses off') + '</button></div></section>' +
 
     restorePanel() + safePanel(cloudPanel) + savePanel() +
@@ -5378,6 +5449,24 @@ var SPR = {'SHEEP_BODY':['....wwvww.....','..wwwvwwwwvw..','.wwvwwwwvwwwww','www
 /* pixel sprites (update 37, drawn from Wave's reference paintings) */
 var SHEEP_BODY = SPR.SHEEP_BODY, SHEEP_HEAD = SPR.SHEEP_HEAD, SHEP = SPR.SHEP, BOY = SPR.BOY, DAVID = SPR.DAVID, GOL = SPR.GOL;
 var SG_PAL = { w: '#f3eee0', v: '#fffdf6', s: '#cfc5ae', k: '#3f322c', n: '#5a463d', p: '#c49a8c', e: '#0d0d0d', h: '#6b4226', H: '#4e2f1a', f: '#e2b48c', F: '#c9966e', b: '#5a3620', r: '#b8323a', R: '#8e2229', g: '#d8cfbb' };
+/* update 59: Wave's painted sprites and backgrounds (Codixel). Each sprite is drawn once into a small canvas, then stamped. */
+var _gemPic = {}, _gemBg = {};
+function gemPic(key) {
+  if (_gemPic[key]) return _gemPic[key]; var sp = GEM && GEM.spr[key]; if (!sp) return null;
+  var c = document.createElement('canvas'); c.width = sp.rows[0].length; c.height = sp.rows.length; sgMap(c.getContext('2d'), sp.rows, 0, 0, false, sp.pal); return (_gemPic[key] = c);
+}
+function sgPic(g, key, x, y, w, h, flip) {
+  var c = gemOn() && gemPic(key); if (!c) return false;
+  if (flip) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(c, 0, 0, w, h); g.restore(); } else g.drawImage(c, x, y, w, h);
+  return true;
+}
+// a painted 320x240 backdrop, ready once its picture has loaded (the code-drawn one is used until then)
+function gemBg(k, extra) {
+  if (!gemOn() || !GEM.bg[k]) return null; var o = _gemBg[k];
+  if (!o) { o = _gemBg[k] = { img: new Image() }; o.img.src = GEM.bg[k]; }
+  if (o.c) return o.c; if (!o.img.complete || !o.img.naturalWidth) return null;
+  var c = document.createElement('canvas'); c.width = 320; c.height = 240; var g = c.getContext('2d'); g.drawImage(o.img, 0, 0); if (extra) extra(g); return (o.c = c);
+}
 var BOY_PAL = { c: '#efe6d0', q: '#a0703c', f: '#d9a47a', F: '#bf8a62', e: '#1a1a1a', t: '#e9dfc6', T: '#cbbd9c', b: '#7a4f28', d: '#6b4a2b' };
 var DAVID_PAL = { h: '#4a2c17', r: '#b8323a', f: '#d9a47a', F: '#bf8a62', e: '#1a1a1a', t: '#c9a46a', T: '#a8844f', s: '#6b4a2b', b: '#5a3a1e' };
 var GOL_PAL = { p: '#b8323a', y: '#c8963c', Y: '#ecc878', o: '#8a5f26', f: '#c98d63', e: '#111', k: '#2a1a10', a: '#b9853c', s: '#7d5520', r: '#8b2a26', b: '#5a1a18', l: '#c98d63', d: '#5a3a1e' };
@@ -5516,9 +5605,9 @@ function sgSheep(g, s, t) {
   g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x + 2, Math.round(s.y), 13, 2);
   var w = Math.floor(s.step * 2) % 2, legs = w ? [2, 5, 8, 11] : [3, 4, 9, 10];
   g.fillStyle = '#2f2622'; legs.forEach(function (lx) { g.fillRect(f ? x + 15 - lx : x + 1 + lx, y + 8, 1, 2); });
-  sgMap(g, SHEEP_BODY, f ? x + 3 : x, y, f);
+  if (!sgPic(g, 'SHEEP_BODY', f ? x + 3 : x, y - 1, 14, 9, f)) sgMap(g, SHEEP_BODY, f ? x + 3 : x, y, f);
   var hy = s.graze ? 4 : 0, hx = f ? x - 1 : x + 11;
-  sgMap(g, SHEEP_HEAD, hx, y + hy, f);
+  if (!sgPic(g, 'SHEEP_HEAD', f ? hx - 1 : hx, y + hy, 7, 6, f)) sgMap(g, SHEEP_HEAD, hx, y + hy, f);
   if (sgClickable(s) && !SG.cut) { g.fillStyle = 'rgba(255,224,102,' + (0.45 + 0.35 * Math.sin(t * 6)).toFixed(2) + ')'; g.fillRect(x + 2, Math.round(s.y) + 1, 13, 1); }
   if (s.picked && s.st !== 'carried') { g.fillStyle = '#ffd34d'; g.fillRect(Math.round(s.x) - 1, y - 6 + (Math.floor(t * 3) % 2), 3, 3); }
   if (s.bubT > 0 && s.bub) sgBubble(g, Math.round(s.x), y - 2, s.bub.length > 1 ? s.bub[0] : s.bub);
@@ -5533,6 +5622,7 @@ function sgShepherd(g, h, t) {
   g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + 2, Math.round(h.y) - 1, 11, 2);
   g.strokeStyle = 'rgba(232,192,80,.85)'; g.lineWidth = 1; g.beginPath(); g.arc(x + 7, y + 4, 6.5, 0, 6.3); g.stroke(); // halo
   if (h.carry) sgSheep(g, { x: h.x, y: y + 12, dir: h.dir, step: 0, graze: false, hop: 0 }, t); // across the shoulders, behind the head
+  if (sgPic(g, 'SHEP', x, y + 1, 14, 23, f)) return; // Wave's painting already holds the staff
   sgMap(g, SHEP, x, y, f);
   var w = Math.floor(h.step * 2) % 2; g.fillStyle = '#7a4f28'; g.fillRect(x + (moving && w ? 2 : 3), y + 23, 2, 1); g.fillRect(x + (moving && !w ? 10 : 9), y + 23, 2, 1);
   var sx = f ? x - 1 : x + 14; g.fillStyle = '#7a4f28'; g.fillRect(sx, y + 3, 1, 21); g.fillStyle = '#8d5e31'; g.fillRect(sx, y + 1, 1, 2); g.fillRect(f ? sx + 1 : sx - 1, y, 1, 1); g.fillRect(f ? sx + 2 : sx - 2, y + 1, 1, 2); g.fillRect(f ? sx + 1 : sx - 1, y + 3, 1, 1);
@@ -5558,11 +5648,11 @@ function sgDraw() {
   var cv = mgCanvas('sheep'); if (!cv) return false;
   var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   if (SG.cut && SG.cut.ph !== 'in' && SG.cut.ph !== 'back') { sgCut(g); return true; }
-  if (!SG.bg) SG.bg = sgBackground(); g.drawImage(SG.bg, 0, 0);
+  var bgc = gemBg('sheep') || SG.bg || (SG.bg = sgBackground()); g.drawImage(bgc, 0, 0);
   var list = SG.sheep.filter(function (s) { return s.st !== 'carried' && s.st !== 'gone'; }).map(function (s) { return { y: s.y, d: function () { sgSheep(g, s, SG.t); } }; });
   list.push({ y: SG.sh.y, d: function () { sgShepherd(g, SG.sh, SG.t); } });
   list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
-  var p = SG.pen; sgRail(g, p.l, p.b, p.r + 2);
+  var p = SG.pen; if (bgc !== SG.bg) g.drawImage(bgc, p.l - 6, p.b - 7, p.r - p.l + 14, 14, p.l - 6, p.b - 7, p.r - p.l + 14, 14); else sgRail(g, p.l, p.b, p.r + 2); // the front rail stays in front of the sheep
   SG.fx.forEach(function (e) { mgText(g, e.s, e.x, e.y, '#fff6b0', 8); });
   if (SG.cut) sgCut(g);
   return true;
@@ -5667,6 +5757,8 @@ function vnBackground() {
   g.fillStyle = '#4a3220'; for (i = 0; i < 7; i++) { var a = Math.PI * (0.05 + i * 0.15), l = 14 + rnd() * 12; for (var k = 0; k < l; k++) g.fillRect(VN.tx + Math.cos(a) * k * (i % 2 ? 1 : -1) | 0, 228 + Math.sin(a) * k * 0.25 | 0, 2, 2); }
   return c;
 }
+// the old root stock under the trunk, drawn onto Wave's painted vineyard too
+function vnRoots(g) { var seed = 77, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; g.fillStyle = '#4a3220'; for (var i = 0; i < 7; i++) { var a = Math.PI * (0.05 + i * 0.15), l = 14 + rnd() * 12; for (var k = 0; k < l; k++) g.fillRect(VN.tx + Math.cos(a) * k * (i % 2 ? 1 : -1) | 0, 228 + Math.sin(a) * k * 0.25 | 0, 2, 2); } }
 function vnLine(g, a, b, w, col) { var n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y))); g.fillStyle = col; for (var k = 0; k <= n; k++) g.fillRect(Math.round(a.x + (b.x - a.x) * k / n - w / 2), Math.round(a.y + (b.y - a.y) * k / n - w / 2), w, w); }
 function vnGrapes(g, x, y, r, dead) {
   x = Math.round(x); y = Math.round(y);
@@ -5703,7 +5795,7 @@ function vnTrunk(g) {
 }
 function vnDraw() {
   var cv = mgCanvas('vine'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-  if (!VN.bg) VN.bg = vnBackground(); g.drawImage(VN.bg, 0, 0);
+  g.drawImage(gemBg('vine', vnRoots) || VN.bg || (VN.bg = vnBackground()), 0, 0);
   if (!VN.br) VN.br = VN_SLOTS.map(function (s, i) { return i === 3 || i === 7 ? null : vnNew(i, true); });
   VN.t = VN.t || 0;
   vnTrunk(g);
@@ -5801,20 +5893,21 @@ function slRing(g, cx, cy, R) {
 }
 function slDraw() {
   var cv = mgCanvas('sling'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-  if (!SL.bg) SL.bg = slBackground(); g.drawImage(SL.bg, 0, 0);
+  g.drawImage(gemBg('sling') || SL.bg || (SL.bg = slBackground()), 0, 0);
   var gy = SL.gy || 104, sx = SL.shake > 0 ? Math.round(Math.sin(SL.t * 60) * 2) : 0, gh = GOL.length * 2;
   g.save(); g.translate(160 + sx, gy);
   if (SL.st === 'won') { g.rotate(-SL.fall * 1.45); }
   g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-18, -2, 36, 4);
   g.scale(2, 2);
+  if (!sgPic(g, 'GOL', -9, -28, 18, 28, false)) { // Wave's Goliath carries his own spear and shield
   g.fillStyle = '#7a5a32'; g.fillRect(-8, -31, 1, 28); g.fillStyle = '#d6d6d6'; g.fillRect(-9, -34, 3, 3); g.fillRect(-8, -35, 1, 1); // spear
   sgMap(g, GOL, -9, -28, false, GOL_PAL);
-  g.fillStyle = '#9a6a24'; g.beginPath(); g.arc(8, -14, 6, 0, 6.3); g.fill(); g.fillStyle = '#c8963c'; g.beginPath(); g.arc(8, -14, 5, 0, 6.3); g.fill(); g.fillStyle = '#ecc878'; g.fillRect(7, -15, 2, 2); g.fillRect(5, -18, 2, 1); // shield
+  g.fillStyle = '#9a6a24'; g.beginPath(); g.arc(8, -14, 6, 0, 6.3); g.fill(); g.fillStyle = '#c8963c'; g.beginPath(); g.arc(8, -14, 5, 0, 6.3); g.fill(); g.fillStyle = '#ecc878'; g.fillRect(7, -15, 2, 2); g.fillRect(5, -18, 2, 1); } // shield
   g.restore();
   if (SL.st === 'aim' || SL.st === 'ready') { var hx = 160 + sx, hy = gy - gh + 13; g.strokeStyle = 'rgba(255,224,102,' + (0.5 + 0.3 * Math.sin(SL.t * 5)).toFixed(2) + ')'; g.beginPath(); g.arc(hx, hy, 6, 0, 6.3); g.stroke(); g.fillStyle = '#ffe066'; g.fillRect(hx - 9, hy, 4, 1); g.fillRect(hx + 6, hy, 4, 1); g.fillRect(hx, hy - 9, 1, 4); g.fillRect(hx, hy + 6, 1, 4); }
   var spin = SL.st === 'aim' && !SL.stone, ang = SL.t * 14;
   g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(150, 235, 20, 3);
-  g.save(); g.translate(160, 236); g.scale(2, 2); sgMap(g, DAVID, -6, -15, false, DAVID_PAL); g.fillStyle = '#5a3a1e';
+  g.save(); g.translate(160, 236); g.scale(2, 2); if (!sgPic(g, 'DAVID', -6, -15, 12, 15, false)) sgMap(g, DAVID, -6, -15, false, DAVID_PAL); g.fillStyle = '#5a3a1e';
   if (spin) { g.fillRect(4, -9, 1, 3); g.fillRect(4 + Math.round(Math.cos(ang) * 5), -12 + Math.round(Math.sin(ang) * 2.5), 2, 2); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(4 + Math.round(Math.cos(ang - 0.6) * 5), -12 + Math.round(Math.sin(ang - 0.6) * 2.5), 1, 1); }
   g.restore();
   if (SL.stone) { var s = SL.stone, t = s.t, tx = s.q === 2 ? 160 : s.q === 1 ? 176 : 160 + s.side * 50, ty = s.q === 2 ? gy - gh + 13 : s.q === 1 ? gy - 30 : gy - 40, x0 = 170, y0 = 210; var x = x0 + (tx - x0) * t, y = y0 + (ty - y0) * t - Math.sin(t * Math.PI) * 26; g.fillStyle = '#8f8a84'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); g.fillStyle = '#c9c4bd'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); }
@@ -6018,7 +6111,10 @@ function navDot(k) {
   } catch (e) {}
   return false;
 }
-function profFace() { try { var A = ensureArmor(); if (A.eq.helmet) return armorIcon(A.eq.helmet, 'ico'); } catch (e) {} return icon('shield'); }
+// update 59: Wave's own portrait in the top bar (Rune Knight by default; Silver Knight or the equipped helmet in Settings)
+var FACES = [['rune', 'Rune Knight'], ['silver', 'Silver Knight'], ['helmet', 'My helmet']];
+function faceKey() { var f = S.face || 'rune'; return f !== 'helmet' && !(gemOn() && GEM.face[f]) ? 'helmet' : f; }
+function profFace() { var f = faceKey(); if (f !== 'helmet') return gemSvg('face:' + f, GEM.face[f], 'ico face'); try { var A = ensureArmor(); if (A.eq.helmet) return armorIcon(A.eq.helmet, 'ico'); } catch (e) {} return icon('shield'); }
 function backBar(href, label, title) { return '<div class="backbar"><a class="backb" href="' + href + '">‹ ' + esc(label) + '</a><b>' + esc(title) + '</b></div>'; }
 
 /* the camp scene, drawn in code (320 x 220), one painting per time of day */
@@ -6190,7 +6286,7 @@ function viewCamp() {
 function eventBanner() {
   var ev = eventOn(); if (!ev) return '';
   var left = eventLeft(ev), done = ((S.days[todayStr()] || {}).done || []).some(function (id) { return /^ev-/.test(id); });
-  return '<a class="ev-banner" href="#today">' + icon(ev.ic) + '<span><b>' + esc(ev.name) + '</b><small>' + (done ? 'Today’s event quest is done. ' : 'An event quest is on your Daily board. ') + (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Last day') + ' · “' + esc(ev.verse[1]) + '” ' + esc(ev.verse[0]) + '</small></span></a>';
+  return '<a class="ev-banner" href="#today">' + evIcon(ev) + '<span><b>' + esc(ev.name) + '</b><small>' + (done ? 'Today’s event quest is done. ' : 'An event quest is on your Daily board. ') + (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Last day') + ' · “' + esc(ev.verse[1]) + '” ' + esc(ev.verse[0]) + '</small></span></a>';
 }
 function viewQuestHub() {
   var t = todayStr(), day = ensureDay(t), left = day.board.length - day.done.length, b = ensureBoss(), boss = bossOf(b), bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length, wl = walkLeft(), m = mult();
@@ -6745,6 +6841,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); S.resetAt = Math.max(S.resetAt || 0, Date.now()); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
   else if (act === 'mbtoggle') { S.mbOff = !S.mbOff; if (S.mbOff && isMB()) { S.idle.mbAt = null; S.idle.mbDown = false; S.idle.stage++; S.idle.kills = 0; spawnEnemy(); } persist(); render(); toast(S.mbOff ? 'Mini-bosses are off.' : 'Mini-bosses are back on.'); }
+  else if (act === 'face') { S.face = b.getAttribute('data-k'); persist(); render(); }
   else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }
   else if (act === 'bgm') { S.bgm = b.getAttribute('data-k'); persist(); musicStop(); MUS.step = 0; if (S.musicOn) musicStart(); else { S.musicOn = true; musicStart(); } render(); }
   else if (act === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) musicStart(); else musicStop(); persist(); render(); }
