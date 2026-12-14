@@ -830,7 +830,7 @@ function setBase(t) { syncBase = t || 0; try { localStorage.setItem(LS + '-base'
 var LSY = LS + '-synced', LSP = LS + '-sending';
 function readJ(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 function setSynced(o) { try { localStorage.setItem(LSY, JSON.stringify(o)); } catch (e) {} setBase(o && o.savedAt); }
-function clean(o) { var c = Object.assign({}, o); delete c.savedAt; delete c.wid; return c; }
+function clean(o) { var c = Object.assign({}, o); delete c.savedAt; delete c.wid; delete c.rev; delete c.hist; return c; }
 function sameSave(a, b) { return WQ_SYNC.same(clean(a), clean(b)); }
 // a name for this device, so the cloud copy says who wrote it, and so only one device's Knight fights at a time
 var DEV = (function () { try { var d = localStorage.getItem(LS + '-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(LS + '-dev', d); } return d; } catch (e) { return 'dev'; } })();
@@ -838,17 +838,41 @@ var DEV = (function () { try { var d = localStorage.getItem(LS + '-dev'); if (!d
 function combine(r, local) {
   local = local || JSON.parse(JSON.stringify(S));
   var base = readJ(LSY), pend = readJ(LSP);
-  // a save this device sent that landed in the cloud after we stopped waiting (app closed, slow network): it is our base now
-  if (pend && r.wid && r.wid === pend.wid) { base = pend; setSynced(pend); try { localStorage.removeItem(LSP); } catch (e) {} }
+  // a save this device sent that landed in the cloud after we stopped waiting (app closed, slow network).
+  // update 57: the base is what this device SENT, not the merged copy it wrote: that copy also held the other device's
+  // changes, which this device never got on screen, so using it as the base made them look "removed" here (a lost Reed).
+  if (pend) {
+    var landed = pend.sent && (r.wid === pend.wid || (r.hist || []).indexOf(pend.wid) >= 0);
+    if (landed) { base = pend.sent; setSynced(pend.sent); }
+    if (landed || !pend.sent || (r.rev || 0) >= (pend.rev || 0)) { try { localStorage.removeItem(LSP); } catch (e) {} } // landed, or never will
+  }
   if (base && (base.resetAt || 0) !== (r.resetAt || 0)) base = null;
   // a brand-new device with no progress simply takes the cloud save
   if (!((local.xp || 0) > 0) && (local.resetAt || 0) <= (r.resetAt || 0)) return JSON.parse(JSON.stringify(r));
   return WQ_SYNC.merge(base, local, r, base ? null : { prefer: remoteWins(r, local) ? 'r' : 'l' });
 }
+/* update 57: one-time repair of the Gold the sync bug multiplied (Wave's iPad showed 23,297,970 G at level 5).
+   Only for a save that is still early (below level 20) and holds over a million Gold, which no real play there can earn.
+   A copy of the save from before goes to localStorage first. resetAt makes this fixed copy win on every device
+   (the same way loading a backup does), so the other device can't add its old millions back in. */
+function repairGold() {
+  if (!S || S.goldFix || !(S.gold > 1e6) || levelInfo(S.xp).level >= 20) return false;
+  try { localStorage.setItem(LS + '-pre57', JSON.stringify(S)); } catch (e) {}
+  var was = S.gold;
+  S.gold = 5000; S.goldFix = 1; S.resetAt = Date.now();
+  if (!S.weapons.own.w15) S.weapons.own.w15 = 1; // and the Measuring Reed the bug took comes back
+  log('Sync repair: Gold set from ' + was + ' to 5000 G (a sync bug had multiplied it)');
+  sendMail('goldfix57', 'The Gold flood is over', 'A sync bug between your PC and iPad counted Gold twice every time a device woke up, so it grew to ' + was + ' G. ' +
+    'It is fixed now. Your Gold was set to 5,000 G (about what you had before it ran away), and Ezekiel’s Measuring Reed is back in your Armory. ' +
+    'Nothing else was touched: your XP, quests, levels and gear are as they were. "A false balance is an abomination to the LORD, but a just weight is his delight." (Proverbs 11:1)');
+  persist();
+  return true;
+}
 /* put a merged save on screen (only if it differs from what is there) */
 function takeMerged(m, quiet) {
   if (WQ_SYNC.same(m, S)) return false;
   S = hydrate(m); undoSnap = null; // an Undo from before the sync would also undo the other device's progress
+  repairGold();
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   render();
   if (!quiet) toast('Synced from your other device', false);
@@ -885,7 +909,11 @@ function flush() {
   function build(r) {
     var out = r ? combine(r, JSON.parse(JSON.stringify(sent))) : JSON.parse(JSON.stringify(sent));
     out.savedAt = Date.now(); out.wid = DEV + ':' + out.savedAt;
-    try { localStorage.setItem(LSP, JSON.stringify(out)); } catch (e) {}
+    // update 57: every cloud write gets the next number (rev) and remembers the last 30 writers (hist),
+    // so an old copy can be spotted and a device can tell whether its last save landed after it was closed
+    out.rev = ((r && r.rev) || 0) + 1; out.hist = ((r && r.hist) || []).concat(out.wid).slice(-30);
+    var sentBase = JSON.parse(JSON.stringify(sent)); delete sentBase.wid;
+    try { localStorage.setItem(LSP, JSON.stringify({ wid: out.wid, rev: out.rev, sent: sentBase })); } catch (e) {}
     return out;
   }
   var job = remote.update ? withTimeout(remote.update(build), 15000) : withTimeout(remote.get(), 8000).then(function (snap) {
@@ -901,7 +929,10 @@ function flush() {
     if (!sameSave(out, sent)) takeMerged(WQ_SYNC.merge(sent, JSON.parse(JSON.stringify(S)), out, { prefer: 'l' }), false);
     if (editGen !== gen) dirty = true;
   }).catch(function () { syncState = 'local'; dirty = true; retryLater(); }).then(function () {
-    saving = false; paintSync(); if (dirty && syncState === 'cloud') flush();
+    saving = false; paintSync();
+    // a cloud copy that arrived while we were saving waits until now (update 57), so it is never counted twice
+    var q = queuedRemote; queuedRemote = null; if (q) adoptRemote(q.r, q.quiet, q.first);
+    if (dirty && syncState === 'cloud' && !saving) flush();
   });
 }
 window.addEventListener('online', function () { if (!remote) retryAttach(); else if (dirty) flush(); else pullRemote(); });
@@ -968,11 +999,16 @@ function cloudPanel() {
 }
 
 // Live sync between devices (update 54): merge in whatever another device wrote, keeping this device's changes too.
-var unlisten = null;
+var unlisten = null, queuedRemote = null;
+/* update 57 (Wave's 23 million Gold): a cloud copy that arrives WHILE this device is saving must wait. The save already
+   reads the cloud and folds it in; taking the same copy in on screen at the same moment counted the other device's
+   Gold (and Reed upgrades) twice. It happened on every wake-up (the Knight moving over + the cloud download), so it doubled. */
 function adoptRemote(r, quiet, first) {
   if (!r || r.v !== 1) return false;
+  if (saving) { if (!queuedRemote || (r.rev || 0) >= (queuedRemote.r.rev || 0)) queuedRemote = { r: r, quiet: quiet, first: first }; return false; }
   var base = readJ(LSY);
   if (!first && base && r.wid && r.wid === base.wid) return false; // already have it (or it is our own save coming back)
+  if (base && r.rev != null && base.rev != null && r.rev < base.rev) return false; // an older copy than the one we already merged: ignore it
   if (spinning) { setTimeout(function () { adoptRemote(r, quiet, first); }, 1200); return false; }
   var m = combine(r);
   setSynced(r);
@@ -1672,7 +1708,7 @@ function tick(s) {
 var toastTimer = null;
 function toast(msg, withUndo) {
   var el = $('#toast');
-  el.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (withUndo && undoSnap ? '<button data-act="undo">Undo</button>' : '') + '</div>';
+  el.innerHTML = '<div class="toast" data-act="toastx" title="Tap to close"><span>' + esc(msg) + '</span>' + (withUndo && undoSnap ? '<button data-act="undo">Undo</button>' : '') + '</div>';
   clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.innerHTML = ''; }, 7000);
 }
 function showText(h, p) {
@@ -3739,6 +3775,24 @@ function showTray(k) {
 
 /* update 52: the battle loadout under the arena. Weapon in a big frame, five armor slots, three relic orbs and the numbers that matter. */
 var SLOT_PAL = { o: '#2a2f45', '2': '#3b4260', '3': '#4a5275', '4': '#5c668c', '5': '#6c77a0', k: '#3b4260' };
+/* update 57: an empty armor slot shows the painted (HD) common piece as a cool blue-grey "ghost", in the same style as real gear.
+   Classic art (Status > Art style) keeps the old code-drawn outline. */
+var ghostPals = {};
+function slotIcon(sl) {
+  var a = hdOn() && HD.armor && HD.armor[sl + ':F:common'];
+  if (!a) return pixSvg('slot:' + sl, ARMOR_ICONS[sl], SLOT_PAL, 'ico');
+  if (!ghostPals[sl]) {
+    var gp = {};
+    Object.keys(a.pal).forEach(function (k) {
+      var h = a.pal[k], v = (parseInt(h.slice(1, 3), 16) * 0.3 + parseInt(h.slice(3, 5), 16) * 0.59 + parseInt(h.slice(5, 7), 16) * 0.11) / 255;
+      if (k === 'o') { gp[k] = '#1b1f2e'; return; }
+      var t = 0.25 + 0.55 * v; // shade -> blue-grey, kept dim so it reads as "empty"
+      gp[k] = 'rgb(' + Math.round(70 * t + 30) + ',' + Math.round(80 * t + 34) + ',' + Math.round(118 * t + 48) + ')';
+    });
+    ghostPals[sl] = gp;
+  }
+  return pixSvg('slotg:' + sl, a.rows, ghostPals[sl], 'ico');
+}
 function gearPanel() {
   if (!S.weapons || !WBY[S.weapons.eq]) return '';
   var A = ensureArmor(), w = WBY[S.weapons.eq], wl = weaponLv(w.id), t = WTIER[w.tier], b = buffs(), sc = setCounts(), best = null;
@@ -3749,7 +3803,7 @@ function gearPanel() {
   var armor = ASLOTS.map(function (sl) {
     var id = A.eq[sl], on = id && A.own[id], wr = on ? wearOf(id) : 0, col = on ? WTIER[aRar(id)].col : 'var(--line)';
     return '<button class="lo-a' + (on ? '' : ' empty') + (on && awakeOf(id) ? ' awake' : '') + '" style="--wt:' + col + '" data-act="gotoarm" data-t="a" data-s="' + sl + '" title="' + (on ? esc(aName(id)) : 'No ' + ANOUN[sl] + ': tap to choose') + '" aria-label="' + ASLOT_LABEL[sl] + ': ' + (on ? esc(aName(id)) : 'empty') + '">' +
-      (on ? armorIcon(id, 'ico') : pixSvg('slot:' + sl, ARMOR_ICONS[sl], SLOT_PAL, 'ico')) + (on && A.own[id] > 1 ? '<span class="bt-n">+' + (A.own[id] - 1) + '</span>' : '') + (wr ? '<i class="dn">' + wr + '</i>' : '') + '<small>' + (sl === 'breastplate' ? 'Chest' : ANOUN[sl]) + '</small></button>';
+      (on ? armorIcon(id, 'ico') : slotIcon(sl)) + (on && A.own[id] > 1 ? '<span class="bt-n">+' + (A.own[id] - 1) + '</span>' : '') + (wr ? '<i class="dn">' + wr + '</i>' : '') + '<small>' + (sl === 'breastplate' ? 'Chest' : ANOUN[sl]) + '</small></button>';
   }).join('');
   var relics = [0, 1, 2].map(function (i) {
     var id = S.equip[i], r = id && RBY[id];
@@ -6200,6 +6254,7 @@ document.addEventListener('click', function (e) {
     if (empty >= 0) equip(empty, rid); else showRelicSlotChoice(rid);
   }
   else if (act === 'equip') equip(+b.getAttribute('data-slot'), b.getAttribute('data-id') || null);
+  else if (act === 'toastx') { clearTimeout(toastTimer); $('#toast').innerHTML = ''; } // update 57: tap a notice to close it
   else if (act === 'undo') { if (undoSnap) { var snap = JSON.parse(undoSnap); snap.ver = 2; S = hydrate(snap); undoSnap = null; persist(); render(); $('#toast').innerHTML = ''; } }
   else if (act === 'closeov') { if (spinning && finishFn) finishFn(); closeOv(); render(); }
   else if (act === 'debrief') {
@@ -6328,6 +6383,7 @@ document.addEventListener('visibilitychange', function () {
 if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled())) holdForCloud(12000);
 settle();
 if (justMigrated) persist();
+repairGold();
 claimKnight();
 render();
 welcome();

@@ -278,8 +278,9 @@ input[type=text], select { font: inherit; font-size: 15px; font-weight: 500; let
 .res .note { font-weight: 700; font-size: 13px; }
 .res .note.good { color: var(--good); }
 
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: grid; gap: 8px; width: min(440px, calc(100% - 32px)); }
-.toast { background: var(--ink); color: var(--bg); border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--shadow); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; }
+/* update 56: notices float ABOVE the bottom bar (they used to cover its buttons), let taps pass around them, and close when tapped */
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30; pointer-events: none; display: grid; gap: 8px; width: min(440px, calc(100% - 32px)); }
+.toast { pointer-events: auto; cursor: pointer; background: var(--ink); color: var(--bg); border: 2px solid var(--line); box-shadow: 3px 3px 0 var(--shadow); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 14px; }
 .toast button { background: var(--accent); color: var(--on-accent); border: 2px solid var(--bg); padding: 3px 9px; font-weight: 700; font-size: 12px; text-transform: uppercase; }
 .empty { color: var(--muted); font-size: 14px; }
 

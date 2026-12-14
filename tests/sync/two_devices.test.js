@@ -19,7 +19,7 @@ const peek = (d) => d.run(() => { const T = window.__T, S = T.S(), day = S.days[
 const freezeIdle = (d) => d.run(() => { const S = window.__T.S(); window.__T.ensureIdle(); S.knight = S.knight || {}; S.knight.down = true; window.__T.persist(); });
 
 async function freshPair(w, opts) {
-  const cloud = new Cloud();
+  const cloud = new Cloud(opts && opts.lag);
   const pc = await w.make(cloud, 'PC').open();
   await pc.run((frozen) => {
     const T = window.__T, S = T.S(); T.ensureIdle();
@@ -221,9 +221,55 @@ const SCENARIOS = [
     }
   },
   {
+    name: 'Slow network: waking a device while the other one keeps playing (Gold must never multiply)',
+    async run(w) {
+      // update 57: Wave's iPad showed 23,297,970 G. On wake-up the "Knight moves here" save and the cloud download
+      // ran at the same time over a slow network, and the other device's Gold change was counted twice, every wake.
+      const { pc, ipad } = await freshPair(w, { frozen: true, lag: 350 });
+      const r0 = await reedLv(pc), g0 = (await peek(pc)).gold;
+      let earned = 0, spent = 0, ups = 0;
+      for (let i = 0; i < 6; i++) {
+        const [me, other] = i % 2 ? [pc, ipad] : [ipad, pc];
+        await me.hide();
+        const g1 = (await peek(other)).gold; await quest(other); earned += (await peek(other)).gold - g1;
+        const r = await other.run(() => { const T = window.__T, S = T.S(), g = S.gold, l = T.weaponLv('w15'); T.upWeapon('w15'); return [T.weaponLv('w15') - l, g - S.gold]; });
+        ups += r[0]; spent += r[1];
+        await other.settle(2500);
+        await me.show(); await me.settle(3000);           // wake: claim the Knight + fetch the cloud, both at once
+      }
+      await syncAll(pc, ipad); await pc.settle(1500); await ipad.settle(1500);
+      const a = await peek(pc), b = await peek(ipad), want = g0 + earned - spent;
+      return [
+        ['Gold adds up exactly after 6 slow wake-ups', a.gold === want && b.gold === want, `PC ${a.gold} G, iPad ${b.gold} G, expected ${want} G`],
+        ['Reed kept and every upgrade counted once', a.reed === Math.min(10, r0 + ups) && b.reed === a.reed, `PC +${a.reed - 1}, iPad +${b.reed - 1}, expected +${Math.min(10, r0 + ups) - 1}`],
+        ['Both devices match', same(a, b, ['reed', 'xp', 'gold', 'done', 'silver']), '']
+      ];
+    }
+  },
+  {
+    name: 'Slow network: the PC is closed while its save is still on the way (other device\'s Reed must stay)',
+    async run(w) {
+      const { pc, ipad } = await freshPair(w, { frozen: true, lag: 400 });
+      const r0 = await reedLv(pc), g0 = (await peek(pc)).gold;
+      const a1 = await ipad.run(() => { const T = window.__T, S = T.S(), g = S.gold; T.upWeapon('w15'); return g - S.gold; });
+      await ipad.settle(2500); await pc.settle(1500);       // the PC has the iPad's Reed upgrade on screen now
+      const b1 = await pc.run(() => { const T = window.__T, S = T.S(), g = S.gold; T.upWeapon('w15'); return g - S.gold; });
+      const a2 = await ipad.run(() => { const T = window.__T, S = T.S(), g = S.gold; T.upWeapon('w15'); return g - S.gold; }); // the iPad upgrades again at the same time
+      await pc.settle(900); await pc.kill();                // the PC's save is mid-flight when the tab is closed
+      await ipad.settle(2500);
+      await pc.open(); await syncAll(pc, ipad);
+      const a = await peek(pc), b = await peek(ipad);
+      return [
+        ['All 3 Reed upgrades kept', a.reed === r0 + 3 && b.reed === r0 + 3, `PC +${a.reed - 1}, iPad +${b.reed - 1}, expected +${r0 + 2}`],
+        ['Both devices match', same(a, b, ['reed', 'gold', 'xp']), `PC ${a.gold} G, iPad ${b.gold} G`],
+        ['Gold went down by exactly the 3 upgrade costs', a.gold === g0 - a1 - b1 - a2, `${g0} G -> ${a.gold} G, expected ${g0 - a1 - b1 - a2} G`]
+      ];
+    }
+  },
+  {
     name: 'Random mix: rounds of PC + iPad play in random order (offline, closed, asleep)',
     async run(w) {
-      const { pc, ipad } = await freshPair(w, { frozen: true });
+      const { pc, ipad } = await freshPair(w, { frozen: true, lag: +(process.env.LAG || 0) });
       const devs = [pc, ipad];
       const r0 = await reedLv(pc), g0 = (await peek(pc)).gold, sh0 = (await peek(pc)).shields;
       let ups = 0, quests = new Set(), spent = 0, earned = 0, shields = 0, seed = +(process.env.SEED || 7);
