@@ -21,7 +21,8 @@ var WQ_SYNC = (function () {
   var CAPPED = { 'weapons.own.*': 10, 'armor.own.*': 10, 'skills.*': 5 };
   // lists where each item is a thing that was added (quests done, log lines): keep additions from both sides
   var UNION = ['days.*.done', 'days.*.skipped', 'bounty.done', 'quotes.fav', 'quotes.seen', 'log', 'proof', 'fleeLog', 'store.dep',
-    'valveLog', 'gateMine', 'urgent.log', 'store.barns'];
+    'valveLog', 'gateMine', 'urgent.log', 'store.barns',
+    'prayers.[].days', 'prayers.[].ck']; // update 56: days you prayed for someone, days you checked in on them
   var NEWEST_FIRST = { log: 40, proof: 80 }; // these lists add new lines at the top and keep only so many
   // small groups that only make sense together: the most recently saved copy wins the whole group
   var WHOLE = ['equip', 'knight', 'vol', 'urge', 'debrief', 'valve', 'days.*.board', 'study.q', 'study.a', 'login', 'scrip', 'mini'];
@@ -79,7 +80,7 @@ var WQ_SYNC = (function () {
       var cap = null; for (var c in CAPPED) if (match([c], p)) cap = CAPPED[c];
       if ((match(DELTA, p) || cap) && ctx.hasBase && typeof b === 'number') {
         var v = b + (l - b) + (r - b);
-        if (cap) v = Math.max(Math.min(l, r), Math.min(cap, v)); // update 56: a level never ends up lower than BOTH devices show (no lost Reed)
+        if (cap) v = Math.max(Math.min(l, r), Math.min(cap, v)); // update 57: a level never ends up lower than BOTH devices show (no lost Reed)
         v = Math.round(v * 1e6) / 1e6;
         return Math.max(0, v);
       }

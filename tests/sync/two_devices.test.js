@@ -223,7 +223,7 @@ const SCENARIOS = [
   {
     name: 'Slow network: waking a device while the other one keeps playing (Gold must never multiply)',
     async run(w) {
-      // update 56: Wave's iPad showed 23,297,970 G. On wake-up the "Knight moves here" save and the cloud download
+      // update 57: Wave's iPad showed 23,297,970 G. On wake-up the "Knight moves here" save and the cloud download
       // ran at the same time over a slow network, and the other device's Gold change was counted twice, every wake.
       const { pc, ipad } = await freshPair(w, { frozen: true, lag: 350 });
       const r0 = await reedLv(pc), g0 = (await peek(pc)).gold;
