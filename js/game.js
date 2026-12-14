@@ -57,7 +57,8 @@ var SHAPES = {
   run: ['....##..', '....##..', '..####..', '.#.##.#.', '...##...', '..#..#..', '.#....#.', '#.....#.'],
   scroll: ['.######.', '#......#', '.#.##.#.', '.#....#.', '.#.##.#.', '.#....#.', '#......#', '.######.'],
   bag: ['..####..', '.#....#.', '########', '#......#', '#.####.#', '#......#', '#......#', '########'],
-  home: ['...##...', '..####..', '.######.', '########', '.#....#.', '.#.##.#.', '.#.##.#.', '.######.']
+  home: ['...##...', '..####..', '.######.', '########', '.#....#.', '.#.##.#.', '.#.##.#.', '.######.'],
+  pray: ['...##...', '..####..', '..####..', '..####..', '..####..', '.##..##.', '##....##', '##....##']
 };
 var _icoCache = {};
 function iconCells(shape) {
@@ -770,6 +771,7 @@ function hydrate(obj) {
   if (!Array.isArray(s.mail)) s.mail = [];
   if (!s.quotes || !Array.isArray(s.quotes.seen)) s.quotes = { seen: [], fav: [] }; if (!Array.isArray(s.quotes.fav)) s.quotes.fav = [];
   if (!Array.isArray(s.fleeLog)) s.fleeLog = [];
+  if (!Array.isArray(s.prayers)) s.prayers = []; // update 56: the Prayer List (people and what they are going through)
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
@@ -3666,6 +3668,8 @@ var FAME = [
   ['w50', 'Fisher of Men', 'Finish 50 Water Walks', function () { return [(S.walk && S.walk.total) || 0, 50]; }],
   ['f10', 'Stood Firm', 'Win 10 Flee! fights', function () { return [S.fleeWins || 0, 10]; }],
   ['f100', 'Whole Armor of God', 'Win 100 Flee! fights', function () { return [S.fleeWins || 0, 100]; }],
+  ['p50', 'Intercessor', 'Pray for someone 50 times', function () { return [prayCount(), 50]; }],
+  ['p10a', 'He Heard Me', 'Record 10 answered prayers', function () { return [(S.prayers || []).filter(function (p) { return p.ans; }).length, 10]; }],
   ['x1', 'Treasure in Heaven', 'Complete a relic', function () { return [RELICS.filter(function (r) { return isComplete(r.id); }).length, 1]; }],
   ['x10', 'Ark of Treasures', 'Complete 10 relics', function () { return [RELICS.filter(function (r) { return isComplete(r.id); }).length, 10]; }],
   ['m2', 'Through the Red Sea', 'Reach World 2', function () { return [worldN(), 2]; }],
@@ -4481,7 +4485,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'bench', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail', 'store', 'fame'].indexOf(h) >= 0 ? h : 'camp'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'bench', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'pray', 'valve', 'scroll', 'mail', 'store', 'fame'].indexOf(h) >= 0 ? h : 'camp'; if (h === 'flee') { tab = 'pray'; prayTab = 'flee'; try { history.replaceState(null, '', '#pray'); } catch (e) {} } }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -5564,7 +5568,7 @@ function drawUrgFoe() { var cv = document.getElementById('urgCv'); if (!cv || !i
    - Journey: the idle battle, the stage strip, your gear and the World Map.
    - Profile (tap your face): Status and Settings. */
 var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave', 'urgent', 'bench'];
-var APP_TABS = ['study', 'flee', 'valve', 'scroll', 'mail', 'games'];
+var APP_TABS = ['study', 'pray', 'flee', 'valve', 'scroll', 'mail', 'games'];
 var NAV = [['camp', 'flame', 'Camp'], ['quests', 'book', 'Quests'], ['journey', 'sword', 'Journey'], ['relics', 'shield', 'Armory'], ['shop', 'coin', 'Market']];
 function navOf(t) { return QUEST_TABS.indexOf(t) >= 0 ? 'quests' : t === 'journey' || t === 'relics' || t === 'shop' ? t : t === 'stats' || t === 'settings' ? '' : 'camp'; }
 function navDot(k) {
@@ -5710,11 +5714,11 @@ function paintCampCode(cv) {
 }
 // [tab or action, label, left %, top %]
 // update 52: banner spots on the painted camp (320 x 144)
-var CAMP_SPOTS_ART = [['fame', 'Hall of Fame', 25, 50, 'Fame'], ['store', 'Storehouse', 79, 79, 'Barns'], ['study', 'Study', 11, 64], ['life', 'Life', 51, 46], ['flee', 'Flee!', 87, 46], ['mail', 'Mailbox', 70, 64], ['valve', 'Check-in', 27, 86], ['scroll', 'Scroll', 51, 75], ['games', 'Games', 89, 93]];
-var CAMP_SPOTS = [['study', 'Study', 30, 36], ['life', 'Life', 52, 26], ['flee', 'Flee!', 86, 15], ['mail', 'Mailbox', 76, 41], ['valve', 'Check-in', 29, 63], ['scroll', 'Scroll', 52, 72], ['games', 'Games', 82, 65]];
+var CAMP_SPOTS_ART = [['fame', 'Hall of Fame', 25, 50, 'Fame'], ['store', 'Storehouse', 79, 79, 'Barns'], ['study', 'Study', 11, 64], ['life', 'Life', 51, 46], ['pray', 'Prayers', 87, 46], ['mail', 'Mailbox', 70, 64], ['valve', 'Check-in', 27, 86], ['scroll', 'Scroll', 51, 75], ['games', 'Games', 89, 93]];
+var CAMP_SPOTS = [['study', 'Study', 30, 36], ['life', 'Life', 52, 26], ['pray', 'Prayers', 86, 15], ['mail', 'Mailbox', 76, 41], ['valve', 'Check-in', 29, 63], ['scroll', 'Scroll', 52, 72], ['games', 'Games', 82, 65]];
 function campSpotDot(k) {
   var d = trayDots();
-  if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'flee') return !!S.urge; if (k === 'life') return d.life; if (k === 'mail') return mailUnread(); if (k === 'fame') return fameNew();
+  if (k === 'study') return d.study; if (k === 'valve') return d.valve; if (k === 'pray') return prayDot(); if (k === 'life') return d.life; if (k === 'mail') return mailUnread(); if (k === 'fame') return fameNew();
   return false;
 }
 function campWidgets(part) {
@@ -5814,6 +5818,107 @@ function fleeExtras() {
     '<p class="cw-k" style="margin-top:12px">Wall of wins</p><div class="ff-wall">' + (wins.length ? wins.map(function (w) { return '<span class="ff-w" title="' + esc(kinds[w.k] || 'An urge') + '">' + icon('shield') + '<small>' + esc(shortDate(w.d)) + '</small></span>'; }).join('') : '<p class="sub" style="font-size:13px">Your first win will hang here.</p>') + '</div></section>' +
     '<section class="panel cw-verse"><p class="cw-k">' + esc(v[0]) + ' (KJV)</p><p class="vtxt">' + esc(v[1]) + '</p></section>';
 }
+/* update 56: Prayers (Mark 12:31, "Love thy neighbour as thyself"). Write down what friends ask you to pray for,
+   who it is for and what they are going through, so you never forget them. Pray each day, check in on them,
+   and keep a wall of answered prayers. Flee! lives on as the second tab of this page.
+   Each request: { id, who, what, tag, d (asked on), days (dates you prayed), ck (dates you checked in), ans (answered on), an (how) }.
+   The list syncs between devices by id (js/sync.js: pray lists). It only lives in your private save, never in the repo. */
+var prayTab = 'pray', prayAdd = false, prayEdit = null, prayAns = null, prayDel = null;
+var PRAY_TAGS = [['health', 'Health'], ['family', 'Family'], ['work', 'Work / school'], ['heart', 'Heart & mind'], ['faith', 'Faith'], ['need', 'A need'], ['other', 'Other']];
+var PRAY_XP_DAY = 5; // the first 5 prayers each day give a little Faith XP
+var PRAY_VERSES = [['Mark 12:31', 'Thou shalt love thy neighbour as thyself. There is none other commandment greater than these.'],
+  ['Galatians 6:2', 'Bear ye one another’s burdens, and so fulfil the law of Christ.'],
+  ['James 5:16', 'Pray one for another, that ye may be healed. The effectual fervent prayer of a righteous man availeth much.'],
+  ['Philippians 4:6', 'Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.'],
+  ['1 Samuel 12:23', 'God forbid that I should sin against the LORD in ceasing to pray for you.'],
+  ['Romans 12:15', 'Rejoice with them that do rejoice, and weep with them that weep.'],
+  ['1 Thessalonians 5:17', 'Pray without ceasing.']];
+function prayList() { if (!Array.isArray(S.prayers)) S.prayers = []; return S.prayers; }
+function prayOpen() { return (S.prayers || []).filter(function (p) { return !p.ans; }); }
+function prayedToday(p) { return (p.days || []).indexOf(todayStr()) >= 0; }
+function prayDot() { var n = prayOpen().filter(function (p) { return !prayedToday(p); }).length; return S.urge ? '!' : n; }
+function prayCount() { return (S.prayers || []).reduce(function (a, p) { return a + (p.days || []).length; }, 0); }
+function prayToday() { return (S.prayers || []).filter(prayedToday).length; }
+function prayFind(id) { return (S.prayers || []).filter(function (p) { return p.id === id; })[0]; }
+function prayId() { return 'pr' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); } // random so the PC and iPad never make the same id
+function daysSince(d) { return Math.round((parse(todayStr()) - parse(d)) / 86400000); }
+function prayTag(k) { for (var i = 0; i < PRAY_TAGS.length; i++) if (PRAY_TAGS[i][0] === k) return PRAY_TAGS[i][1]; return 'Other'; }
+function prayForm(p) {
+  var pre = p ? 'pe-' : 'pn-', tg = p ? p.tag : 'other';
+  return '<div class="pr-form"><label>Who is it for?<input type="text" id="' + pre + 'who" maxlength="40" placeholder="Name, like Mom or Pastor John" value="' + (p ? esc(p.who) : '') + '"></label>' +
+    '<label>What are they going through?<textarea id="' + pre + 'what" maxlength="300" rows="2" placeholder="What they asked you to pray for">' + (p ? esc(p.what) : '') + '</textarea></label>' +
+    '<label>Kind<select id="' + pre + 'tag">' + PRAY_TAGS.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === tg ? ' selected' : '') + '>' + esc(t[1]) + '</option>'; }).join('') + '</select></label>' +
+    '<div class="row">' + (p ? '<button class="btn small" data-act="pray-save" data-id="' + esc(p.id) + '">Save</button><button class="btn ghost small" data-act="pray-cancel">Cancel</button>' : '<button class="btn small" data-act="pray-add">' + icon('pray') + ' Add to my list</button>' + (prayAdd ? '<button class="btn ghost small" data-act="pray-cancel">Cancel</button>' : '')) + '</div></div>';
+}
+function prayCard(p) {
+  if (prayEdit === p.id) return '<div class="pr-c">' + prayForm(p) + '</div>';
+  var done = prayedToday(p), n = (p.days || []).length, ck = (p.ck || []).slice(-1)[0] || p.d, gap = daysSince(ck);
+  var nudge = gap >= 7 ? '<div class="pr-nudge">' + icon('heart') + '<span>It’s been ' + gap + ' days. Ask ' + esc(p.who) + ' how it’s going?</span><button class="btn ghost small" data-act="pray-ck" data-id="' + esc(p.id) + '">I checked in</button></div>' : '';
+  var ans = prayAns === p.id ? '<div class="pr-form"><label>How did God answer?<textarea id="pa-note" maxlength="300" rows="2" placeholder="What happened (optional)"></textarea></label><div class="row"><button class="btn small" data-act="pray-ans-ok" data-id="' + esc(p.id) + '">Mark answered</button><button class="btn ghost small" data-act="pray-cancel">Cancel</button></div></div>' : '';
+  return '<div class="pr-c' + (done ? ' done' : '') + '"><div class="pr-h"><b>' + esc(p.who) + '</b><span class="pr-tag t-' + esc(p.tag) + '">' + esc(prayTag(p.tag)) + '</span></div>' +
+    '<p class="pr-w">' + esc(p.what).replace(/\n/g, '<br>') + '</p>' +
+    '<p class="pr-m">Asked ' + esc(shortDate(p.d)) + (n ? ' · prayed ' + pl(n, 'day') : ' · not prayed for yet') + (gap < 7 && p.ck && p.ck.length ? ' · checked in ' + (gap ? gap + 'd ago' : 'today') : '') + '</p>' + nudge + ans +
+    '<div class="row"><button class="btn small' + (done ? ' ghost' : '') + '" data-act="pray-did" data-id="' + esc(p.id) + '"' + (done ? ' disabled' : '') + '>' + (done ? '✓ Prayed today' : icon('pray') + ' I prayed') + '</button>' +
+    (prayAns === p.id ? '' : '<button class="btn ghost small" data-act="pray-ans" data-id="' + esc(p.id) + '">Answered!</button>') +
+    '<button class="btn ghost small" data-act="pray-edit" data-id="' + esc(p.id) + '">Edit</button>' +
+    '<button class="btn ghost small" data-act="pray-del" data-id="' + esc(p.id) + '">' + (prayDel === p.id ? 'Tap again to remove' : 'Remove') + '</button></div></div>';
+}
+function viewPray() {
+  var tabs = '<div class="seg stabs pr-tabs" role="tablist" aria-label="Prayers sections">' + [['pray', 'Prayers'], ['flee', 'Flee!']].map(function (x) { var d = x[0] === 'flee' ? (S.urge ? '!' : '') : prayOpen().filter(function (p) { return !prayedToday(p); }).length; return '<button class="btn small' + (prayTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (prayTab === x[0]) + '" data-act="pray-tab" data-t="' + x[0] + '">' + x[1] + (d ? '<i class="rdot">' + d + '</i>' : '') + '</button>'; }).join('') + '</div>';
+  if (prayTab === 'flee') return tabs + '<section class="panel">' + fleeBody() + '</section>' + fleeExtras();
+  var open = prayOpen(), ans = (S.prayers || []).filter(function (p) { return p.ans; }).sort(function (a, b) { return a.ans < b.ans ? 1 : -1; });
+  open.sort(function (a, b) { return prayedToday(a) - prayedToday(b) || (a.d < b.d ? 1 : -1); }); // not yet prayed today first, newest first
+  var left = open.filter(function (p) { return !prayedToday(p); }).length;
+  var v = PRAY_VERSES[Math.floor(seeded('pv-' + todayStr())() * PRAY_VERSES.length)];
+  return tabs +
+    '<section class="panel pr-hero"><div class="sec-head"><h2>Prayer List</h2><span class="sub">' + (open.length ? (left ? left + ' of ' + open.length + ' still to lift up today' : 'You prayed for everyone today ✓') : 'Love your neighbor') + '</span></div>' +
+    '<p class="sub">When a friend asks you to pray, write it here so you never forget, and so you remember what they are going through. Each day, pray and tap “I prayed”.</p>' +
+    (prayAdd || !open.length ? prayForm(null) : '<div class="row" style="margin-top:8px"><button class="btn small" data-act="pray-new">+ New prayer request</button></div>') + '</section>' +
+    '<section class="panel"><div class="sec-head"><h2>Lifting up</h2><span class="sub">' + open.length + (open.length === 1 ? ' person' : ' people') + ' · ' + pl(prayCount(), 'prayer') + ' in all</span></div>' +
+    (open.length ? '<div class="pr-list">' + open.map(prayCard).join('') + '</div>' : '<p class="sub" style="font-size:13px">No requests yet. The next time someone says “please pray for me”, add them here.</p>') + '</section>' +
+    (ans.length ? '<section class="panel"><div class="sec-head"><h2>Answered prayers</h2><span class="sub">' + (ans.length === 1 ? 'God answered once' : 'God answered ' + ans.length + ' times') + '</span></div><div class="pr-list">' +
+      ans.slice(0, 40).map(function (p) { return '<div class="pr-c ans"><div class="pr-h"><b>' + icon('star') + esc(p.who) + '</b><small>' + esc(shortDate(p.ans)) + '</small></div><p class="pr-w">' + esc(p.what) + '</p>' + (p.an ? '<p class="pr-an">“' + esc(p.an) + '”</p>' : '') +
+        '<div class="row"><button class="btn ghost small" data-act="pray-del" data-id="' + esc(p.id) + '">' + (prayDel === p.id ? 'Tap again to remove' : 'Remove') + '</button></div></div>'; }).join('') + '</div></section>' : '') +
+    '<section class="panel cw-verse"><p class="cw-k">' + esc(v[0]) + ' (KJV)</p><p class="vtxt">' + esc(v[1]) + '</p></section>';
+}
+function prayAct(act, b) {
+  prayList(); var id = b.getAttribute('data-id'), p = id ? prayFind(id) : null;
+  if (act !== 'pray-del') prayDel = null;
+  if (act === 'pray-tab') { prayTab = b.getAttribute('data-t'); prayEdit = prayAns = null; render(); return; }
+  if (act === 'pray-cancel') { prayEdit = prayAns = null; prayAdd = false; render(); return; }
+  if (act === 'pray-new') { prayAdd = true; render(); var wi = $('#pn-who'); if (wi) wi.focus(); return; }
+  if (act === 'pray-add' || act === 'pray-save') {
+    var pre = act === 'pray-add' ? 'pn-' : 'pe-', who = ($('#' + pre + 'who') || {}).value || '', what = ($('#' + pre + 'what') || {}).value || '', tag = ($('#' + pre + 'tag') || {}).value || 'other';
+    who = who.trim().slice(0, 40); what = what.trim().slice(0, 300);
+    if (!who) { toast('Write who the prayer is for first.'); return; }
+    if (act === 'pray-add') { S.prayers.push({ id: prayId(), who: who, what: what, tag: tag, d: todayStr(), days: [], ck: [] }); prayAdd = false; toast('🙏 ' + who + ' is on your prayer list.'); }
+    else if (p) { p.who = who; p.what = what; p.tag = tag; prayEdit = null; }
+    persist(); render(); return;
+  }
+  if (!p) return;
+  if (act === 'pray-did') {
+    if (prayedToday(p)) return;
+    var before = prayToday(); if (!p.days) p.days = []; p.days.push(todayStr()); p.days = p.days.slice(-400);
+    if (before < PRAY_XP_DAY) { var fx = Math.round(6 * mult()); addXp(fx, 'F'); toast('🙏 Prayed for ' + p.who + '. +' + fx + ' Faith XP'); }
+    else toast('🙏 Prayed for ' + p.who + '.');
+    persist(); render(); return;
+  }
+  if (act === 'pray-ck') { if (!p.ck) p.ck = []; p.ck.push(todayStr()); p.ck = p.ck.slice(-100); persist(); render(); toast('💛 Thank you for caring for ' + p.who + '.'); return; }
+  if (act === 'pray-edit') { prayEdit = id; prayAns = null; render(); return; }
+  if (act === 'pray-ans') { prayAns = id; prayEdit = null; render(); return; }
+  if (act === 'pray-ans-ok') {
+    if (p.ans) return;
+    var note = (($('#pa-note') || {}).value || '').trim().slice(0, 300);
+    p.ans = todayStr(); if (note) p.an = note; prayAns = null; var ax = Math.round(25 * mult()); addXp(ax, 'F');
+    log('Answered prayer for ' + p.who);
+    persist(); render(); showText('PRAYER ANSWERED!', '“The LORD hath heard my supplication” (Psalm 6:9). ' + p.who + '’s answer now hangs on your wall. +' + ax + ' Faith XP. Maybe tell them you were praying.');
+    return;
+  }
+  if (act === 'pray-del') {
+    if (prayDel !== id) { prayDel = id; render(); return; }
+    S.prayers = S.prayers.filter(function (x) { return x.id !== id; }); prayDel = null; persist(); render(); return;
+  }
+}
 function valveChart() {
   var t = todayStr(), log = {}, sum = 0, cnt = 0, bars = '';
   (S.valveLog || []).forEach(function (h) { log[h.d] = h.l; });
@@ -5851,7 +5956,7 @@ function ensureMail() {
   if (!S.quotes || !Array.isArray(S.quotes.seen)) S.quotes = { seen: [], fav: [] }; if (!Array.isArray(S.quotes.fav)) S.quotes.fav = [];
   if (!Array.isArray(S.fleeLog)) S.fleeLog = [];
   var t = todayStr(), changed = false;
-  changed = sendMail('welcome50', 'Welcome to the Camp', 'Your quest board has moved into a camp in the wilderness.\n\n• Tap the banners to open Study, Flee!, Check-in, Scroll, Life, Games and this Mailbox.\n• Quests holds your Daily Quests, Bounties, Raid and Water Walk.\n• Journey shows your Knight’s battle and the World Map.\n• Tap your face in the top corner for Status and Settings.\n\nA new letter comes every Monday with your weekly report.') || changed;
+  changed = sendMail('welcome50', 'Welcome to the Camp', 'Your quest board has moved into a camp in the wilderness.\n\n• Tap the banners to open Study, Prayers, Check-in, Scroll, Life, Games and this Mailbox.\n• Quests holds your Daily Quests, Bounties, Raid and Water Walk.\n• Journey shows your Knight’s battle and the World Map.\n• Tap your face in the top corner for Status and Settings.\n\nA new letter comes every Monday with your weekly report.') || changed;
   var prev = addDays(mondayOf(t), -7), rep = weekReport(prev);
   if (rep) changed = sendMail('w:' + prev, 'Weekly report · ' + shortDate(prev), rep) || changed;
   var lv = levelInfo(S.xp).level; for (var L = 10; L <= lv; L += 10) changed = sendMail('lv:' + L, 'Level ' + L + '!', 'You reached level ' + L + ' and the title “' + titleFor(L) + '”. Every level here is real work you did out there. Keep climbing.') || changed;
@@ -5866,8 +5971,8 @@ function viewMail() {
     (M.length ? M.map(function (m) { var o = mailOpen === m.id; return '<div class="ml' + (m.read ? '' : ' unread') + (o ? ' open' : '') + '"><button class="ml-h" data-act="mail" data-id="' + esc(m.id) + '" aria-expanded="' + o + '">' + icon('note') + '<b>' + esc(m.t) + '</b><small>' + esc(shortDate(m.d)) + '</small>' + (m.read ? '' : '<i class="rdot"></i>') + '</button>' + (o ? '<div class="ml-b">' + esc(m.b).replace(/\n/g, '<br>') + '</div>' : '') + '</div>'; }).join('') : '<p class="sub">No letters yet.</p>') + '</div></section>';
 }
 function viewApp(k) {
-  var T = { study: 'Study', flee: 'Flee!', valve: 'Check-in', scroll: 'Scroll', mail: 'Mailbox' }[k];
-  var body = k === 'study' ? viewStudy() : k === 'flee' ? '<section class="panel">' + fleeBody() + '</section>' + fleeExtras() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
+  var T = { study: 'Study', pray: 'Prayers', valve: 'Check-in', scroll: 'Scroll', mail: 'Mailbox' }[k];
+  var body = k === 'study' ? viewStudy() : k === 'pray' ? viewPray() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
   return backBar('#camp', 'Camp', T) + body;
 }
 
@@ -6051,6 +6156,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'teach') teachDone();
   else if (act === 'bstep') benchStep(b.getAttribute('data-r'), +b.getAttribute('data-j'));
   else if (act === 'bdone') benchDone(b.getAttribute('data-r'));
+  else if (act.indexOf('pray-') === 0) prayAct(act, b);
   else if (act === 'flee') { S.urge = { k: b.getAttribute('data-k'), t: Date.now(), a: Math.floor(Math.random() * FLEE_ACTS.length) }; persist(); render(); toast('Go. Ten minutes. You’ve got this.'); }
   else if (act === 'flee-swap') { if (S.urge) { S.urge.a++; persist(); render(); } }
   else if (act === 'flee-win') {
@@ -6264,6 +6370,6 @@ window.WQ_GAME = {
   tab: function () { return tab; }
 };
 try { document.dispatchEvent(new Event('wq-ready')); } catch (e) {}
-setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); else if (tab === 'flee') render(); }, 1000);
+setInterval(function () { var el = document.getElementById('fleeLeft'); if (!el || !S.urge) return; var left = Math.max(0, Math.ceil((S.urge.t + FLEE_MIN * 60000 - Date.now()) / 1000)); if (left) el.textContent = fmtMS(left); else if (trayOpen === 'flee') showTray('flee'); else if (tab === 'pray' && prayTab === 'flee') render(); }, 1000);
 setTimeout(function bootPop() { if (cloudHeld()) { setTimeout(bootPop, 1000); return; } if (!$('#ov').hidden) return; if (S.advent || adventOn()) { if (!S.advent) S.advent = { got: 0 }; if (showAdventCatch()) return; } if (loginState().ready) showLogin(); }, 3500);
 })();

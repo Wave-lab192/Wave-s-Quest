@@ -1105,3 +1105,25 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .bstep.on { background: rgba(15,157,88,.12); }
 .bstep.on .bx { background: var(--craft); color: #fff; }
 .os-warn { font-size: 13px; line-height: 1.45; border: 2px solid var(--bad); padding: 6px 8px; background: rgba(216,56,47,.08); }
+
+/* update 56: Prayers page (Prayer List + Flee! tab) */
+.seg.stabs.pr-tabs { grid-template-columns: 1fr 1fr; margin: 0; }
+.pr-form { display: grid; gap: 8px; margin-top: 10px; }
+.pr-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.pr-form input, .pr-form textarea, .pr-form select { font: inherit; font-size: 16px; color: var(--ink); background: var(--panel2); border: 2px solid var(--line); padding: 8px; min-width: 0; resize: vertical; }
+.pr-add summary { cursor: pointer; font: 10px var(--font-display); padding: 8px 0; color: var(--gold, #f2c14e); }
+.pr-list { display: grid; gap: 10px; }
+.pr-c { border: 2px solid var(--line); background: var(--panel2); padding: 10px; display: grid; gap: 6px; box-shadow: 2px 2px 0 var(--shadow); }
+.pr-c.done { opacity: .72; }
+.pr-c.ans { border-color: #c98a1e; }
+.pr-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pr-h b { font: 11px var(--font-display); display: flex; align-items: center; gap: 4px; } .pr-h b svg { width: 18px; height: 18px; color: #f2c14e; }
+.pr-h small { margin-left: auto; font-size: 11px; color: var(--muted); }
+.pr-tag { font-size: 10px; padding: 2px 6px; border: 2px solid var(--line); color: var(--muted); }
+.pr-tag { color: #fff; background: #6b7280; } .pr-tag.t-health { background: #c8343a; } .pr-tag.t-family { background: #d0701c; } .pr-tag.t-work { background: #2f66c8; } .pr-tag.t-heart { background: #b8378a; } .pr-tag.t-faith { background: #a8780c; } .pr-tag.t-need { background: #2f8a4a; }
+.pr-w { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.pr-m { margin: 0; font-size: 11px; color: var(--muted); }
+.pr-an { margin: 0; font-size: 13px; font-style: italic; color: #a86a10; }
+.pr-nudge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 2px dashed #d0408a; font-size: 12px; } .pr-nudge svg { width: 16px; height: 16px; color: #d0408a; }
+.pr-c .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
+.pr-c .row, .pr-form .row { display: flex; flex-wrap: wrap; gap: 6px; }

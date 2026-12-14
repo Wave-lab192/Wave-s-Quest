@@ -93,5 +93,21 @@ check('Equipped relics move together', JSON.stringify(m.equip) === JSON.stringif
   check('Study: reviews from both kept, beaten count kept', m.learn.rev.length === 2 && m.learn.beaten === 3);
 }
 
+{ // update 56: Prayer List
+  const bp = clone(base); bp.prayers = [{ id: 'prA', who: 'Mom', what: 'knee surgery', tag: 'health', d: '2026-12-10', days: ['2026-12-12'], ck: [] }, { id: 'prB', who: 'Tom', what: 'new job', tag: 'work', d: '2026-12-11', days: [], ck: [] }];
+  const pp = clone(bp), ip = clone(bp);
+  pp.prayers[0].days.push('2026-12-14'); pp.prayers.push({ id: 'prC', who: 'Ana', what: 'exams', tag: 'work', d: '2026-12-14', days: [], ck: [] }); // PC: prayed for Mom, added Ana
+  ip.prayers[0].days.push('2026-12-13'); ip.prayers[0].ck.push('2026-12-13'); ip.prayers = ip.prayers.filter((p) => p.id !== 'prB'); // iPad: prayed for Mom yesterday, checked in, removed Tom
+  ip.prayers.push({ id: 'prD', who: 'Ben', what: 'grief', tag: 'heart', d: '2026-12-14', days: [], ck: [] }); ip.savedAt = 999;
+  m = merge(bp, pp, ip);
+  const mom = m.prayers.find((p) => p.id === 'prA');
+  check('Prayers: days prayed on both devices kept', mom && mom.days.slice().sort().join(',') === '2026-12-12,2026-12-13,2026-12-14', mom && mom.days.join(','));
+  check('Prayers: check-in from the iPad kept', mom && mom.ck.join(',') === '2026-12-13');
+  check('Prayers: new requests from both devices kept, removed one stays gone', m.prayers.map((p) => p.id).sort().join(',') === 'prA,prC,prD', m.prayers.map((p) => p.id).join(','));
+  const pa = clone(bp), ia = clone(bp); pa.prayers[1].ans = '2026-12-14'; pa.prayers[1].an = 'Got the job!'; ia.prayers[1].days.push('2026-12-14'); ia.savedAt = 999;
+  m = merge(bp, pa, ia); const tom = m.prayers.find((p) => p.id === 'prB');
+  check('Prayers: answered on PC + prayed on iPad both kept', tom.ans === '2026-12-14' && tom.an === 'Got the job!' && tom.days.includes('2026-12-14'));
+}
+
 console.log(fails ? `${fails} merge checks FAILED` : 'All merge checks passed.');
 process.exit(fails ? 1 : 0);
