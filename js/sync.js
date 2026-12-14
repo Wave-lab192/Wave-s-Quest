@@ -21,7 +21,8 @@ var WQ_SYNC = (function () {
   var CAPPED = { 'weapons.own.*': 10, 'armor.own.*': 10, 'skills.*': 5 };
   // lists where each item is a thing that was added (quests done, log lines): keep additions from both sides
   var UNION = ['days.*.done', 'days.*.skipped', 'bounty.done', 'quotes.fav', 'quotes.seen', 'log', 'proof', 'fleeLog', 'store.dep',
-    'valveLog', 'gateMine', 'urgent.log', 'store.barns'];
+    'valveLog', 'gateMine', 'urgent.log', 'store.barns',
+    'prayers.[].days', 'prayers.[].ck']; // update 56: days you prayed for someone, days you checked in on them
   var NEWEST_FIRST = { log: 40, proof: 80 }; // these lists add new lines at the top and keep only so many
   // small groups that only make sense together: the most recently saved copy wins the whole group
   var WHOLE = ['equip', 'knight', 'vol', 'urge', 'debrief', 'valve', 'days.*.board', 'study.q', 'study.a', 'login', 'scrip', 'mini'];
