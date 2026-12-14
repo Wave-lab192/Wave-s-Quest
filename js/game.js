@@ -265,6 +265,11 @@ var POOL = [
   ['b22', 'B', 'm', 'No-scroll bed: no feeds in bed tonight. Calls stay, the feed goes.', 5],
   // weekend-only
   ['c31', 'C', 'h', 'Saturday Build Day: 2 hours on one build. Measure, cut, solder, and film the progress.', 120, 'Weekend-only mission.', null, [6]],
+  // update 55: KiCad / PCB practice
+  ['c32', 'C', 'm', 'KiCad session: 30 minutes on your current Bezalel’s Bench rung.', 30, 'Small steady sessions beat one giant weekend.'],
+  ['c33', 'C', 'e', 'KiCad drill: draw one schematic symbol or footprint you have never made before.', 10],
+  ['c34', 'C', 'm', 'Read one page of a datasheet for a part on your board. Write down one thing that surprised you.', 15, 'Datasheets answer most "why doesn’t it work?" questions.'],
+  ['c35', 'C', 'e', 'Watch one PCB layout tip video and use the tip on your board today.', 15],
   ['f21', 'F', 'm', 'Sunday sermon loot: write down one line from the sermon and one thing you will do about it.', 10, 'Sunday-only mission.', null, [0]],
   ['k23', 'K', 'h', 'Sunday new face: after service, talk to someone you do not know yet. Ask their name and one question.', 10, 'Sunday-only mission.', null, [0]],
   ['k24', 'K', 'm', 'Date quest: plan something small and fun with Yam, phones down for the main part.', 60, 'Weekend-only mission.', null, [0, 6]],
@@ -768,6 +773,11 @@ function hydrate(obj) {
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
   if (!s.relicOwn) s.relicOwn = {};
+  // update 55: Study log, topic levels, spaced review, and Bezalel's Bench (KiCad ladder)
+  if (!s.learn || typeof s.learn !== 'object') s.learn = {};
+  ['tx', 'ca', 'pa', 'ra'].forEach(function (k) { if (!s.learn[k] || typeof s.learn[k] !== 'object' || Array.isArray(s.learn[k])) s.learn[k] = {}; });
+  ['rev', 'out'].forEach(function (k) { if (!Array.isArray(s.learn[k])) s.learn[k] = []; });
+  if (!s.bench || typeof s.bench !== 'object') s.bench = {}; if (!s.bench.st) s.bench.st = {}; if (!s.bench.done) s.bench.done = {};
   if (!s.relicBp) s.relicBp = {};
   if (!s.xpMig) { // update 31: steeper curves, same levels. Top up XP so every level and bar stays where it was.
     var L0 = 1, r0 = s.xp || 0; while (r0 >= needOld(L0) && L0 < LV_CAP) { r0 -= needOld(L0); L0++; }
@@ -3237,7 +3247,10 @@ var BOUNTY_POOL = [
   ['n31', 'M', 'Learn 5 words in a new language.', 5], ['n32', 'M', 'Open a random encyclopedia article and remember one fact to share.', 5], ['n33', 'M', 'Five mental math problems, no calculator.', 5],
   ['n34', 'C', 'Doodle the nearest object in 2 minutes.', 3], ['n35', 'C', 'Fold a paper airplane design you have never tried and test it.', 5], ['n36', 'C', 'Learn one knot (or tie one from memory).', 5],
   ['n37', 'K', 'Ask someone a question you have never asked them, like "what was your best day this year?"', 5], ['n38', 'K', 'Learn "thank you" in a new language and use it.', 3], ['n39', 'K', 'Give one specific compliment about someone’s effort.', 2],
-  ['n40', 'T', 'Look up the price of one thing 10 years ago and today. Work out the inflation.', 5], ['n41', 'T', 'Write one sentence on what problem a business you used today solves.', 3], ['n42', 'T', 'Find one free course for a skill you have never studied.', 5]
+  ['n40', 'T', 'Look up the price of one thing 10 years ago and today. Work out the inflation.', 5], ['n41', 'T', 'Write one sentence on what problem a business you used today solves.', 3], ['n42', 'T', 'Find one free course for a skill you have never studied.', 5],
+  // update 55: KiCad bounties
+  ['n43', 'C', 'KiCad: make (or fix) one footprint and save it in your own library.', 15], ['n44', 'C', 'KiCad: run DRC and clear every error on your board.', 15], ['n45', 'C', 'KiCad: route 5 traces on your current board.', 10],
+  ['n46', 'M', 'Read the "Typical Application" section of one chip datasheet and sketch the circuit.', 10]
 ].map(function (a) { return { id: a[0], realm: a[1], text: a[2], mins: a[3] }; });
 var BPERIOD = 18000, AWAKE_START = 7 * 3600, AWAKE_LEN = 17 * 3600;
 function awakeSec(ms) {
@@ -3686,7 +3699,7 @@ function trayDots() {
   var ls = loginState(), adv = false;
   if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
   var life = false; try { life = !!(window.WQ_OS && window.WQ_OS.dot()); } catch (e) {}
-  return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyLeft() > 0, valve: !valveDone(), life: life };
+  return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyDue() > 0, valve: !valveDone(), life: life };
 }
 function trayHtml() {
   var d = trayDots();
@@ -4026,24 +4039,285 @@ function studyToday() {
 }
 function studyPay(st, i) { var full = st.q.indexOf(i) < STUDY_FULL; return { xp: Math.round((full ? 12 : 6) * mult()), g: full ? 3 : 1, miss: full ? 3 : 1 }; }
 function studyLeft() { var st = studyToday(); return st.q.filter(function (i) { return st.a[i] == null; }).length; }
-function studyBody() {
+
+/* update 55: Study has three tabs.
+   Daily = the multiple-choice scrolls above (now 200+ questions, each with a topic).
+   Calculations = 5 a day, made fresh with new numbers (js/study_data.js WQ_STUDY.calc). A wrong answer shows the worked steps and where yours went off.
+   Profound = 2 deep "why" questions a day. Write first; the explanation unlocks after; then rate yourself Got it / Partly / Missed.
+   Misses come back for review after 1, 3, 7 and 21 days (S.learn.rev) until you beat them. Every topic has its own level (S.learn.tx).
+   Every answer is queued in S.learn.out and sent to the Study Log tab of the Life Report sheet by js/os.js (tools/sheet/Code.gs).
+   Once a week: teach one Profound answer out loud (S.learn.tb). Bezalel's Bench (#bench) is the KiCad board ladder (S.bench). */
+var WS = window.WQ_STUDY || { TOPICS: {}, calc: [], quiz: [], deep: [], ladder: [], teach: [], fmt: String };
+var QUIZ_OLD = QUIZ.length; QUIZ = QUIZ.concat(WS.quiz); // new questions go on the end, so the old numbers (in S.study.recent) stay the same
+var CALC_N = 5, DEEP_N = 2, REV_GAP = [1, 3, 7, 21], REV_MAX = 5;
+var CALC_PAY = { xp: 20, g: 5, miss: 5 }, DEEP_PAY = { xp: 25, g: 8, low: 5 }, REV_PAY = { xp: 8, g: 2, miss: 2 }, TEACH_PAY = { xp: 60, g: 25, gems: 1 };
+var TXP = { right: 10, miss: 3, deep: 12, rev: 6, teach: 20, rung: 40 };
+var TOPIC_TITLES = [[0, 'Seeker'], [1, 'Disciple'], [3, 'Scribe'], [6, 'Teacher'], [10, 'Sage']];
+var studyTab = 'd', calcDraft = {}, deepDraft = {}, teachArm = false, benchArm = null;
+try { deepDraft = JSON.parse(localStorage.getItem('wave-quest-deep-drafts') || '{}') || {}; } catch (e) { deepDraft = {}; }
+function saveDrafts() { try { localStorage.setItem('wave-quest-deep-drafts', JSON.stringify(deepDraft)); } catch (e) {} }
+function learn() {
+  var L = S.learn; if (!L || typeof L !== 'object') L = S.learn = {};
+  ['tx', 'ca', 'pa', 'ra'].forEach(function (k) { if (!L[k] || typeof L[k] !== 'object' || Array.isArray(L[k])) L[k] = {}; });
+  ['rev', 'out'].forEach(function (k) { if (!Array.isArray(L[k])) L[k] = []; });
+  var old = addDays(todayStr(), -30); // answers older than a month only live in the sheet
+  ['ca', 'pa', 'ra'].forEach(function (k) { Object.keys(L[k]).forEach(function (d) { if (d < old) delete L[k][d]; }); });
+  return L;
+}
+function dayNo(t) { return Math.round((parse(t) - new Date(2026, 0, 1)) / 86400000); }
+// the n-th pick of a never-repeating cycle through a list (the same on every device, so nothing has to be stored)
+function cyclePick(len, p, salt) { if (!len) return 0; var cyc = Math.floor(p / len), order = shuffle(Array.from({ length: len }, function (_, i) { return i; }), seeded(salt + cyc)); return order[p % len]; }
+function topicName(k) { return (WS.TOPICS[k] || [k])[0]; }
+function topicRealm(k) { return (WS.TOPICS[k] || [0, 'M'])[1]; }
+function quizTopic(i) {
+  var q = QUIZ[i]; if (!q) return 'phys'; if (q[5]) return q[5];
+  var s = q[1] + ' ' + q[4];
+  if (/capacit|resist|ohm|volt|current|diode|transistor|\bLED|circuit|semiconduct|farad|arduino|battery|MOSFET|inductor|multimeter/i.test(s)) return 'elec';
+  if (/God|Jesus|Bible|psalm|gospel|apostle|prophet|Paul|Moses|David|Genesis|Luke|Matthew|John|church|pray|scripture|verse/i.test(s)) return 'theo';
+  if (/muscle|heart|blood|sleep|bone|warm-up|injur|first aid|CPR|protein|DOMS|calori|stretch|hydrat|body/i.test(s)) return 'body';
+  if (/money|interest|saving|budget|invest|stock|debt|inflation|baht|income|tithe/i.test(s)) return 'money';
+  if (/guitar|chord|music|melody|rhythm|tempo|fret/i.test(s)) return 'music';
+  if (/wood|glue|saw|solder|drill|chisel|sand/i.test(s)) return 'make';
+  if (/quantum|force|energy|wave|gravity|light|atom|newton|momentum|frequency|magnet|photon|electron|laser|ultrasound|x-ray/i.test(s)) return 'phys';
+  return { F: 'theo', B: 'body', M: 'phys', C: 'make', K: 'speak', T: 'money' }[q[0]] || 'phys';
+}
+function topicLv(x) { x = x || 0; var L = 0, need = 40; while (x >= need) { x -= need; L++; need = 40 + 20 * L; } return { lv: L, cur: x, need: need }; }
+function topicTitle(lv) { var t = TOPIC_TITLES[0][1]; TOPIC_TITLES.forEach(function (p) { if (lv >= p[0]) t = p[1]; }); return t; }
+function addTopic(k, n) {
+  var L = learn(), before = topicLv(L.tx[k]).lv; L.tx[k] = (L.tx[k] || 0) + n; var after = topicLv(L.tx[k]).lv;
+  if (after > before) setTimeout(function () { toast('📚 ' + topicName(k) + ' is now level ' + after + ' (' + topicTitle(after) + ')!'); }, 1400);
+}
+function studyRow(o) {
+  var L = learn(), id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  var row = { id: id, d: todayStr(), tab: o.tab, topic: topicName(o.topic), q: String(o.q || '').slice(0, 500), you: String(o.you == null ? '' : o.you).slice(0, 2000), right: String(o.right == null ? '' : o.right).slice(0, 500), res: o.res, sc: o.sc == null ? '' : o.sc, why: String(o.why || '').slice(0, 900) };
+  L.out.push(row); if (L.out.length > 400) L.out = L.out.slice(-400);
+  try { document.dispatchEvent(new CustomEvent('wq-study')); } catch (e) {}
+}
+/* spaced review */
+function revAdd(key) { var L = learn(), t = todayStr(), it = L.rev.filter(function (x) { return x.id === key; })[0]; if (it) { it.s = 0; it.due = addDays(t, 1); it.n = (it.n || 1) + 1; } else L.rev.push({ id: key, due: addDays(t, 1), s: 0, n: 1 }); }
+function revResult(key, ok) {
+  var L = learn(), t = todayStr(), it = L.rev.filter(function (x) { return x.id === key; })[0]; if (!it) return 'gone';
+  if (!ok) { it.s = 0; it.due = addDays(t, 1); return 'again'; }
+  it.s = (it.s || 0) + 1;
+  if (it.s >= REV_GAP.length) { L.rev = L.rev.filter(function (x) { return x.id !== key; }); L.beaten = (L.beaten || 0) + 1; return 'beaten'; }
+  it.due = addDays(t, REV_GAP[it.s]); return 'next';
+}
+function revKind(key) { return key.charAt(0) === 'q' ? 'd' : key.charAt(0) === 'c' ? 'c' : 'p'; }
+// today's review cards for one tab: the ones already answered today, then the ones due (oldest first)
+function revToday(kind) {
+  var L = learn(), t = todayStr(), done = L.ra[t] || {}, out = Object.keys(done).filter(function (k) { return revKind(k) === kind; });
+  var due = L.rev.filter(function (x) { return revKind(x.id) === kind && x.due <= t && !done[x.id] && revValid(x.id); }).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+  return out.concat(due.slice(0, Math.max(0, REV_MAX - out.length)).map(function (x) { return x.id; }));
+}
+function revValid(key) { var v = key.slice(2); if (key.charAt(0) === 'q') return !!QUIZ[+v]; if (key.charAt(0) === 'c') return calcIdx(v) >= 0; return !!deepById(v); }
+function revDue() { var t = todayStr(), L = learn(), done = L.ra[t] || {}; return L.rev.filter(function (x) { return x.due <= t && !done[x.id] && revValid(x.id); }).length; }
+/* Calculations */
+function calcIdx(id) { for (var i = 0; i < WS.calc.length; i++) if (WS.calc[i][0] === id) return i; return -1; }
+function calcMake(gi, seed) { var c = WS.calc[gi]; var o = c[2](seeded(seed)); o.id = c[0]; o.topic = c[1]; return o; }
+function calcToday(t) { t = t || todayStr(); var out = []; for (var k = 0; k < CALC_N; k++) { var gi = cyclePick(WS.calc.length, dayNo(t) * CALC_N + k, 'calc-cycle-'); out.push(calcMake(gi, 'calc-' + t + '-' + k)); } return out; }
+function near(v, a) { return Math.abs(v - a) <= Math.max(Math.abs(a) * 0.02, 1e-9); }
+function readNum(s) {
+  s = String(s || '').replace(/[−–]/g, '-').replace(/,/g, '').replace(/\s+/g, '').replace(/[a-zA-Zµ฿$%°Ωω²³]+$/, '');
+  if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return parseFloat(s);
+  var fr = s.match(/^(-?\d+)\/(\d+)$/); if (fr && +fr[2]) return +fr[1] / +fr[2];
+  return NaN;
+}
+// what went wrong: a known slip, a step you stopped at, a power-of-ten unit slip, or a sign flip
+function calcWhy(o, v) {
+  var i, tr = o.traps || [];
+  for (i = 0; i < tr.length; i++) if (!near(tr[i][0], o.a) && near(v, tr[i][0])) return { why: tr[i][1], at: -1 };
+  for (i = 0; i < o.steps.length - 1; i++) if (near(v, o.steps[i][1]) && !near(o.steps[i][1], o.a)) return { why: 'Your number matches step ' + (i + 1) + '. You stopped there: step ' + (i + 2) + ' finishes the job.', at: i + 1, good: i };
+  if (v && o.a) { var lg = Math.log10(Math.abs(v / o.a)), n = Math.round(lg); if (n && Math.abs(lg - n) < 0.01) return { why: 'Right digits, wrong size: you are off by ×10' + (n > 0 ? '^' + n : '^(' + n + ')') + '. That is a unit slip (k, m, µ, mm, cm...). Check the step that changes units.', at: -1 }; }
+  if (near(-v, o.a)) return { why: 'Right size, wrong sign. Check which number you subtracted from which.', at: -1 };
+  return { why: 'Your number doesn’t match any step. Start from step 1 below and redo each line; the tip shows the usual slip.', at: 0 };
+}
+function calcCard(o, rec, act, label, k) {
+  var u = o.u ? ' ' + o.u : '', F = WS.fmt, head = '<div class="rr" style="color:var(--' + R[topicRealm(o.topic)].cls + ')">' + esc(topicName(o.topic)) + ' · ' + label + '</div><p class="qq">' + esc(o.q) + '</p>';
+  if (!rec) {
+    var inId = 'cin-' + k;
+    return '<div class="quiz calc">' + head + '<div class="cin"><input id="' + inId + '" type="text" inputmode="decimal" autocomplete="off" placeholder="your answer" value="' + esc(calcDraft[inId] || '') + '" aria-label="Your answer' + esc(u) + '"><span class="cu">' + esc(o.u || '') + '</span><button class="btn small" data-act="' + act + '" data-k="' + esc(k) + '">Check</button></div></div>';
+  }
+  var w = rec.ok ? null : calcWhy(o, rec.v);
+  var steps = '<ol class="csteps">' + o.steps.map(function (s, i) { var cls = !w ? '' : w.at === i ? ' class="off"' : w.good != null && i <= w.good ? ' class="ok"' : ''; return '<li' + cls + '>' + esc(s[0]) + ' = <b>' + esc(F(s[1])) + '</b></li>'; }).join('') + '</ol>';
+  return '<div class="quiz calc ' + (rec.ok ? 'good' : 'bad') + '">' + head + '<p class="cres">' + (rec.ok ? '✓ Right! ' : '✗ You said ' + esc(F(rec.v)) + '. ') + 'Answer: <b>' + esc(F(o.a)) + esc(u) + '</b></p>' + (w ? '<p class="qwhy cwhy">' + esc(w.why) + '</p>' : '') + steps + (o.tip ? '<p class="qwhy">💡 ' + esc(o.tip) + '</p>' : '') + '</div>';
+}
+function calcLeft() { var t = todayStr(), a = learn().ca[t] || {}, n = 0; for (var k = 0; k < CALC_N; k++) if (!a[k]) n++; return n; }
+function answerCalc(k) {
+  var t = todayStr(), L = learn(), list = calcToday(t), o = list[k]; if (!o) return;
+  var a = L.ca[t] || (L.ca[t] = {}); if (a[k]) return;
+  var inId = 'cin-' + k, el = document.getElementById(inId), v = readNum(el ? el.value : calcDraft[inId]);
+  if (!isFinite(v)) { toast('Type a number (like 12.5 or 0.47)'); return; }
+  var ok = near(v, o.a), m = mult(); a[k] = { v: v, ok: ok }; delete calcDraft[inId];
+  var xp = Math.round((ok ? CALC_PAY.xp : CALC_PAY.miss) * m); addXp(xp, topicRealm(o.topic)); if (ok) S.gold += CALC_PAY.g;
+  addTopic(o.topic, ok ? TXP.right : TXP.miss); if (!ok) revAdd('c:' + o.id);
+  L.n = L.n || {}; L.n.calc = (L.n.calc || 0) + 1; if (ok) L.n.calcOk = (L.n.calcOk || 0) + 1;
+  studyRow({ tab: 'Calculations', topic: o.topic, q: o.q, you: WS.fmt(v) + ' ' + (o.u || ''), right: WS.fmt(o.a) + ' ' + (o.u || ''), res: ok ? 'Right' : 'Wrong', sc: ok ? 1 : 0, why: ok ? '' : calcWhy(o, v).why + ' Steps: ' + o.steps.map(function (s, i) { return (i + 1) + ') ' + s[0] + ' = ' + WS.fmt(s[1]); }).join('  ') });
+  persist(); render(); toast(ok ? 'Correct! +' + xp + ' XP · +' + CALC_PAY.g + ' G' : 'Not this time. The steps show where it slipped. +' + xp + ' XP for trying; it comes back for review tomorrow.');
+}
+/* Profound */
+function deepById(id) { for (var i = 0; i < WS.deep.length; i++) if (WS.deep[i][0] === id) return WS.deep[i]; return null; }
+function deepToday(t) { t = t || todayStr(); var out = []; for (var k = 0; k < DEEP_N; k++) out.push(WS.deep[cyclePick(WS.deep.length, dayNo(t) * DEEP_N + k, 'deep-cycle-')]); return out.filter(Boolean); }
+function deepLeft() { var t = todayStr(), a = learn().pa[t] || {}; return deepToday(t).filter(function (d) { var x = a[d[0]]; return !x || !x.r; }).length; }
+function sentences(s) { return (String(s).trim().match(/[^.!?]+[.!?]+(\s|$)/g) || []).length + (/[^.!?\s]\s*$/.test(String(s).trim()) ? 1 : 0); }
+var RATE = { g: ['Got it', 1, 'Right'], p: ['Partly', 0.5, 'Partly'], m: ['Missed', 0, 'Missed'] };
+function deepCard(d, rec, key, label, review) {
+  var head = '<div class="rr" style="color:var(--' + R[topicRealm(d[1])].cls + ')">' + esc(topicName(d[1])) + ' · ' + label + '</div><p class="qq">' + esc(d[2]) + '</p>';
+  if (!rec || !rec.t) {
+    var dk = key, txt = deepDraft[dk] || '';
+    return '<div class="quiz deep">' + head + '<textarea class="dta" id="dta-' + esc(dk) + '" data-dk="' + esc(dk) + '" rows="5" maxlength="2000" placeholder="Write what you think first. Why does it happen? When would you use it? How would you explain it to a student?">' + esc(txt) + '</textarea>' +
+      '<div class="drow"><span class="sub dcount" id="dct-' + esc(dk) + '">' + deepCount(txt) + '</span><button class="btn small" data-act="' + (review ? 'rev-deep' : 'deep-lock') + '" data-k="' + esc(key) + '">Lock in &amp; reveal</button></div><p class="sub dnote">🔒 The explanation unlocks after you write. 3+ sentences earns the full reward' + (review ? '' : ', right or wrong') + '.</p></div>';
+  }
+  var rate = rec.r ? '<span class="stamp s dstamp r-' + rec.r + '">' + RATE[rec.r][0] + '</span>' : '<div class="drate"><span class="sub">How close were you?</span>' + ['g', 'p', 'm'].map(function (r) { return '<button class="btn small ghost" data-act="' + (review ? 'rev-rate' : 'deep-rate') + '" data-k="' + esc(key) + '" data-r="' + r + '">' + RATE[r][0] + '</button>'; }).join('') + '</div>';
+  return '<div class="quiz deep">' + head + '<div class="dmine"><b>Your answer</b><p>' + esc(rec.t).replace(/\n/g, '<br>') + '</p></div><details class="dex"' + (rec.r ? '' : ' open') + '><summary>The explanation</summary><p>' + esc(d[3]) + '</p></details>' + rate + '</div>';
+}
+function deepCount(t) { var w = (String(t).trim().match(/\S+/g) || []).length, s = sentences(t); return w + ' word' + (w === 1 ? '' : 's') + ' · ' + s + ' sentence' + (s === 1 ? '' : 's'); }
+function lockDeep(id) {
+  var t = todayStr(), L = learn(), d = deepById(id); if (!d || deepToday(t).indexOf(d) < 0) return;
+  var a = L.pa[t] || (L.pa[t] = {}); if (a[id] && a[id].t) return;
+  var txt = String(deepDraft[id] || '').trim(); if (txt.length < 40) { toast('Write a little more first (at least a couple of sentences).'); return; }
+  var full = sentences(txt) >= 3 || txt.length >= 160, xp = Math.round((full ? DEEP_PAY.xp : DEEP_PAY.low) * mult());
+  a[id] = { t: txt.slice(0, 2000), r: '', at: Date.now() }; delete deepDraft[id]; saveDrafts();
+  addXp(xp, topicRealm(d[1])); if (full) S.gold += DEEP_PAY.g; addTopic(d[1], TXP.deep);
+  L.n = L.n || {}; L.n.deep = (L.n.deep || 0) + 1;
+  persist(); render(); toast('Thought locked in! +' + xp + ' XP' + (full ? ' · +' + DEEP_PAY.g + ' G' : ' (write 3+ sentences for the full reward)') + '. Now read the explanation.');
+}
+function rateDeep(id, r) {
+  var t = todayStr(), L = learn(), d = deepById(id), a = (L.pa[t] || {})[id]; if (!d || !a || !a.t || a.r || !RATE[r]) return;
+  a.r = r; if (r !== 'g') revAdd('p:' + id);
+  studyRow({ tab: 'Profound', topic: d[1], q: d[2], you: a.t, right: '', res: RATE[r][2], sc: RATE[r][1], why: d[3] });
+  persist(); render(); toast(r === 'g' ? 'Nice! Honest rating logged.' : 'Logged. It comes back for review tomorrow, so it sticks.');
+}
+/* review answers */
+function revRec(key) { return (learn().ra[todayStr()] || {})[key]; }
+function revSet(key, rec) { var L = learn(), t = todayStr(); (L.ra[t] || (L.ra[t] = {}))[key] = rec; }
+function revStage(key) { var it = learn().rev.filter(function (x) { return x.id === key; })[0]; return it ? 'review ' + ((it.s || 0) + 1) + ' of 4' : 'review'; }
+function revPayOut(topic, ok) { var xp = Math.round((ok ? REV_PAY.xp : REV_PAY.miss) * mult()); addXp(xp, topicRealm(topic)); if (ok) S.gold += REV_PAY.g; addTopic(topic, ok ? TXP.rev : TXP.miss); return xp; }
+function revMsg(res, xp) { return res === 'beaten' ? '🏆 Beaten for good! It won’t come back. +' + xp + ' XP' : res === 'next' ? 'Remembered! It comes back later to make sure. +' + xp + ' XP' : 'Not yet. It comes back tomorrow. +' + xp + ' XP'; }
+function answerRevQuiz(key, j) {
+  if (revRec(key)) return; var i = +key.slice(2), q = QUIZ[i]; if (!q) return;
+  var ok = j === q[3], tp = quizTopic(i); revSet(key, { j: j, ok: ok }); var res = revResult(key, ok), xp = revPayOut(tp, ok);
+  studyRow({ tab: 'Daily (review)', topic: tp, q: q[1], you: q[2][j], right: q[2][q[3]], res: ok ? 'Right' : 'Wrong', sc: ok ? 1 : 0, why: ok ? '' : q[4] });
+  persist(); render(); toast(revMsg(res, xp));
+}
+function answerRevCalc(key) {
+  if (revRec(key)) return; var gi = calcIdx(key.slice(2)); if (gi < 0) return;
+  var o = calcMake(gi, 'rev-' + todayStr() + '-' + key), inId = 'cin-' + key, el = document.getElementById(inId), v = readNum(el ? el.value : calcDraft[inId]);
+  if (!isFinite(v)) { toast('Type a number (like 12.5 or 0.47)'); return; }
+  var ok = near(v, o.a); revSet(key, { v: v, ok: ok }); delete calcDraft[inId]; var res = revResult(key, ok), xp = revPayOut(o.topic, ok);
+  studyRow({ tab: 'Calculations (review)', topic: o.topic, q: o.q, you: WS.fmt(v) + ' ' + (o.u || ''), right: WS.fmt(o.a) + ' ' + (o.u || ''), res: ok ? 'Right' : 'Wrong', sc: ok ? 1 : 0, why: ok ? '' : calcWhy(o, v).why });
+  persist(); render(); toast(revMsg(res, xp));
+}
+function lockRevDeep(key) {
+  var rec = revRec(key); if (rec && rec.t) return; var d = deepById(key.slice(2)); if (!d) return;
+  var txt = String(deepDraft[key] || '').trim(); if (txt.length < 40) { toast('Write a little more first (at least a couple of sentences).'); return; }
+  revSet(key, { t: txt.slice(0, 2000), r: '' }); delete deepDraft[key]; saveDrafts(); persist(); render();
+}
+function rateRevDeep(key, r) {
+  var rec = revRec(key), d = deepById(key.slice(2)); if (!rec || !rec.t || rec.r || !d || !RATE[r]) return;
+  rec.r = r; var ok = r === 'g', res = revResult(key, ok), xp = revPayOut(d[1], ok);
+  studyRow({ tab: 'Profound (review)', topic: d[1], q: d[2], you: rec.t, right: '', res: RATE[r][2], sc: RATE[r][1], why: d[3] });
+  persist(); render(); toast(revMsg(res, xp));
+}
+function revCards(kind) {
+  var keys = revToday(kind); if (!keys.length) return '';
+  return '<div class="revbox"><h3>🔁 Review: ' + keys.length + ' to beat</h3><p class="sub">Things you missed before. Remember them 4 times (after 1, 3, 7 and 21 days) and they are beaten for good.</p>' + keys.map(function (key) {
+    var rec = revRec(key);
+    if (kind === 'd') { var i = +key.slice(2), q = QUIZ[i]; return quizCard(q, i, rec ? rec.j : null, 'rev-quiz', key, topicName(quizTopic(i)) + ' · ' + revStage(key)); }
+    if (kind === 'c') { var o = calcMake(calcIdx(key.slice(2)), 'rev-' + todayStr() + '-' + key); return calcCard(o, rec, 'rev-calc', revStage(key) + ' · new numbers', key); }
+    return deepCard(deepById(key.slice(2)), rec, key, revStage(key), true);
+  }).join('') + '</div>';
+}
+function quizCard(q, i, ans, act, key, label) {
+  return '<div class="quiz"><div class="rr" style="color:var(--' + R[q[0]].cls + ')">' + esc(label) + '</div><p class="qq">' + esc(q[1]) + '</p><div class="qopts">' + q[2].map(function (o, j) {
+    var cls = ans == null ? '' : j === q[3] ? ' right' : j === ans ? ' wrong' : '';
+    return '<button class="btn ghost small qopt' + cls + '" data-act="' + act + '" data-i="' + esc(key) + '" data-j="' + j + '"' + (ans != null ? ' disabled' : '') + '>' + esc(o) + '</button>';
+  }).join('') + '</div>' + (ans != null ? '<p class="qwhy">' + (ans === q[3] ? '✓ ' : '✗ ') + esc(q[4]) + '</p>' : '') + '</div>';
+}
+/* the three tabs */
+function studyBody() { // the Daily tab (kept under its old name)
   var st = studyToday();
   var done = st.q.filter(function (i) { return st.a[i] != null; }).length;
-  return '<h2>Study Scrolls</h2><p>Ten bite-size questions a day (' + done + '/' + st.q.length + ' done). Right answers pay class XP. Scrolls 1-3 pay full, 4-10 are bonus scrolls at half pay. ' + (st.right ? 'Scrolls solved so far: ' + st.right + '.' : '') + '</p>' + st.q.map(function (i, n) {
-    var q = QUIZ[i], ans = st.a[i];
-    return '<div class="quiz"><div class="rr" style="color:var(--' + R[q[0]].cls + ')">' + R[q[0]].klass + ' · scroll ' + (n + 1) + (n >= STUDY_FULL ? ' · bonus' : '') + '</div><p class="qq">' + esc(q[1]) + '</p><div class="qopts">' + q[2].map(function (o, j) {
-      var cls = ans == null ? '' : j === q[3] ? ' right' : j === ans ? ' wrong' : '';
-      return '<button class="btn ghost small qopt' + cls + '" data-act="quiz" data-i="' + i + '" data-j="' + j + '"' + (ans != null ? ' disabled' : '') + '>' + esc(o) + '</button>';
-    }).join('') + '</div>' + (ans != null ? '<p class="qwhy">' + (ans === q[3] ? '✓ ' : '✗ ') + esc(q[4]) + '</p>' : '') + '</div>';
+  return revCards('d') + '<p class="sub">Ten bite-size questions a day (' + done + '/' + st.q.length + ' done). Right answers pay class XP. Scrolls 1-3 pay full, 4-10 are bonus scrolls at half pay. Misses come back for review.' + (st.right ? ' Scrolls solved so far: ' + st.right + '.' : '') + '</p>' + st.q.map(function (i, n) {
+    return quizCard(QUIZ[i], i, st.a[i], 'quiz', i, R[QUIZ[i][0]].klass + ' · ' + topicName(quizTopic(i)) + ' · scroll ' + (n + 1) + (n >= STUDY_FULL ? ' · bonus' : ''));
   }).join('');
+}
+function calcBody() {
+  var t = todayStr(), a = learn().ca[t] || {}, list = calcToday(t), n = list.filter(function (o, k) { return a[k]; }).length;
+  return revCards('c') + '<p class="sub">Five problems a day with fresh numbers, so you can’t just remember the answer (' + n + '/' + CALC_N + ' done). Type a number; units are already shown. Right pays +' + CALC_PAY.xp + ' XP and ' + CALC_PAY.g + ' G. Wrong shows the steps and where yours went off.</p>' +
+    list.map(function (o, k) { return calcCard(o, a[k], 'calc', 'problem ' + (k + 1), k); }).join('');
+}
+function deepBody() {
+  var t = todayStr(), a = learn().pa[t] || {};
+  return teachCard() + revCards('p') + '<p class="sub">Two big "why" questions a day. Think, write your answer, then the explanation unlocks. Rate yourself honestly: nobody checks it but you.</p>' +
+    deepToday(t).map(function (d, k) { return deepCard(d, a[d[0]], d[0], 'Profound ' + (k + 1), false); }).join('');
+}
+/* teach-back: once a week, teach one Profound answer out loud */
+function teachCard() {
+  var L = learn(), t = todayStr(), w = mondayOf(t), tb = L.tb && L.tb.w === w ? L.tb : null, tip = WS.teach[dayNo(w) % Math.max(1, WS.teach.length)] || '';
+  if (tb && tb.d) { var dd = deepById(tb.id); return '<div class="teach done"><b>🎙️ Teach-back done this week</b><p class="sub">You taught: ' + esc(dd ? dd[2] : 'a Profound answer') + '</p></div>'; }
+  var mine = []; Object.keys(L.pa).sort().reverse().forEach(function (d) { if (d >= addDays(t, -14)) Object.keys(L.pa[d]).forEach(function (id) { if (L.pa[d][id].t && mine.indexOf(id) < 0 && deepById(id)) mine.push(id); }); });
+  if (!mine.length) return '<div class="teach"><b>🎙️ Teach-back of the week</b><p class="sub">Answer a Profound question below, then teach it out loud once this week for +' + TEACH_PAY.xp + ' XP, ' + TEACH_PAY.g + ' G and ' + TEACH_PAY.gems + ' 💎. Great public speaking practice.</p></div>';
+  return '<div class="teach"><b>🎙️ Teach-back of the week</b><p class="sub">Pick one of your answers and teach it out loud for 2-3 minutes. ' + esc(tip) + '</p><div class="drow"><select id="tbPick" aria-label="Which answer to teach">' + mine.map(function (id) { var d = deepById(id); return '<option value="' + esc(id) + '">' + esc(d[2].length > 70 ? d[2].slice(0, 68) + '…' : d[2]) + '</option>'; }).join('') + '</select><button class="btn small' + (teachArm ? ' arm' : '') + '" data-act="teach">' + (teachArm ? 'Tap again: I taught it' : 'I taught it') + '</button></div></div>';
+}
+function teachDone() {
+  if (!teachArm) { teachArm = true; render(); setTimeout(function () { if (teachArm) { teachArm = false; if (tab === 'study') render(); } }, 5000); return; }
+  teachArm = false; var L = learn(), t = todayStr(), w = mondayOf(t); if (L.tb && L.tb.w === w && L.tb.d) return;
+  var sel = document.getElementById('tbPick'), id = sel ? sel.value : '', d = deepById(id); if (!d) return;
+  L.tb = { w: w, id: id, d: t }; var xp = Math.round(TEACH_PAY.xp * mult()); addXp(xp, 'K'); S.gold += TEACH_PAY.g; S.gems = (S.gems || 0) + TEACH_PAY.gems; addTopic('speak', TXP.teach); addTopic(d[1], TXP.teach);
+  studyRow({ tab: 'Teach-back', topic: d[1], q: d[2], you: 'Taught it out loud', right: '', res: 'Done', sc: '', why: '' });
+  log('Taught a Profound answer out loud'); persist(); render(); toast('🎙️ Teacher mode! +' + xp + ' XP · +' + TEACH_PAY.g + ' G · +' + TEACH_PAY.gems + ' 💎', true); beep(2);
+}
+function topicPanel() {
+  var L = learn(), keys = Object.keys(WS.TOPICS);
+  keys.sort(function (a, b) { return (L.tx[b] || 0) - (L.tx[a] || 0); });
+  return '<details class="topics"><summary>📚 Topic levels' + (L.beaten ? ' · ' + L.beaten + ' reviews beaten' : '') + '</summary><div class="tgrid">' + keys.map(function (k) {
+    var x = topicLv(L.tx[k]); return '<div class="tlv"><b>' + esc(topicName(k)) + '</b><small>Lv ' + x.lv + ' · ' + topicTitle(x.lv) + '</small><span class="bar"><i style="width:' + Math.round(x.cur / x.need * 100) + '%"></i></span></div>';
+  }).join('') + '</div><p class="sub" style="font-size:12px">Every answer grows its topic. Ranks: Seeker, Disciple (Lv 1), Scribe (3), Teacher (6), Sage (10). Your full history is in the Study Log tab of your sheet.</p></details>';
+}
+function studyDue() { return studyLeft() + calcLeft() + deepLeft() + revDue(); }
+function viewStudy() {
+  var dots = { d: studyLeft() + revToday('d').filter(function (k) { return !revRec(k); }).length, c: calcLeft() + revToday('c').filter(function (k) { return !revRec(k); }).length, p: deepLeft() + revToday('p').filter(function (k) { var r = revRec(k); return !r || !r.r; }).length };
+  var seg = '<div class="seg stabs" role="tablist" aria-label="Study sections">' + [['d', 'Daily'], ['c', 'Calculations'], ['p', 'Profound']].map(function (x) { return '<button class="btn small' + (studyTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (studyTab === x[0]) + '" data-act="studytab" data-t="' + x[0] + '">' + x[1] + (dots[x[0]] ? '<i class="rdot">' + dots[x[0]] + '</i>' : '') + '</button>'; }).join('') + '</div>';
+  var waiting = learn().out.length, sheet = S.home && S.home.os && S.home.os.sheet && S.home.os.sheet.url;
+  var foot = '<p class="sub" style="font-size:12px">' + (sheet ? (waiting ? waiting + ' answer' + (waiting === 1 ? '' : 's') + ' waiting to go to your Study Log.' : '✓ All answers are in the Study Log tab of your sheet.') : 'Link your sheet (Life › Sheet Link) to keep every answer in a Study Log tab.') + '</p>';
+  return '<section class="panel"><div class="sec-head"><h2>Study</h2><span class="sub">' + revDue() + ' review' + (revDue() === 1 ? '' : 's') + ' due · ' + (learn().beaten || 0) + ' beaten</span></div>' + seg + topicPanel() + '</section>' +
+    '<section class="panel">' + (studyTab === 'c' ? calcBody() : studyTab === 'p' ? deepBody() : studyBody()) + foot + '</section>';
 }
 function answerQuiz(i, j) {
   var st = studyToday(); if (st.q.indexOf(i) < 0 || st.a[i] != null) return;
-  var q = QUIZ[i], ok = j === q[3]; st.a[i] = j;
+  var q = QUIZ[i], ok = j === q[3], tp = quizTopic(i); st.a[i] = j;
   var pay = studyPay(st, i);
-  if (ok) { st.right++; addXp(pay.xp, q[0]); S.gold += pay.g; } else addXp(pay.miss, q[0]);
+  if (ok) { st.right++; addXp(pay.xp, q[0]); S.gold += pay.g; } else { addXp(pay.miss, q[0]); revAdd('q:' + i); }
+  addTopic(tp, ok ? TXP.right : TXP.miss);
+  studyRow({ tab: 'Daily', topic: tp, q: q[1], you: q[2][j], right: q[2][q[3]], res: ok ? 'Right' : 'Wrong', sc: ok ? 1 : 0, why: ok ? '' : q[4] });
   try { bookYear(todayStr()).quiz = (bookYear(todayStr()).quiz || 0) + (ok ? 1 : 0); } catch (e) {}
-  persist(); render(); toast(ok ? 'Correct! +' + pay.xp + ' ' + R[q[0]].klass + ' XP · +' + pay.g + ' G' : 'Not quite, but now you know. +' + pay.miss + ' XP for trying.');
+  persist(); render(); toast(ok ? 'Correct! +' + pay.xp + ' ' + R[q[0]].klass + ' XP · +' + pay.g + ' G' : 'Not quite, but now you know. +' + pay.miss + ' XP for trying. It comes back for review tomorrow.');
+}
+
+/* update 55: Bezalel's Bench, the KiCad board ladder (Exodus 31:1-5). One rung at a time; tick the steps, then finish the rung. */
+function bench() { if (!S.bench || typeof S.bench !== 'object') S.bench = {}; if (!S.bench.st) S.bench.st = {}; if (!S.bench.done) S.bench.done = {}; return S.bench; }
+function benchRung() { var B = bench(); for (var i = 0; i < WS.ladder.length; i++) if (!B.done[WS.ladder[i][0]]) return i; return WS.ladder.length; }
+function viewBench() {
+  var B = bench(), cur = benchRung(), L = WS.ladder;
+  var rungs = L.map(function (r, i) {
+    var rw = r[4], pay = '+' + rw.xp + ' XP · ' + rw.g + ' G · ' + rw.gems + ' 💎';
+    if (B.done[r[0]]) return '<div class="rung done"><div class="rr">Rung ' + (i + 1) + '</div><b>' + esc(r[1]) + '</b><span class="stamp s">BUILT · ' + esc(shortDate(B.done[r[0]])) + '</span></div>';
+    if (i > cur) return '<div class="rung locked"><div class="rr">Rung ' + (i + 1) + '</div><b>🔒 ' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></div>';
+    var ticks = r[3].map(function (s, j) { var on = !!B.st[r[0] + ':' + j]; return '<button class="bstep' + (on ? ' on' : '') + '" data-act="bstep" data-r="' + r[0] + '" data-j="' + j + '" aria-pressed="' + on + '"><span class="bx">' + (on ? '✓' : '') + '</span>' + esc(s) + '</button>'; }).join('');
+    var all = r[3].every(function (s, j) { return B.st[r[0] + ':' + j]; }), arm = benchArm === r[0];
+    return '<div class="rung now"><div class="rr">Rung ' + (i + 1) + ' · now building</div><b>' + esc(r[1]) + '</b><p class="sub">' + esc(r[2]) + '</p><div class="bsteps">' + ticks + '</div><p class="sub" style="font-size:12px">Reward: ' + pay + '</p><button class="btn' + (arm ? ' arm' : '') + '" data-act="bdone" data-r="' + r[0] + '"' + (all ? '' : ' disabled') + '>' + (all ? (arm ? 'Tap again: it’s built' : 'Finish this rung') : 'Tick every step first') + '</button></div>';
+  }).join('');
+  return '<section class="panel"><div class="sec-head"><h2>Bezalel’s Bench</h2><span class="sub">KiCad board ladder · ' + cur + ' / ' + L.length + ' built</span></div><p class="sub">“I have filled him with the Spirit of God, with wisdom, understanding, knowledge and all kinds of skills” (Exodus 31:3). Climb from your first LED board to your own guitar pedal. Take your time: each rung is a real project.</p><div class="ladder">' + rungs + '</div></section>';
+}
+function benchStep(id, j) { var B = bench(), k = id + ':' + j, r = WS.ladder[benchRung()]; if (!r || r[0] !== id) return; if (B.st[k]) delete B.st[k]; else B.st[k] = todayStr(); persist(); render(); }
+function benchDone(id) {
+  var B = bench(), i = benchRung(), r = WS.ladder[i]; if (!r || r[0] !== id || !r[3].every(function (s, j) { return B.st[id + ':' + j]; })) return;
+  if (benchArm !== id) { benchArm = id; render(); setTimeout(function () { if (benchArm === id) { benchArm = null; if (tab === 'bench') render(); } }, 5000); return; }
+  benchArm = null; undoSnap = JSON.stringify(S); B.done[id] = todayStr();
+  var rw = r[4]; addXp(rw.xp, 'C'); S.gold += rw.g; S.gems = (S.gems || 0) + rw.gems; addTopic('pcb', TXP.rung);
+  log('Built a board on Bezalel’s Bench: ' + r[1]); addProof('Built a KiCad board: ' + r[1]);
+  studyRow({ tab: 'Bezalel’s Bench', topic: 'pcb', q: 'Rung ' + (i + 1) + ': ' + r[1], you: 'Built', right: '', res: 'Done', sc: '', why: r[2] });
+  persist(); render(); toast('🔧 Rung ' + (i + 1) + ' built: ' + r[1] + '! +' + rw.xp + ' XP · +' + rw.g + ' G · +' + rw.gems + ' 💎', true); beep(3);
 }
 
 /* update 23: Flee! (2 Timothy 2:22). When an urge hits, don't fight it alone in the moment: leave.
@@ -4207,7 +4481,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden)
 
 /* ---------- rendering ---------- */
 var tab = 'today';
-function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail', 'store', 'fame'].indexOf(h) >= 0 ? h : 'camp'; }
+function route() { var h = (location.hash || '').replace('#', ''); if (h === 'armor') { h = 'relics'; armTab = 'a'; } tab = ['camp', 'quests', 'today', 'boss', 'backlog', 'brave', 'urgent', 'bench', 'journey', 'relics', 'shop', 'games', 'stats', 'settings', 'study', 'flee', 'valve', 'scroll', 'mail', 'store', 'fame'].indexOf(h) >= 0 ? h : 'camp'; }
 function relicMini(i) {
   var id = S.equip[i], r = id && RBY[id];
   if (r && isComplete(id)) return '<button class="rs filled ' + r.rarity + '" data-act="slot" data-i="' + i + '" title="' + esc(r.name + ': ' + r.fx.map(effShort).join(' · ')) + '" aria-label="Relic slot ' + (i + 1) + ': ' + esc(r.name) + '">' + relicIcon(r, 'ico') + '</button>';
@@ -5189,7 +5463,9 @@ var WALKS = [
   ['w50', 'K', 'Trip leader', 'Plan and lead a day trip for friends: route, budget, food, everything.', 'Have a plan B for rain.'],
   ['w51', 'T', 'Paper trader', 'Run a one-month paper-trading challenge with written rules. Log every trade and its reason, then review what worked.', 'Most traders who skip this step pay for the lesson with real money.'],
   ['w52', 'C', 'AI short film', 'Make a 30 to 60 second AI short with a story: script it with Claude, generate the scenes, edit, add sound, and show one person.', 'Finished beats perfect. Version 1 is the hardest one.'],
-  ['w53', 'M', 'Quiet hour', 'Spend one full hour alone with no screens, music or books: a notebook and a walk are allowed. Write what came up.', 'Your best ideas are waiting behind the noise.']
+  ['w53', 'M', 'Quiet hour', 'Spend one full hour alone with no screens, music or books: a notebook and a walk are allowed. Write what came up.', 'Your best ideas are waiting behind the noise.'],
+  // update 55
+  ['w54', 'C', 'Order a real board', 'Design a PCB in KiCad and actually order it from a fab (JLCPCB, PCBWay...). Pay, wait, and hold it in your hands.', 'The first board always has a mistake. That is how every engineer learns.']
 ];
 var WALK_N = 5;
 var WALK_PAY = { xp: 250, g: 400, gems: 5 };
@@ -5287,7 +5563,7 @@ function drawUrgFoe() { var cv = document.getElementById('urgCv'); if (!cv || !i
    - Quests: big cards for Daily Quests, Bounties, Raid and Water Walk.
    - Journey: the idle battle, the stage strip, your gear and the World Map.
    - Profile (tap your face): Status and Settings. */
-var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave', 'urgent'];
+var QUEST_TABS = ['quests', 'today', 'backlog', 'boss', 'brave', 'urgent', 'bench'];
 var APP_TABS = ['study', 'flee', 'valve', 'scroll', 'mail', 'games'];
 var NAV = [['camp', 'flame', 'Camp'], ['quests', 'book', 'Quests'], ['journey', 'sword', 'Journey'], ['relics', 'shield', 'Armory'], ['shop', 'coin', 'Market']];
 function navOf(t) { return QUEST_TABS.indexOf(t) >= 0 ? 'quests' : t === 'journey' || t === 'relics' || t === 'shop' ? t : t === 'stats' || t === 'settings' ? '' : 'camp'; }
@@ -5478,6 +5754,7 @@ function viewQuestHub() {
     card('#boss', 'crown', 'Raid', esc(boss.name) + ' · ' + b.steps.filter(Boolean).length + '/3 steps', b.status === 'active' ? '' : '', 'raid') +
     card('#brave', 'drop', 'Water Walk', wl + ' hard quests left this month', wl, 'walk') +
     card('#urgent', 'sword', 'Urgent Quest', isMB() ? '👑 ' + esc(mbName()) + (S.idle.mbDown ? ' is on its knees!' : ' blocks the road') : 'Mini-boss at the end of stage ' + S.idle.stage, isMB() ? '!' : '', 'urgent' + (isMB() ? ' hot' : '')) +
+    card('#bench', 'chip', 'Bezalel’s Bench', 'KiCad board ladder · ' + benchRung() + ' / ' + WS.ladder.length + ' built', '', 'bench') +
     '</div></section>';
 }
 /* the world map: six lands along one road */
@@ -5590,17 +5867,19 @@ function viewMail() {
 }
 function viewApp(k) {
   var T = { study: 'Study', flee: 'Flee!', valve: 'Check-in', scroll: 'Scroll', mail: 'Mailbox' }[k];
-  var body = k === 'study' ? '<section class="panel">' + studyBody() + '</section>' : k === 'flee' ? '<section class="panel">' + fleeBody() + '</section>' + fleeExtras() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
+  var body = k === 'study' ? viewStudy() : k === 'flee' ? '<section class="panel">' + fleeBody() + '</section>' + fleeExtras() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
   return backBar('#camp', 'Camp', T) + body;
 }
 
 function render() {
   stopArena(); route(); ensureIdle(); ensureMail(); renderHud();
   var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
-  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
+  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'bench' ? qb('Bezalel’s Bench', viewBench()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
     tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : tab === 'store' ? backBar('#camp', 'Camp', 'Joseph’s Storehouse') + viewStore() : tab === 'fame' ? backBar('#camp', 'Camp', 'Hall of Fame') + viewFame() : viewApp(tab);
+  var foc = document.activeElement, focId = foc && foc.id && /^(cin-|dta-)/.test(foc.id) ? foc.id : null, focAt = focId ? foc.selectionStart : 0; // update 55: keep typing after a redraw
   $('#app').innerHTML = '<div class="page page-' + tab + '" style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
+  if (focId) { var fe = document.getElementById(focId); if (fe) { try { fe.focus({ preventScroll: true }); fe.setSelectionRange(focAt, focAt); } catch (e) {} } }
   var cc = $('#campCv'); if (cc) paintCamp(cc); var mc = $('#mapCv'); if (mc) paintMap(mc);
   initArena(); if (tab === 'fame') { drawTrophies(); fameSeenAll(); } if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); } if (tab === 'urgent') drawUrgFoe();
 }
@@ -5761,6 +6040,17 @@ document.addEventListener('click', function (e) {
     log('Took Elijah’s Rest: 3 clears keep the streak today'); persist(); render(); toast('Elijah’s Rest: 3 clears keep your streak today. Rest is part of the journey.');
   }
   else if (act === 'quiz') answerQuiz(+b.getAttribute('data-i'), +b.getAttribute('data-j'));
+  else if (act === 'studytab') { studyTab = b.getAttribute('data-t'); render(); }
+  else if (act === 'calc') answerCalc(+b.getAttribute('data-k'));
+  else if (act === 'rev-quiz') answerRevQuiz(b.getAttribute('data-i'), +b.getAttribute('data-j'));
+  else if (act === 'rev-calc') answerRevCalc(b.getAttribute('data-k'));
+  else if (act === 'deep-lock') lockDeep(b.getAttribute('data-k'));
+  else if (act === 'deep-rate') rateDeep(b.getAttribute('data-k'), b.getAttribute('data-r'));
+  else if (act === 'rev-deep') lockRevDeep(b.getAttribute('data-k'));
+  else if (act === 'rev-rate') rateRevDeep(b.getAttribute('data-k'), b.getAttribute('data-r'));
+  else if (act === 'teach') teachDone();
+  else if (act === 'bstep') benchStep(b.getAttribute('data-r'), +b.getAttribute('data-j'));
+  else if (act === 'bdone') benchDone(b.getAttribute('data-r'));
   else if (act === 'flee') { S.urge = { k: b.getAttribute('data-k'), t: Date.now(), a: Math.floor(Math.random() * FLEE_ACTS.length) }; persist(); render(); toast('Go. Ten minutes. You’ve got this.'); }
   else if (act === 'flee-swap') { if (S.urge) { S.urge.a++; persist(); render(); } }
   else if (act === 'flee-win') {
@@ -5911,9 +6201,17 @@ document.addEventListener('submit', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#ov').hidden && !spinning) { closeOv(); render(); } });
 window.addEventListener('hashchange', render);
+var draftT = null;
 document.addEventListener('input', function (e) {
+  var id = e.target.id || '';
+  if (id.indexOf('cin-') === 0) { calcDraft[id] = e.target.value; return; }
+  if (id.indexOf('dta-') === 0) { var dk = e.target.getAttribute('data-dk'); deepDraft[dk] = e.target.value; var c = document.getElementById('dct-' + dk); if (c) c.textContent = deepCount(e.target.value); clearTimeout(draftT); draftT = setTimeout(saveDrafts, 800); return; }
   if (e.target.id === 'volSfx') S.vol.sfx = e.target.value / 100;
   else if (e.target.id === 'volMusic') { S.vol.music = e.target.value / 100; setMusicVol(); }
+});
+document.addEventListener('keydown', function (e) { // update 55: Enter checks a calculation
+  var id = e.target && e.target.id || ''; if (e.key !== 'Enter' || id.indexOf('cin-') !== 0) return; e.preventDefault();
+  var k = id.slice(4); if (k.indexOf('c:') === 0) answerRevCalc(k); else answerCalc(+k);
 });
 document.addEventListener('change', function (e) { if (e.target.id === 'bkfilein' && e.target.files && e.target.files[0]) { var fr = new FileReader(); fr.onload = function () { var ta = document.getElementById('bkin'); if (ta) ta.value = String(fr.result || ''); bkArm = 0; bkLoad(); }; fr.readAsText(e.target.files[0]); return; } if (e.target.id === 'volSfx') { persist(); beep(1); } else if (e.target.id === 'volMusic') persist(); });
 document.addEventListener('visibilitychange', function () {

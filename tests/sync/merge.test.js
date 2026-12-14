@@ -79,5 +79,19 @@ pc = clone(base); ipad = clone(base); pc.equip = [null, 'r1', null]; ipad.equip 
 m = merge(base, pc, ipad);
 check('Equipped relics move together', JSON.stringify(m.equip) === JSON.stringify(['r1', 'r2', null]));
 
+// 9. update 55: Study on two devices. Topic XP adds up, answers from both stay, a sent Study Log row stays gone, reviews from both are kept
+{
+  const b9 = clone(base); b9.learn = { tx: { elec: 30 }, ca: {}, pa: {}, ra: {}, rev: [{ id: 'q:1', due: '2026-12-14', s: 1, n: 1 }], out: [{ id: 's1', q: 'old' }], beaten: 2 };
+  const p9 = clone(b9), i9 = clone(b9);
+  p9.learn.tx.elec = 40; p9.learn.ca['2026-12-14'] = { 0: { v: 5, ok: true } }; p9.learn.out = [{ id: 's2', q: 'pc' }]; // PC sent s1 to the sheet and answered a calc
+  i9.learn.tx.elec = 33; i9.learn.tx.theo = 12; i9.learn.pa['2026-12-14'] = { p3: { t: 'my thought', r: 'p' } }; i9.learn.out.push({ id: 's3', q: 'ipad' });
+  i9.learn.rev.push({ id: 'p:p3', due: '2026-12-15', s: 0, n: 1 }); i9.learn.beaten = 3; i9.savedAt = 999;
+  m = merge(b9, p9, i9);
+  check('Study: topic XP from both devices adds up', m.learn.tx.elec === 43 && m.learn.tx.theo === 12, JSON.stringify(m.learn.tx));
+  check('Study: answers from both devices kept', m.learn.ca['2026-12-14'][0].ok === true && m.learn.pa['2026-12-14'].p3.t === 'my thought');
+  check('Study: a row already sent to the sheet stays gone, new rows from both kept', m.learn.out.map((r) => r.id).sort().join(',') === 's2,s3', m.learn.out.map((r) => r.id).join(','));
+  check('Study: reviews from both kept, beaten count kept', m.learn.rev.length === 2 && m.learn.beaten === 3);
+}
+
 console.log(fails ? `${fails} merge checks FAILED` : 'All merge checks passed.');
 process.exit(fails ? 1 : 0);

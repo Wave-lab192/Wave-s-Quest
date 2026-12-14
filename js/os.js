@@ -49,6 +49,7 @@
   function part() { var h = new Date().getHours(); return h < 15 ? 'Morning' : 'Night'; }
   // quests that tick a box for you
   var QUEST_TICK = { teeth: 'Morning/Brushes', luke: 'Night/Bible', scripture: 'Night/Bible', workout: 'Evening/Gym' };
+  document.addEventListener('wq-study', function () { if (O().sheet.url) soon(); });
   document.addEventListener('wq-quest', function (e) { var k = e.detail && QUEST_TICK[e.detail.id]; if (k) tick(k, true, e.detail.date); });
 
   /* ---------- minutes from the room's timers ---------- */
@@ -64,7 +65,7 @@
     // update 46: the room and desktop are gone; the life apps open from the Life button in the game's tray
     return [
       { app: 'notes', n: 'Notes', i: 'note', badge: openNotes || '' }, { app: 'life', n: 'Life Report', i: 'check', dot: lifeDot }, { app: 'money', n: 'Frog Bank', i: 'frog' },
-      { app: 'screen', n: 'Screen Time', i: 'clock' }, { app: 'link', n: 'Sheet Link', i: 'link', dot: !!o.sheet.err }
+      { app: 'screen', n: 'Screen Time', i: 'clock' }, { app: 'link', n: 'Sheet Link', i: 'link', dot: !!o.sheet.err || !!o.sheet.oldScript }
     ];
   }
   function build() {
@@ -177,11 +178,19 @@
       '</div>' +
       '<div class="os-bars">' + rows.map(function (r) { var h = Math.floor(r.tot / 60), m = r.tot % 60; return '<div class="os-bar"><span>' + esc(niceDate(r.d)) + '</span><i style="width:' + Math.round(r.tot / max * 100) + '%" class="' + (r.tot >= 240 ? 'hi' : r.tot >= 120 ? 'mid' : '') + '"></i><b>' + (h ? h + 'h ' : '') + m + 'm</b></div>'; }).join('') + '</div>';
   }
+  // update 55: Study Log status. The Study Log needs the new Code.gs (an old script just ignores the rows, so they wait in the game).
+  function studyHtml(s) {
+    var S = G && G.S(), n = S && S.learn && Array.isArray(S.learn.out) ? S.learn.out.length : 0;
+    if (!s.url) return n ? '<p class="os-foot">' + n + ' Study answers are waiting for a linked sheet.</p>' : '';
+    if (s.oldScript) return '<p class="os-warn"><b>Update your sheet script for the Study Log.</b> ' + n + ' Study answers are waiting. In your sheet: <b>Extensions › Apps Script</b>, replace everything with the new <b>tools/sheet/Code.gs</b>, Save, then <b>Deploy › Manage deployments</b>, tap the pencil, Version: <b>New version</b>, Deploy. Your link stays the same.</p>';
+    return '<p class="os-foot">Study Log: ' + (n ? n + ' answer' + (n === 1 ? '' : 's') + ' waiting to send.' : 'all answers sent ✓') + '</p>';
+  }
   // Sheet Link
   function linkHtml() {
     var s = O().sheet;
     return (s.url ? '<p><b>Linked.</b> ' + esc(syncLine()) + '</p><div class="os-row"><button class="btn small" data-a="syncnow">Sync now</button><a class="btn ghost small" href="' + SHEET_VIEW + '" target="_blank" rel="noopener">Open my sheet ↗</a><button class="btn ghost small" data-a="unlink">Unlink</button></div>'
       : '<p>Link this game to your Life Report sheet so Notes, Life Report, Frog Bank and Screen Time show up there too (and notes you add in the sheet show up here).</p>') +
+      studyHtml(s) +
       '<ol class="os-steps"><li>Open your sheet, then <b>Extensions › Apps Script</b>.</li><li>Delete what is there and paste the code from <b>tools/sheet/Code.gs</b> in the Wave’s Quest repo. Save.</li><li><b>Deploy › New deployment</b>, type <b>Web app</b>, execute as <b>Me</b>, access <b>Anyone</b>. Copy the Web app URL.</li><li>Paste it here and tap Link.</li></ol>' +
       '<div class="os-row"><input id="linkUrl" class="os-in" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.url || '') + '" data-enter="link"><button class="btn small" data-a="link">Link</button></div>' +
       '<p class="os-foot">Keep this URL private: anyone who has it can write to your sheet. It is saved only in your own game save. The Feeling tab is never read.</p>';
@@ -237,7 +246,8 @@
     var money = o.money.filter(function (m) { return !m.sent; }).map(function (m) { return { id: m.id, date: m.date, kind: m.kind, amt: m.amt, note: m.note }; });
     var notes = o.notes.map(function (n) { return { id: n.id, done: !!n.done, text: n.text, list: n.list || '', upd: n.upd || 0, del: n.del ? 1 : 0, s: n.s ? 1 : 0 }; });
     var sentNotes = JSON.stringify(notes);
-    fetch(o.sheet.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ app: 'wq', v: 1, drc: drc, screen: screen, log: log, money: money, notes: notes }) })
+    var GS = G.S(), study = (GS && GS.learn && Array.isArray(GS.learn.out) ? GS.learn.out : []).slice(0, 60); // update 55: Study Log rows
+    fetch(o.sheet.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ app: 'wq', v: 2, drc: drc, screen: screen, log: log, money: money, notes: notes, study: study }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || !j.ok) throw new Error((j && j.error) || 'the sheet said no');
@@ -255,6 +265,9 @@
         // notes: take the sheet's list, unless a note changed while we were waiting
         var nowNotes = JSON.stringify(o2.notes.map(function (n) { return { id: n.id, done: !!n.done, text: n.text, list: n.list || '', upd: n.upd || 0, del: n.del ? 1 : 0, s: n.s ? 1 : 0 }; }));
         if (Array.isArray(j.notes) && nowNotes === sentNotes) o2.notes = j.notes.map(function (n) { return { id: n.id, text: n.text, list: n.list || '', done: !!n.done, upd: n.upd || 0, s: 1 }; });
+        // update 55: rows the sheet has saved leave the queue. An old script (no study reply) keeps them waiting.
+        if (Array.isArray(j.study)) { var got = {}; j.study.forEach(function (id) { got[id] = 1; }); var L2 = G.S().learn; if (L2 && Array.isArray(L2.out)) L2.out = L2.out.filter(function (r) { return !got[r.id]; }); o2.sheet.oldScript = false; }
+        else if (study.length) o2.sheet.oldScript = true;
         o2.sheet.last = now(); o2.sheet.err = '';
         busy = false; save(); if (open) draw(); paintDots();
       })
