@@ -1,0 +1,83 @@
+/* Quick checks of the merge rules in js/sync.js (no browser needed).  Run: node tests/sync/merge.test.js */
+const { merge } = require('../../js/sync.js');
+let fails = 0;
+function check(what, ok, note) { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${note ? '  (' + note + ')' : ''}`); }
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const base = { v: 1, savedAt: 100, xp: 500, gold: 1000, gems: 3, shields: 1, seq: 5, settledThrough: '2026-12-12',
+  weapons: { own: { w1: 1, w15: 3 }, eq: 'w15' }, idle: { stage: 4, kills: 10, ehp: 50, last: 1000, silver: 20, tot: { kills: 100, gold: 400 } }, world: { n: 1 },
+  days: { '2026-12-13': { board: ['a', 'b', 'c'], done: ['a'], cleared: false } }, chests: [{ id: 'c3', tier: 'wood' }, { id: 'c4', tier: 'gold' }],
+  log: [{ d: '2026-12-12', m: 'old line' }], bosses: { '2026-12-07': { steps: [true, false, false] } }, equip: ['r1', null, null] };
+
+// 1. Reed upgraded on the iPad, quest done on the PC
+let pc = clone(base), ipad = clone(base);
+ipad.weapons.own.w15 = 4; ipad.gold -= 128; ipad.idle.silver -= 3; ipad.savedAt = 200;
+pc.days['2026-12-13'].done.push('b'); pc.xp += 30; pc.gold += 12; pc.savedAt = 210;
+let m = merge(base, pc, ipad);
+check('Reed upgrade from the iPad kept', m.weapons.own.w15 === 4);
+check('Quest from the PC kept', m.days['2026-12-13'].done.includes('b') && m.xp === 530);
+check('Gold = spent on iPad + earned on PC', m.gold === 1000 - 128 + 12, m.gold);
+check('Silver spent on the iPad', m.idle.silver === 17);
+
+// 2. Both devices upgraded the Reed (both paid) -> two levels, capped at +10
+pc = clone(base); ipad = clone(base); pc.weapons.own.w15 = 4; ipad.weapons.own.w15 = 4; pc.gold -= 128; ipad.gold -= 128;
+m = merge(base, pc, ipad);
+check('Two upgrades on two devices = two levels', m.weapons.own.w15 === 5 && m.gold === 1000 - 256);
+pc = clone(base); ipad = clone(base); base.weapons.own.w15 = 9; pc.weapons.own.w15 = 10; ipad.weapons.own.w15 = 10;
+m = merge(base, pc, ipad); base.weapons.own.w15 = 3;
+check('Never past +10', m.weapons.own.w15 === 10);
+
+// 3. Chests: opened on one device, a new one found on the other
+pc = clone(base); ipad = clone(base);
+pc.chests = pc.chests.filter((c) => c.id !== 'c3'); // opened on PC
+ipad.chests.push({ id: 'c5', tier: 'silver' }); ipad.seq = 6;
+m = merge(base, pc, ipad);
+check('Opened chest stays opened', !m.chests.some((c) => c.id === 'c3'));
+check('New chest from the iPad arrives', m.chests.some((c) => c.id === 'c5'));
+// both devices found a new chest with the same number
+pc = clone(base); ipad = clone(base);
+pc.chests.push({ id: 'c5', tier: 'wood' }); ipad.chests.push({ id: 'c5', tier: 'boss' }); pc.seq = ipad.seq = 6;
+m = merge(base, pc, ipad);
+check('Two different new chests with the same number: both kept', m.chests.length === 4 && new Set(m.chests.map((c) => c.id)).size === 4, m.chests.map((c) => c.id).join(','));
+check('Next chest number is free', m.seq > 5 && !m.chests.some((c) => c.id === 'c' + m.seq), 'seq ' + m.seq);
+
+// 4. Battle: the copy further along the road wins the battle spot; kills add up
+pc = clone(base); ipad = clone(base);
+pc.idle.stage = 6; pc.idle.kills = 2; pc.idle.ehp = 900; pc.idle.tot.kills = 140; pc.idle.last = 5000;
+ipad.idle.stage = 4; ipad.idle.kills = 30; ipad.idle.ehp = 10; ipad.idle.tot.kills = 120; ipad.idle.last = 3000; ipad.savedAt = 999;
+m = merge(base, pc, ipad);
+check('Battle spot from the device further ahead', m.idle.stage === 6 && m.idle.kills === 2 && m.idle.ehp === 900);
+check('Kill counts from both devices add up', m.idle.tot.kills === 160);
+check('Idle clock = the latest one', m.idle.last === 5000);
+
+// 5. Lists, flags and steps
+pc = clone(base); ipad = clone(base);
+pc.log.unshift({ d: '2026-12-13', m: 'PC line' }); ipad.log.unshift({ d: '2026-12-14', m: 'iPad line' });
+pc.bosses['2026-12-07'].steps[1] = true; ipad.bosses['2026-12-07'].steps[2] = true;
+pc.days['2026-12-13'].cleared = true; ipad.days['2026-12-13'].cleared = false; ipad.days['2026-12-13'].done.push('c'); ipad.savedAt = 999;
+m = merge(base, pc, ipad);
+check('Log lines from both, newest first', m.log.length === 3 && m.log[0].m === 'iPad line' && m.log[1].m === 'PC line');
+check('Raid phases from both devices', m.bosses['2026-12-07'].steps.join() === 'true,true,true');
+check('A cleared day stays cleared', m.days['2026-12-13'].cleared === true);
+
+// 6. A deliberate fresh start or loaded backup replaces everything
+pc = clone(base); ipad = clone(base); ipad.resetAt = 5000; ipad.xp = 0; ipad.gold = 0;
+m = merge(base, pc, ipad);
+check('Reset on the iPad wins over old progress', m.xp === 0 && m.gold === 0 && m.resetAt === 5000);
+
+// 7. No base yet (first sync after this update): nothing is lost, the winner's choices are kept
+pc = clone(base); ipad = clone(base); ipad.weapons.own.w15 = 5; pc.xp = 900; pc.weapons.eq = 'w1';
+m = merge(null, pc, ipad, { prefer: 'l' });
+check('Without a base: higher Reed level kept', m.weapons.own.w15 === 5);
+check('Without a base: the PC (more XP) keeps its equipped weapon and XP', m.weapons.eq === 'w1' && m.xp === 900);
+
+// 8. Nothing changed on one side: the other side is taken exactly
+pc = clone(base); ipad = clone(base); ipad.gold = 1; ipad.weapons.eq = 'w1';
+m = merge(base, pc, ipad);
+check('One side unchanged: the other side taken as is', m.gold === 1 && m.weapons.eq === 'w1');
+// equipped items move as one group (no duplicate relic in two slots)
+pc = clone(base); ipad = clone(base); pc.equip = [null, 'r1', null]; ipad.equip = ['r1', 'r2', null]; ipad.savedAt = 999;
+m = merge(base, pc, ipad);
+check('Equipped relics move together', JSON.stringify(m.equip) === JSON.stringify(['r1', 'r2', null]));
+
+console.log(fails ? `${fails} merge checks FAILED` : 'All merge checks passed.');
+process.exit(fails ? 1 : 0);

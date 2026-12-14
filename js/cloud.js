@@ -53,6 +53,20 @@ var WQ_CLOUD = (function () {
         if (json.length > 900000) console.warn('Save is close to the 1 MB cloud limit:', json.length, 'bytes');
         return doc.set({ v: obj.v || 1, xp: obj.xp || 0, savedAt: obj.savedAt || 0, resetAt: obj.resetAt || 0, json: json });
       },
+      // update 54: read, merge and write in one transaction, so two devices saving at the same moment can't overwrite each other.
+      // Transactions need the network: offline it fails and the game simply tries again later (no blind write waits in a queue).
+      update: function (fn) {
+        return firebase.firestore().runTransaction(function (tx) {
+          return tx.get(doc).then(function (s) {
+            var cur = null; if (s.exists) { try { cur = JSON.parse(s.data().json); } catch (e) { cur = null; } }
+            var obj = fn(cur); if (!obj) return null;
+            var json = JSON.stringify(obj);
+            if (json.length > 900000) console.warn('Save is close to the 1 MB cloud limit:', json.length, 'bytes');
+            tx.set(doc, { v: obj.v || 1, xp: obj.xp || 0, savedAt: obj.savedAt || 0, resetAt: obj.resetAt || 0, json: json });
+            return obj;
+          });
+        });
+      },
       onSnapshot: function (cb, err) { return doc.onSnapshot(function (s) { if (!s.metadata.hasPendingWrites) cb(wrapSnap(s)); }, err); }
     };
   }
