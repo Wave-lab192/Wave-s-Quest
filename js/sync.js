@@ -79,7 +79,7 @@ var WQ_SYNC = (function () {
       var cap = null; for (var c in CAPPED) if (match([c], p)) cap = CAPPED[c];
       if ((match(DELTA, p) || cap) && ctx.hasBase && typeof b === 'number') {
         var v = b + (l - b) + (r - b);
-        if (cap) v = Math.min(cap, v);
+        if (cap) v = Math.max(Math.min(l, r), Math.min(cap, v)); // update 56: a level never ends up lower than BOTH devices show (no lost Reed)
         v = Math.round(v * 1e6) / 1e6;
         return Math.max(0, v);
       }
