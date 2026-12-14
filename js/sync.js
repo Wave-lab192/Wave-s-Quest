@@ -15,7 +15,8 @@ var WQ_SYNC = (function () {
   // counters: both devices' changes are added together (paths use * for "any key")
   var DELTA = ['gold', 'gems', 'xp', 'shields', 'skips', 'sigils', 'fleeWins', 'realmXp.*', 'stats.*', 'parts.*', 'scrap.*', 'inv.*',
     'idle.silver', 'idle.gf', 'idle.tot.*', 'idle.kc.*', 'weapons.parts.*', 'armor.parts.*', 'armor.frag.*', 'buys.*', 'mvd.*',
-    'store.saved', 'walk.total', 'urgent.n', 'book.*.q', 'book.*.c', 'book.*.saved', 'book.*.p', 'book.*.mvd', 'book.*.r.*'];
+    'store.saved', 'walk.total', 'urgent.n', 'book.*.q', 'book.*.c', 'book.*.saved', 'book.*.p', 'book.*.mvd', 'book.*.r.*',
+    'learn.tx.*', 'learn.beaten', 'learn.n.*']; // update 55: Study topic XP, reviews beaten, answer counts
   // levels: both devices' upgrades count, but never past the cap
   var CAPPED = { 'weapons.own.*': 10, 'armor.own.*': 10, 'skills.*': 5 };
   // lists where each item is a thing that was added (quests done, log lines): keep additions from both sides

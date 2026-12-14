@@ -6,14 +6,18 @@
  * Copy the Web app URL into the game: Tabernacle OS > Sheet Link.
  * The URL is your key. Keep it private and never put it in the repo.
  *
- * It only reads and writes these tabs: Daily Reality Check, Notes, Screen Time, Game Log, Cash.
+ * It only reads and writes these tabs: Daily Reality Check, Notes, Screen Time, Game Log, Cash,
+ * and (update 55) Study Log + Study Topics, which it creates the first time you answer a Study question.
  * It never opens any other tab.
+ *
+ * Updating from an older version: paste this over the old code, Save, then Deploy > Manage deployments >
+ * pencil (edit) > Version: New version > Deploy. The Web app URL stays the same.
  */
 
-var TAB = { drc: 'Daily Reality Check', notes: 'Notes', screen: 'Screen Time', log: 'Game Log', cash: 'Cash' };
+var TAB = { drc: 'Daily Reality Check', notes: 'Notes', screen: 'Screen Time', log: 'Game Log', cash: 'Cash', study: 'Study Log', topics: 'Study Topics' };
 
 function doGet(e) {
-  return out_({ ok: true, app: 'wq-sheet', v: 1, notes: readNotes_() });
+  return out_({ ok: true, app: 'wq-sheet', v: 2, notes: readNotes_() });
 }
 
 function doPost(e) {
@@ -27,6 +31,7 @@ function doPost(e) {
     if (body.screen) res.screen = syncScreen_(body.screen);
     if (body.log) syncLog_(body.log);
     if (body.money && body.money.length) res.money = addMoney_(body.money);
+    if (Array.isArray(body.study)) res.study = body.study.length ? addStudy_(body.study) : [];
     res.notes = body.notes ? syncNotes_(body.notes) : readNotes_();
     return out_(res);
   } catch (err) {
@@ -159,4 +164,73 @@ function syncNotes_(list) {
   var last = s.getLastRow();
   if (last >= 2) s.getRange(2, 2, last - 1, 1).insertCheckboxes();
   return readNotes_();
+}
+
+/* Study Log (update 55): one row per answer from the Study app.
+   ID | Date | Tab | Topic | Question | Your answer | Right answer | Result | Score | Why / explanation
+   Score: 1 right, 0.5 partly, 0 wrong (blank for teach-backs and KiCad rungs). Rows already here (same ID) are skipped,
+   so sending twice never makes doubles. Returns the IDs that are now safely in the sheet. */
+var STUDY_HEAD = ['ID', 'Date', 'Tab', 'Topic', 'Question', 'Your answer', 'Right answer', 'Result', 'Score', 'Why / explanation'];
+function studySheet_() {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(TAB.study);
+  if (!s) {
+    s = ss.insertSheet(TAB.study);
+    s.getRange(1, 1, 1, STUDY_HEAD.length).setValues([STUDY_HEAD]).setFontWeight('bold').setBackground('#0e1b2c').setFontColor('#ffffff');
+    s.setFrozenRows(1);
+    s.setColumnWidth(1, 90); s.setColumnWidth(5, 320); s.setColumnWidth(6, 260); s.setColumnWidth(10, 360);
+    s.getRange('E:J').setWrap(true);
+    s.hideColumns(1);
+  }
+  return s;
+}
+function addStudy_(rows) {
+  var s = studySheet_(), n = s.getLastRow(), have = {};
+  if (n >= 2) s.getRange(2, 1, n - 1, 1).getValues().forEach(function (r) { if (r[0]) have[String(r[0])] = 1; });
+  var add = [], ids = [];
+  rows.forEach(function (x) {
+    if (!x || !x.id) return;
+    ids.push(x.id);
+    if (have[x.id]) return;
+    have[x.id] = 1;
+    add.push([x.id, x.d ? toDate_(x.d) : new Date(), x.tab || '', x.topic || '', x.q || '', x.you || '', x.right || '', x.res || '', x.sc === '' || x.sc == null ? '' : Number(x.sc), x.why || '']);
+  });
+  if (add.length) {
+    var r0 = s.getLastRow() + 1;
+    s.getRange(r0, 1, add.length, STUDY_HEAD.length).setValues(add);
+    s.getRange(r0, 2, add.length, 1).setNumberFormat('yyyy-mm-dd');
+    add.forEach(function (row, i) {
+      var c = row[7] === 'Right' ? '#d7f0d8' : row[7] === 'Wrong' || row[7] === 'Missed' ? '#f8d7d7' : row[7] === 'Partly' ? '#fff1c2' : null;
+      if (c) s.getRange(r0 + i, 8).setBackground(c);
+    });
+    studySummary_();
+  }
+  return ids;
+}
+/* Study Topics: every topic, weakest first (by score in the last 30 days, then all time). Rebuilt after each sync. */
+function studySummary_() {
+  var s = sh_(TAB.study); if (!s) return;
+  var n = s.getLastRow(); if (n < 2) return;
+  var vals = s.getRange(2, 1, n - 1, 9).getValues(), T = {}, cut = new Date(); cut.setDate(cut.getDate() - 30);
+  vals.forEach(function (r) {
+    var topic = String(r[3] || ''), sc = r[8]; if (!topic || sc === '' || sc === null || isNaN(Number(sc))) return;
+    var t = T[topic] || (T[topic] = { n: 0, sum: 0, right: 0, part: 0, wrong: 0, n30: 0, sum30: 0, last: null });
+    sc = Number(sc); t.n++; t.sum += sc; if (sc >= 1) t.right++; else if (sc > 0) t.part++; else t.wrong++;
+    var d = r[1] instanceof Date ? r[1] : null;
+    if (d && d >= cut) { t.n30++; t.sum30 += sc; }
+    if (d && (!t.last || d > t.last)) t.last = d;
+  });
+  var rows = Object.keys(T).map(function (k) { var t = T[k]; return [k, t.n, t.right, t.part, t.wrong, t.sum / t.n, t.n30 ? t.sum30 / t.n30 : '', t.last || '']; });
+  rows.sort(function (a, b) { var x = a[6] === '' ? a[5] : a[6], y = b[6] === '' ? b[5] : b[6]; return x - y; });
+  var ss = SpreadsheetApp.getActive(), out = ss.getSheetByName(TAB.topics) || ss.insertSheet(TAB.topics);
+  out.clear();
+  out.getRange(1, 1).setValue('Study Topics (weakest first). Rebuilt by Wave’s Quest every time Study answers arrive. Score = right 1, partly 0.5, wrong 0.').setFontStyle('italic');
+  var head = ['Topic', 'Answers', 'Right', 'Partly', 'Wrong', 'Score (all time)', 'Score (last 30 days)', 'Last studied'];
+  out.getRange(2, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0e1b2c').setFontColor('#ffffff');
+  if (rows.length) {
+    out.getRange(3, 1, rows.length, head.length).setValues(rows);
+    out.getRange(3, 6, rows.length, 2).setNumberFormat('0%');
+    out.getRange(3, 8, rows.length, 1).setNumberFormat('yyyy-mm-dd');
+  }
+  out.setFrozenRows(2);
+  out.autoResizeColumns(1, head.length);
 }
