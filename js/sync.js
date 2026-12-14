@@ -9,6 +9,7 @@
      - a counter changed on both sides -> add both changes (earned 50 G on PC, spent 30 G on iPad -> +20 G)
      - a level/record changed on both  -> keep the higher one
      - lists (chests, quests done, log) -> keep items added on either side; drop items removed on either side
+       (update 58: but only one daily chest per day, even if both devices cleared that day while apart)
      - anything else changed on both   -> the copy saved most recently wins that one field
    No device needs to be online at the same time, and nothing here reads the clock or the page, so it can be tested on its own. */
 var WQ_SYNC = (function () {
@@ -27,7 +28,7 @@ var WQ_SYNC = (function () {
   // small groups that only make sense together: the most recently saved copy wins the whole group
   var WHOLE = ['equip', 'knight', 'vol', 'urge', 'debrief', 'valve', 'days.*.board', 'study.q', 'study.a', 'login', 'scrip', 'mini'];
   // yes/no flags where "yes" on either device should stay yes
-  var ANY = ['days.*.cleared'];
+  var ANY = ['days.*.cleared', 'days.*.opened']; // update 58: opened = that day's daily chest was opened
 
   function match(list, p) {
     for (var i = 0; i < list.length; i++) {
@@ -178,6 +179,9 @@ var WQ_SYNC = (function () {
       var wl = (local.world && local.world.n) || 1, wr = (remote.world && remote.world.n) || 1;
       out.world.n = Math.max(wl, wr);
     }
+    // update 58: one daily chest per day, and one login chest per day. If both devices cleared the same day (or claimed the
+    // same login) while apart, each made its own chest; keep one, at the better tier. This was the "chest from nowhere".
+    if (Array.isArray(out.chests)) out.chests = oneChestPerDay(out.chests, out.days);
     // ids are made from S.seq: move it past every id now in the save, so the next chest gets a fresh number
     var hi = out.seq || 1;
     ['chests', 'custom'].forEach(function (k) { (out[k] || []).forEach(function (x) { var n = parseInt(String(x.id).replace(/^[a-z]/, ''), 10); if (n >= hi) hi = n + 1; }); });
@@ -186,6 +190,19 @@ var WQ_SYNC = (function () {
     return out;
   }
 
-  return { merge: merge, same: same };
+  var TIER_RANK = { wooden: 0, silver: 1, golden: 2 };
+  function oneChestPerDay(list, days) {
+    var best = {}, out = [];
+    list.forEach(function (c) {
+      if (c && c.kind === 'daily' && days && days[c.date] && days[c.date].opened) return; // that day's chest was already opened on a device
+      var k = c && c.date && (c.kind === 'daily' ? 'd:' + c.date : c.src === 'login' ? 'l:' + c.kind + ':' + c.date : null);
+      if (!k) { out.push(c); return; }
+      if (!best[k]) { best[k] = c; out.push(c); return; }
+      if ((TIER_RANK[c.tier] || 0) > (TIER_RANK[best[k].tier] || 0)) best[k].tier = c.tier;
+    });
+    return out;
+  }
+
+  return { merge: merge, same: same, oneChestPerDay: oneChestPerDay };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = WQ_SYNC;

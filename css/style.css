@@ -904,9 +904,8 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
   #hud.hud { gap: 8px; padding: 6px 8px; } .tb-prof { width: 46px; height: 46px; }
 }
 /* update 51: Urgent Quest + mini-boss */
-.qhub-c.urgent { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; text-align: left; padding: 10px 14px; }
-.qhub-c.urgent .qh-ic { width: 52px; height: 52px; } .qhub-c.urgent .qh-ic svg { width: 44px; height: 44px; }
-.qhub-c.urgent.hot { border-color: #d83a2a; background: linear-gradient(90deg, rgba(216,58,42,.22), var(--panel2) 70%); animation: urgpulse 1.6s ease-in-out infinite; }
+/* update 58: the Urgent Quest card is a normal hub card now (Wave's ask); it only glows red while a mini-boss blocks the road */
+.qhub-c.urgent.hot { border-color: #d83a2a; background: radial-gradient(circle at 50% 30%, rgba(216,58,42,.25), var(--panel2) 70%); animation: urgpulse 1.6s ease-in-out infinite; }
 @keyframes urgpulse { 50% { box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px rgba(216,58,42,.35); } }
 .urg.on { border-color: #a3122a; }
 .urg-foe { display: flex; gap: 12px; align-items: center; margin: 10px 0; padding: 10px; border: 2px solid var(--line); background: rgba(163,18,42,.12); }
@@ -1128,3 +1127,76 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .pr-nudge { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 2px dashed #d0408a; font-size: 12px; } .pr-nudge svg { width: 16px; height: 16px; color: #d0408a; }
 .pr-c .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
 .pr-c .row, .pr-form .row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- update 58: chests, loot, silver, urgent card ---------- */
+.chest-spr { display: block; width: 96px; height: 80px; image-rendering: pixelated; filter: drop-shadow(3px 3px 0 rgba(0,0,0,.35)); }
+.chest-spr.dim { opacity: .35; filter: grayscale(1); }
+.ch-total { display: inline-block; min-width: 26px; padding: 2px 6px; margin-left: 6px; background: var(--accent); color: var(--on-accent); font-size: 11px; vertical-align: middle; }
+.chest-empty { display: grid; justify-items: center; gap: 10px; }
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; width: 100%; }
+.tray-card .chgrid { max-height: 58vh; overflow: auto; padding: 4px; }
+.chtile { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px 8px; border: 2px solid var(--line); background: var(--panel2); color: inherit; font: inherit; cursor: pointer; box-shadow: 3px 3px 0 var(--shadow); transition: transform .06s; --cc: var(--common); }
+.chtile:hover { border-color: var(--cc); } .chtile:active { transform: scale(.96); }
+.chtile .ch-art { position: relative; display: block; }
+.chtile .chest-spr { width: 84px; height: 70px; }
+.chtile:hover .chest-spr { animation: chwiggle .5s steps(4) 1; }
+.chtile .ch-n { position: absolute; right: -10px; bottom: -4px; padding: 2px 5px; background: var(--ink); color: var(--panel); border: 2px solid var(--cc); font: 11px/1 var(--font-display); font-style: normal; }
+.chtile b { font: 9px/1.4 var(--font-display); font-weight: 400; color: var(--cc); }
+.chtile small { color: var(--muted); font-size: 11px; line-height: 1.25; min-height: 2.5em; }
+.chtile .ch-go { margin-top: 2px; padding: 3px 10px; background: var(--accent); color: var(--on-accent); font: 9px/1.4 var(--font-display); }
+.chtile.today { border-style: dashed; } .chtile.today .ch-go { background: var(--panel); color: var(--ink); border: 2px solid var(--line); }
+.chtile.arm { border-color: var(--bad); animation: urgpulse 1.2s ease-in-out infinite; } .chtile.arm .ch-go { background: var(--bad); color: #fff; border: 0; }
+.ct-wooden { --cc: #c08a4a; } .ct-silver { --cc: #aeb9cc; } .ct-golden { --cc: var(--gold); } .ct-boss { --cc: #ff5a4f; } .ct-chain { --cc: #b98aff; } .ct-level { --cc: #3ed39a; }
+@keyframes chwiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.chest-ov { overflow: hidden; }
+.chest-stage { position: relative; display: grid; place-items: center; width: 200px; height: 150px; }
+.chest-stage .chest-spr { position: relative; z-index: 1; width: 144px; height: 120px; }
+.chest-stage .rays { position: absolute; inset: -40px; opacity: 0; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 214, 80, .55) 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%); mask: radial-gradient(circle, #000 25%, transparent 68%); }
+.chest-stage.open .rays { opacity: 1; animation: rays 6s linear infinite; }
+.chest-spr.shake { animation: chshake .25s steps(2) infinite; }
+.chest-spr.pop { animation: chpop .35s steps(5) 1; }
+@keyframes chshake { 0% { transform: translate(-3px, 0) rotate(-3deg); } 50% { transform: translate(3px, -2px) rotate(3deg); } 100% { transform: translate(-2px, 0) rotate(-2deg); } }
+@keyframes chpop { 0% { transform: scale(.85) translateY(6px); } 60% { transform: scale(1.12) translateY(-6px); } 100% { transform: scale(1) translateY(0); } }
+@keyframes rays { to { transform: rotate(360deg); } }
+.chest-from { margin-top: -6px; font-size: 12px; color: var(--muted); }
+.loot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.loot-t { display: grid; justify-items: center; gap: 2px; min-width: 76px; padding: 8px 8px 6px; border: 2px solid var(--line); background: var(--panel2); box-shadow: 2px 2px 0 var(--shadow); animation: lootin .35s steps(5) both; animation-delay: calc(var(--i) * .16s + .1s); }
+.loot-t svg { width: 32px; height: 32px; }
+.loot-t b { font: 11px/1.3 var(--font-display); font-weight: 400; }
+.loot-t small { font-size: 11px; color: var(--muted); max-width: 110px; }
+.loot-t.gold b { color: var(--gold); } .loot-t.silver b { color: #c8d2e0; } .loot-t.xp b { color: var(--good); }
+.loot-t.legend { border-color: var(--legend); background: color-mix(in srgb, var(--legend) 18%, var(--panel2)); animation: lootin .35s steps(5) both, glint 1.4s ease-in-out infinite; animation-delay: calc(var(--i) * .16s + .1s), 1s; }
+.loot-t.legend b { color: var(--legend); }
+.loot-t.parts.r-rare { border-color: var(--rare); } .loot-t.parts.r-epic { border-color: var(--epic); } .loot-t.parts.r-legend { border-color: var(--legend); } .loot-t.parts.r-mystical { border-color: var(--mystic); }
+@keyframes lootin { 0% { opacity: 0; transform: translateY(14px) scale(.6); } 70% { opacity: 1; transform: translateY(-4px) scale(1.08); } 100% { opacity: 1; transform: none; } }
+@keyframes glint { 0%, 100% { box-shadow: 2px 2px 0 var(--shadow), 0 0 0 rgba(255, 181, 46, 0); } 50% { box-shadow: 2px 2px 0 var(--shadow), 0 0 14px rgba(255, 181, 46, .7); } }
+.tb-cur .cs.silver { color: #c8d2e0; }
+.purse { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.purse .cs { padding: 5px 10px; font-size: 13px; } .purse .cs svg { width: 18px; height: 18px; }
+.purse .cs small { margin-left: 4px; color: var(--muted); font-weight: 400; font-size: 11px; }
+@media (max-width: 599px) { .tb-cur { display: grid; grid-template-columns: auto auto; } }
+@media (prefers-reduced-motion: reduce) { .loot-t, .loot-t.legend, .chest-stage.open .rays, .chtile.arm, .chtile:hover .chest-spr { animation: none; } }
+a.cs { color: inherit; text-decoration: none; }
+.stones .stone-new { display: grid; gap: 8px; }
+.stones textarea, .stones input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 2px solid var(--line); background: var(--panel2); color: var(--ink); font: 14px/1.4 var(--font-body); resize: vertical; }
+.stones .stone-new .btn { justify-self: start; }
+.verse.humble { margin-top: 12px; border-left: 4px solid var(--faith); padding-left: 10px; }
+.verse.humble .vtxt { font-style: italic; }
+.stone-pile { display: grid; gap: 8px; margin-top: 12px; }
+.stone { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: start; padding: 8px 10px; border: 2px solid var(--line); background: var(--panel2); }
+.stone .st-ic svg { width: 32px; height: 32px; }
+.stone .t { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stone .st-g { margin-top: 3px; color: var(--faith); font-size: 13px; }
+.stone .meta { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.chip.evc { display: inline-flex; align-items: center; gap: 4px; background: color-mix(in srgb, var(--faith) 26%, var(--panel)); }
+.chip.evc svg { width: 14px; height: 14px; }
+.ev-banner { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; padding: 10px 12px; border: 2px solid var(--faith); background: linear-gradient(90deg, color-mix(in srgb, var(--faith) 22%, var(--panel2)), var(--panel2)); color: inherit; text-decoration: none; box-shadow: 3px 3px 0 var(--shadow); }
+.ev-banner svg { width: 36px; height: 36px; flex: none; animation: evbob 2.4s steps(4) infinite; }
+.ev-banner b { display: block; font: 11px/1.5 var(--font-display); font-weight: 400; color: var(--faith); }
+.ev-banner small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+@keyframes evbob { 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ev-banner svg { animation: none; } }
+.page-valve .panel > h2:first-child { font: 13px/1.6 var(--font-display); }
+/* update 58 audit: an icon inside any button stays button-sized (the Prayers "Add to my list" icon filled the whole button) */
+:where(.btn) > svg { width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-right: 4px; }
+.chtile { grid-template-rows: auto auto 1fr auto; }

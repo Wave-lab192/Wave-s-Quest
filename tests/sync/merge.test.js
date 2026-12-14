@@ -109,5 +109,41 @@ check('Equipped relics move together', JSON.stringify(m.equip) === JSON.stringif
   check('Prayers: answered on PC + prayed on iPad both kept', tom.ans === '2026-12-14' && tom.an === 'Got the job!' && tom.days.includes('2026-12-14'));
 }
 
+{ // update 58: chests. Both devices cleared the same day while apart (each made its own daily chest): only one stays, at the better tier.
+  const bc = clone(base); bc.chests = []; bc.days = bc.days || {}; bc.days['2026-12-14'] = { board: [], done: [], cleared: false };
+  const pc = clone(bc), ic = clone(bc);
+  pc.days['2026-12-14'].cleared = true; pc.chests.push({ id: 'c9', kind: 'daily', tier: 'wooden', date: '2026-12-14' });
+  ic.days['2026-12-14'].cleared = true; ic.chests.push({ id: 'c9', kind: 'daily', tier: 'golden', date: '2026-12-14' }); ic.savedAt = 999;
+  m = merge(bc, pc, ic);
+  const dly = m.chests.filter((c) => c.kind === 'daily');
+  check('Chests: one daily chest per day after both devices cleared it', dly.length === 1 && dly[0].tier === 'golden', JSON.stringify(m.chests));
+  // the PC already opened that day's chest; the iPad (offline) made its own: no second chest for the same day
+  const po = clone(bc), io = clone(bc);
+  po.days['2026-12-14'].cleared = true; po.days['2026-12-14'].opened = true;
+  io.days['2026-12-14'].cleared = true; io.chests.push({ id: 'c7', kind: 'daily', tier: 'silver', date: '2026-12-14' }); io.savedAt = 999;
+  m = merge(bc, po, io);
+  check('Chests: a day whose chest was opened on one device gets no second chest', m.chests.length === 0 && m.days['2026-12-14'].opened === true, JSON.stringify(m.chests));
+  // a Guardian chest from the PC battle and a login chest on the iPad with the same number: both are real, both stay
+  const pg = clone(bc), ig = clone(bc);
+  pg.chests.push({ id: 'c5', kind: 'shop', tier: 'silver', date: '2026-12-14', src: 'guard' });
+  ig.chests.push({ id: 'c5', kind: 'login', tier: 'golden', date: '2026-12-14', src: 'login' });
+  m = merge(bc, pg, ig);
+  check('Chests: two different new chests with the same number both stay', m.chests.length === 2 && m.seq > 5, m.chests.map((c) => c.id).join(','));
+  // a chest opened on the iPad stays opened when the PC's (older) copy still has it
+  const bo = clone(bc); bo.chests = [{ id: 'c3', kind: 'boss', tier: 'boss', date: '2026-12-13' }, { id: 'c4', kind: 'level', tier: 'level', date: '2026-12-13' }];
+  const pk = clone(bo), ik = clone(bo); ik.chests = ik.chests.filter((c) => c.id !== 'c3'); pk.gold += 7;
+  m = merge(bo, pk, ik);
+  check('Chests: an opened chest never comes back', m.chests.map((c) => c.id).join(',') === 'c4', m.chests.map((c) => c.id).join(','));
+}
+
+{ // update 58: Ebenezer Stones (Check-in) from both devices are kept
+  const bs = clone(base); bs.stones = [{ id: 'stA', d: '2026-12-13', t: 'old', g: '' }];
+  const ps = clone(bs), is = clone(bs);
+  ps.stones.push({ id: 'stB', d: '2026-12-14', t: 'helped in the lab', g: 'patience' });
+  is.stones.push({ id: 'stC', d: '2026-12-14', t: 'ran 3 km', g: '' }); is.stones = is.stones.filter((x) => x.id !== 'stA'); is.savedAt = 999;
+  m = merge(bs, ps, is);
+  check('Stones: new stones from both kept, removed one stays gone', m.stones.map((x) => x.id).sort().join(',') === 'stB,stC', m.stones.map((x) => x.id).join(','));
+}
+
 console.log(fails ? `${fails} merge checks FAILED` : 'All merge checks passed.');
 process.exit(fails ? 1 : 0);

@@ -468,6 +468,158 @@ var HORIZON = [
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', hz: 1 }; });
 POOL = POOL.concat(HORIZON);
 
+/* update 58: Wave's quest ideas (runs, vegetables, bike rides, getting out of the bedroom, new friends, Thai food and drinks,
+   straight ways to earn money, being a better friend) plus more for growing humble, kind and wise, with God at the centre. */
+var POOL58 = [
+  // Body: runs, rides, vegetables
+  ['nw1', 'B', 'm', 'Morning run: 15 minutes before breakfast. Easy pace. Walking a bit still counts.', 15, 'A run before the day starts is a win nobody can take back.'],
+  ['nw2', 'B', 'h', 'Run 3 km and note your time. Next time, beat it by 10 seconds.', 25],
+  ['nw3', 'B', 'm', 'Bike somewhere new within 5 km (a park, a market, a café). Look around for 10 minutes, then ride home.', 40],
+  ['nw4', 'B', 'e', 'Add one extra portion of vegetables to a meal today (pak boong, kana, cabbage, anything green).', 5],
+  ['nw5', 'B', 'g', 'Vegetable boss fight: eat the vegetable you like least and narrate it like a final boss battle.', 5, 'Broccoli has 3 phases. You have a fork.'],
+  ['nw6', 'B', 'g', 'Eat a vegetable like a food critic on TV: describe the crunch, the colour and the "notes". Out loud.', 5],
+  ['nw7', 'B', 'g', 'Try a Thai street food you have never eaten (khanom krok, khao lam, miang kham, sai krok Isan...). Rate it out of 10.', 15],
+  ['nw8', 'B', 'g', 'Drink something new today: a fruit shake you never tried, cha takrai, nam bael, or a coconut straight from the shell.', 10],
+  // Getting out of the bedroom
+  ['nw9', 'M', 'h', 'Find one event, workshop, talk or meetup in your city and sign up or put it in your calendar.', 20, 'Search Facebook events, your faculty page, or ask one friend what they are going to.'],
+  ['nw10', 'B', 's', 'Leave your bedroom for 2 hours: library, café, park or campus. Take one thing to do there.', 120],
+  ['nw11', 'K', 's', 'Eat a meal with people today instead of alone in your room.', 30],
+  ['nw12', 'K', 'g', 'Ask a street vendor what they recommend, and order exactly that.', 10],
+  // Friends
+  ['nw13', 'K', 'm', 'Make a new friend: start a real conversation with someone you do not know, and remember their name.', 15, 'Ask "what are you working on?" People light up.'],
+  ['nw14', 'K', 'e', 'Give a friend a firm handshake or a high five and tell them one thing you appreciate about them.', 2],
+  ['nw15', 'K', 'e', 'Bring a small snack to share with a friend or classmate.', 5],
+  ['nw16', 'K', 'm', 'Ask a friend how they are really doing, then listen for 5 minutes without fixing anything.', 10],
+  ['nw17', 'K', 's', 'Invite a friend for food or a walk this week. Pick the day now.', 10],
+  ['nw18', 'K', 'e', 'Message an old friend you have not talked to in months: "Hey, I thought of you today."', 3],
+  ['nw19', 'K', 'g', 'Compliment three people on something they chose (an idea, their work, their kindness), not their looks.', 5],
+  ['nw20', 'K', 'm', 'Help someone who is stuck in class or the lab, without doing it for them: ask questions until they get it.', 20],
+  // Money, straight up
+  ['nw21', 'T', 'm', 'Post a tutoring offer (physics, maths or electronics) in one Facebook or LINE group or on a campus board, with your price.', 20, 'A clear price gets more replies than "DM me".'],
+  ['nw22', 'T', 'h', 'Ask 3 parents or students if they need a tutor. Every "no" is practice for the "yes".', 30],
+  ['nw23', 'T', 'm', 'Write a price list of what you can do for money (tutoring, Arduino or gadget repair, simple woodwork, translation) and what each costs.', 20],
+  ['nw24', 'T', 'm', 'List one thing you no longer use on Facebook Marketplace or Shopee.', 15],
+  ['nw25', 'T', 'h', 'Offer to fix a broken gadget (a fan, a lamp, a charger) for a neighbour or classmate for a small fee.', 40],
+  ['nw26', 'T', 'm', 'Do a small Thai-English translation or proofread for someone and ask what it was worth to them.', 30],
+  ['nw27', 'T', 's', 'Ask someone who earns from a side hustle how they got their first customer. Write their answer down.', 15],
+  ['nw28', 'T', 'e', 'Write down every baht you spent today and circle one you could have kept.', 5],
+  // Humble, kind, wise, God at the centre
+  ['nw29', 'F', 'e', 'Before sleep, name one moment today where God helped you, and say thank You out loud.', 2],
+  ['nw30', 'F', 'm', 'Do one good thing in secret today and tell no one (Matthew 6:3-4).', 10],
+  ['nw31', 'F', 'e', 'Pray for someone who annoys you, by name, for their good.', 3],
+  ['nw32', 'F', 'm', 'Read Philippians 2:1-11 slowly. Write one way Jesus humbled Himself and one way you can follow Him today.', 15],
+  ['nw33', 'F', 'h', 'Skip one meal and use that time to pray for your family and friends, one by one.', 30],
+  ['nw34', 'K', 'e', 'Let someone else go first today: in line, in a conversation, or with the last snack.', 2],
+  ['nw35', 'K', 'e', 'Say sorry first, even for something small.', 2],
+  ['nw36', 'M', 'm', 'Ask someone to teach you something they are better at than you, and thank them properly.', 15],
+  ['nw37', 'M', 'e', 'When someone praises you today, say thank you and pass some of the credit to someone who helped.', 1],
+  ['nw38', 'M', 'm', 'Ask one question to someone people usually overlook (a guard, a cleaner, a vendor) about their work, and really listen.', 10],
+  ['nw39', 'K', 'm', 'Do one job at home nobody asked you to do (dishes, sweeping, watering the plants).', 15],
+  ['nw40', 'F', 'g', 'Write a thank-you note to God like a 5-star review. Be specific. Be dramatic.', 5]
+].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '' }; });
+POOL = POOL.concat(POOL58);
+
+/* update 58: holiday events. Every year, on these dates, one event quest joins your daily board, and the Quests page shows the event.
+   They come back every year by themselves (Easter moves, so it is worked out from the date). */
+function easterOf(y) { // the Western Easter date (anonymous Gregorian algorithm)
+  var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  var h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  var mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2);
+}
+var EVENTS = [
+  { id: 'father', name: 'Father’s Day', ic: 'crown', range: function (y) { return [y + '-12-04', y + '-12-05']; }, verse: ['Exodus 20:12', 'Honour thy father and thy mother.'] },
+  { id: 'mother', name: 'Mother’s Day', ic: 'heart', range: function (y) { return [y + '-08-11', y + '-08-12']; }, verse: ['Exodus 20:12', 'Honour thy father and thy mother.'] },
+  { id: 'teacher', name: 'Teachers’ Day', ic: 'book', range: function (y) { return [y + '-01-16', y + '-01-16']; }, verse: ['Proverbs 9:9', 'Give instruction to a wise man, and he will be yet wiser.'] },
+  { id: 'holy', name: 'Holy Week', ic: 'cross', range: function (y) { var e = easterOf(y); return [addDays(e, -7), addDays(e, 1)]; }, verse: ['Luke 24:6', 'He is not here, but is risen.'] },
+  { id: 'advent', name: 'Advent', ic: 'star', range: function (y) { return [y + '-12-01', y + '-12-25']; }, verse: ['John 1:5', 'And the light shineth in darkness; and the darkness comprehended it not.'] },
+  { id: 'tide', name: 'Christmastide', ic: 'star', range: function (y) { return [y + '-12-26', y + '-12-31']; }, verse: ['Luke 2:20', 'And the shepherds returned, glorifying and praising God for all the things that they had heard and seen.'] },
+  { id: 'newyear', name: 'New Mercies', ic: 'moon', range: function (y) { return [y + '-01-01', y + '-01-07']; }, verse: ['Lamentations 3:22-23', 'His compassions fail not. They are new every morning: great is thy faithfulness.'] },
+  { id: 'love', name: 'Love Week', ic: 'heart', range: function (y) { return [y + '-02-10', y + '-02-14']; }, verse: ['1 Corinthians 13:4', 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.'] },
+  { id: 'songkran', name: 'Songkran', ic: 'drop', range: function (y) { return [y + '-04-12', y + '-04-16']; }, verse: ['Isaiah 43:19', 'Behold, I will do a new thing; now it shall spring forth.'] }
+];
+var EVENT_Q = {
+  advent: [
+    'Give a small gift (a snack, a candy cane, a pen) with a handwritten note: "Jesus came for you. Merry Christmas."',
+    'Read one of the Christmas prophecies (Isaiah 9:6, Micah 5:2, Isaiah 7:14) and tell someone what it means to you.',
+    'Play or sing one Christmas carol on guitar, and look up what its words actually mean.',
+    'Write a Christmas card for someone who will probably be alone this Christmas, and give it to them.',
+    'Put up one small Christmas light or decoration in your room and pray a short prayer each time you turn it on.',
+    'Help a family member get ready for Christmas: wrapping, cleaning, cooking or shopping.',
+    'Invite one friend to a Christmas service or event at your church.',
+    'Give away something good you own (not junk) to someone who needs it more.',
+    'Make a short Christmas video or post about why Jesus is the reason you celebrate. Thai, English or both.',
+    'Buy or make a small treat for a guard, cleaner or vendor you see every day, with a "Merry Christmas".'
+  ],
+  tide: [
+    'Write down 10 good things God did this year. Read them back slowly.',
+    'Thank one person, by message or in person, for something they did for you this year.',
+    'Give leftover Christmas sweets to someone who did not get any.',
+    'Read Luke 2:21-40 (Simeon and Anna) and write one line about waiting on God.'
+  ],
+  newyear: [
+    'Pick one word for the year and one verse to go with it. Write both somewhere you will see daily.',
+    'Write 3 goals for this year: one for faith, one for your body, one for someone else.',
+    'Pray over your calendar: the next month, week by week, and the people in it.',
+    'Clear one drawer or one shelf: start the year lighter.',
+    'Ask an older Christian what they would tell their younger self at the start of a year.'
+  ],
+  holy: [
+    'Read one day of Jesus\'s last week (Mark 11-16, one chapter a day) and write one line about it.',
+    'Wash something for someone else today (dishes, a car, shoes) and remember John 13.',
+    'Spend 10 quiet minutes thinking about the cross. No phone, no music.',
+    'Invite someone to an Easter service, or tell one person why Easter matters to you.',
+    'Give one thing up for the week and pray each time you miss it.'
+  ],
+  songkran: [
+    'Pour water over the hands of an elder in your family and ask for their blessing. Say a prayer for them too.',
+    'Clean your room top to bottom for the new year.',
+    'Call or visit your grandparents and ask them about Songkran when they were young.',
+    'Splash water with friends, safely and kindly. Help someone who is getting soaked too much.',
+    'Thank God for water today: drink a full bottle and pray for people who don\'t have clean water.'
+  ],
+  love: [
+    'Read 1 Corinthians 13 and pick one line to live out today.',
+    'Write a note to someone who loves you well and tell them how it helped you.',
+    'Do a kind thing for a friend who might feel lonely this week.',
+    'Pray for the people you love, one by one, by name.'
+  ],
+  mother: [
+    'Do something your mom usually does, before she asks.',
+    'Write your mom (or a mother figure) a real letter: three things you are thankful for.',
+    'Spend 30 minutes with your mom or grandma doing what she likes.'
+  ],
+  father: [
+    'Do something your dad usually does, before he asks.',
+    'Ask your dad (or a father figure) one question about his life you never asked before.',
+    'Thank God the Father for one way He has been a good Father to you, and write it down.'
+  ],
+  teacher: [
+    'Thank a teacher who helped you, in person or with a message. Be specific.',
+    'Write down what your best teacher did that you want to copy when you teach.',
+    'Bring a small thank-you treat to a teacher at uni.'
+  ]
+};
+var EVENT_REALM = { advent: 'K', tide: 'F', newyear: 'F', holy: 'F', songkran: 'K', love: 'K', mother: 'K', father: 'K', teacher: 'K' };
+Object.keys(EVENT_Q).forEach(function (ev) {
+  EVENT_Q[ev].forEach(function (t, i) { POOL.push({ id: 'ev-' + ev + (i + 1), realm: EVENT_REALM[ev], tier: 'm', text: t, mins: 20, why: '', ev: ev }); });
+});
+function eventOn(d) {
+  d = d || todayStr(); var y = +d.slice(0, 4);
+  for (var i = 0; i < EVENTS.length; i++) { var r = EVENTS[i].range(y); if (d >= r[0] && d <= r[1]) return EVENTS[i]; }
+  return null;
+}
+function eventLeft(ev, d) { d = d || todayStr(); var r = ev.range(+d.slice(0, 4)); return Math.round((parse(r[1]) - parse(d)) / 86400000); }
+// the event quest for a day: seeded by the date so the PC and iPad pick the same one, and not one done in the last few days
+function eventPick(d) {
+  var ev = eventOn(d); if (!ev) return null;
+  var pool = POOL.filter(function (q) { return q.ev === ev.id; }), recent = {};
+  for (var k = 1; k <= 6; k++) { var od = S.days[addDays(d, -k)]; if (od) (od.done || []).concat(od.board || []).forEach(function (id) { recent[id] = 1; }); }
+  var fresh = pool.filter(function (q) { return !recent[q.id]; });
+  var list = fresh.length ? fresh : pool;
+  return list[Math.floor(daySeed(d, 'event-') * list.length)].id;
+}
+
 var SPECIAL = {
   teeth: { id: 'teeth', realm: 'B', tier: 'a', text: 'Polish the Armor: brush your teeth this morning for a full 2 minutes.', mins: 2, why: 'Morning anchor. Tiny, daily, and the first win of the day.', xp: 10, gold: 10 },
   ledger: { id: 'ledger', realm: 'T', tier: 'a', text: 'Joseph’s Ledger: tick today’s Daily Reality Check row in your Life Report sheet.', mins: 5, why: 'Joseph kept good records and fed a nation. Your sheet, your numbers, every day.', xp: 15, gold: 15 },
@@ -711,7 +863,7 @@ var SHOP = [
   { id: 'shield', name: 'Streak Freeze Shield', desc: 'Protects your streak from one missed day (the chest is still lost).', price: 100, icon: 'shield', kind: 'instant' },
   { id: 'rest', name: 'Rest Day Pass', desc: "Skip today's workout. It counts toward clearing the day but pays nothing.", price: 150, limit: { w: 1 }, icon: 'heart', kind: 'token' },
   { id: 'potion', name: 'Balm of Gilead Potion', desc: 'Heals 50% of your Knight’s HP and breaks camp. Can’t raise a fallen Knight.', price: 250, limit: { d: 2 }, icon: 'heart', kind: 'instant' },
-  { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver-grade chest with a part bundle. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
+  { id: 'chest', name: 'Standard Loot Chest', desc: 'A silver chest: Gold, Silver, XP and often relic parts. 3 a day: 200, then 300, then 500 G.', price: 200, limit: { d: 3 }, icon: 'chest', kind: 'instant' }
 ];
 
 var TITLES = [[1, 'Fresh Spawn'], [3, 'Rookie Scout'], [5, 'Quest Runner'], [8, 'Streak Walker'], [11, 'Workshop Hand'], [14, 'Night Biker'], [17, 'Circuit Whisperer'], [20, 'Light Bearer'], [24, 'Master Builder'], [28, 'Servant Leader'], [32, 'Legend of the Workshop'], [36, 'Watchman on the Wall'], [40, 'Captain of Hundreds'], [45, 'Mighty Man of David'], [50, 'Elder at the Gate'], [60, 'Judge of the Land'], [70, 'Companion of Prophets'], [80, 'Pillar of the Temple'], [90, 'Faithful Steward'], [99, 'Well Done, Good and Faithful']];
@@ -771,6 +923,7 @@ function hydrate(obj) {
   if (!Array.isArray(s.mail)) s.mail = [];
   if (!s.quotes || !Array.isArray(s.quotes.seen)) s.quotes = { seen: [], fav: [] }; if (!Array.isArray(s.quotes.fav)) s.quotes.fav = [];
   if (!Array.isArray(s.fleeLog)) s.fleeLog = [];
+  if (!Array.isArray(s.stones)) s.stones = []; // update 58: Ebenezer Stones, what went well today (Check-in)
   if (!Array.isArray(s.prayers)) s.prayers = []; // update 56: the Prayer List (people and what they are going through)
   if (!s.trophies) s.trophies = {};
   if (!s.scrip) s.scrip = { last: '', n: 0 };
@@ -871,12 +1024,39 @@ function repairGold() {
 /* put a merged save on screen (only if it differs from what is there) */
 function takeMerged(m, quiet) {
   if (WQ_SYNC.same(m, S)) return false;
+  var was = S;
   S = hydrate(m); undoSnap = null; // an Undo from before the sync would also undo the other device's progress
   repairGold();
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   render();
-  if (!quiet) toast('Synced from your other device', false);
+  if (!quiet) syncNote(was, S);
   return true;
+}
+/* update 58 (Wave: "it keeps saying synced from other device"): the idle Knight on the other device saves every few seconds,
+   and each save used to pop that notice. Now it only speaks when something you'd care about came over (a quest, a chest,
+   a level, an upgrade, a prayer), says what it was, and waits at least 3 minutes before speaking again. */
+var syncNoteAt = 0, syncNoteBits = {};
+function syncNote(a, b) {
+  try {
+    var t = todayStr(), da = (a.days[t] || { done: [] }).done.length, db = (b.days[t] || { done: [] }).done.length, bits = syncNoteBits;
+    var ids = {}; (a.chests || []).forEach(function (c) { ids[c.id] = 1; });
+    var newCh = (b.chests || []).filter(function (c) { return !ids[c.id]; });
+    var lv = function (x) { var n = 0, w = (x.weapons && x.weapons.own) || {}, ar = (x.armor && x.armor.own) || {}, k; for (k in w) n += w[k]; for (k in ar) n += ar[k]; for (k in (x.skills || {})) n += x.skills[k]; return n; };
+    if (db > da) bits.q = (bits.q || 0) + db - da;
+    if (newCh.length) { bits.c = (bits.c || []).concat(newCh.map(chestLabel)); }
+    if (levelInfo(b.xp).level > levelInfo(a.xp).level) bits.lv = levelInfo(b.xp).level;
+    if (lv(b) > lv(a)) bits.up = (bits.up || 0) + lv(b) - lv(a);
+    if ((b.prayers || []).length > (a.prayers || []).length) bits.p = (bits.p || 0) + (b.prayers.length - a.prayers.length);
+    var parts = [];
+    if (bits.q) parts.push(bits.q + ' quest' + (bits.q > 1 ? 's' : ''));
+    if (bits.c) parts.push(bits.c.length === 1 ? 'a ' + bits.c[0] : bits.c.length + ' chests');
+    if (bits.lv) parts.push('level ' + bits.lv);
+    if (bits.up) parts.push(bits.up + ' upgrade' + (bits.up > 1 ? 's' : ''));
+    if (bits.p) parts.push(bits.p + ' prayer request' + (bits.p > 1 ? 's' : ''));
+    if (!parts.length || Date.now() - syncNoteAt < 180000) return;
+    syncNoteAt = Date.now(); syncNoteBits = {};
+    toast('From your other device: ' + parts.join(', ') + '.', false);
+  } catch (e) {}
 }
 /* hold idle catch-up until the cloud copy has arrived, so a waking device doesn't count hours you spent on another one */
 var cloudWait = 0;
@@ -1040,8 +1220,9 @@ function gateWhy(rar) {
   return out;
 }
 /* update 30: relic blueprints. Every relic you don't own yet also needs its Blueprint, and Blueprints are
-   super rare: about 1 in 60 daily chests, 1 in 15 boss chests, almost never from enemies. */
-var RBP_CHANCE = { wooden: 1 / 60, silver: 1 / 60, golden: 1 / 45, level: 1 / 40, chain: 1 / 30, boss: 1 / 15 };
+   super rare: about 1 in 150 small chests, 1 in 30 boss chests (update 58), almost never from enemies. */
+// update 58 (Wave: blueprints should stay rare): about half as often as before
+var RBP_CHANCE = { wooden: 1 / 150, silver: 1 / 120, golden: 1 / 90, level: 1 / 80, chain: 1 / 60, boss: 1 / 30 };
 function hasRbp(id) { return !!(S.relicBp && S.relicBp[id]); }
 function dropRelicBp(rar) {
   if (!S.relicBp) S.relicBp = {};
@@ -1228,7 +1409,7 @@ function gatePick(d) { var dd = S.days && S.days[d]; if (dd && dd.gate) return d
 function daySeed(d, salt) { var r = seeded(salt + d); return r(); }
 function bodyChallenge(d) { return BODY_ONE[Math.floor(daySeed(d, 'body1-') * BODY_ONE.length)]; }
 function gateAction(d) { return 'The Gate of Play: before you game or scroll today, ' + gatePick(d)[1] + '. Then play guilt-free.'; }
-function lukeOn(d) { var p = parse(d); return p.getFullYear() === 2026 && p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
+function lukeOn(d) { var p = parse(d); return p.getMonth() === 11 && p.getDate() >= 1 && p.getDate() <= 24; }
 function chainUnlocked(d) { return !!S.chain && S.chain.unlockOn <= d; }
 // update 31: 15 quests a day. Top up with fresh quests, cycling the tiers, until the board is full.
 var BOARD_N = 15;
@@ -1237,7 +1418,7 @@ function buildBoard(d) {
   var rng = seeded('board-' + d), wd = weekdayOf(d), used = {}, board = [], taken = {}, recent = {};
   for (var ri = 1; ri <= 5; ri++) { var od = S.days[addDays(d, -ri)]; if (od) (od.board || []).forEach(function (id) { recent[id] = 1; }); }
   function pick(tier) {
-    var all = allQuests().filter(function (q) { return q.tier === tier && !q.retired && !taken[q.id] && (!q.days || q.days.indexOf(wd) >= 0); });
+    var all = allQuests().filter(function (q) { return q.tier === tier && !q.retired && !q.ev && !taken[q.id] && (!q.days || q.days.indexOf(wd) >= 0); });
     var cool = all.filter(function (q) { return !recent[q.id]; });
     var pool = shuffle(cool.length ? cool : all, rng);
     var fresh = pool.filter(function (q) { return !used[q.realm]; });
@@ -1258,6 +1439,7 @@ function buildBoard(d) {
   if (forgeUnlocked(d)) board.push('forge');
   dueCustoms(d).forEach(function (c) { board.push(c.id); });
   var hzq = pickHz(); if (hzq) board.push(hzq);
+  var evq = eventPick(d); if (evq) board.push(evq); // update 58: holiday event quest
   ['e', 'g', 'm', rng() < 0.5 ? 'h' : 's'].forEach(function (t) { var id = pick(t); if (id) board.push(id); });
   fillBoard(board, pick);
   return board;
@@ -1270,6 +1452,8 @@ function ensureDay(d) {
   if (d === todayStr() && !day.missed && !day.filled15 && day.board.length < BOARD_N) { buildBoard(d).forEach(function (id) { if (day.board.length < BOARD_N && day.board.indexOf(id) < 0 && day.done.indexOf(id) < 0) day.board.push(id); }); day.filled15 = 1; }
   // update 53: Joseph's Ledger quest retired at Wave's request; drop it from today if not done
   if (d === todayStr() && day.board.indexOf('ledger') >= 0 && day.done.indexOf('ledger') < 0) day.board.splice(day.board.indexOf('ledger'), 1);
+  // update 58: during a holiday event, one event quest joins today's board (once)
+  if (d === todayStr() && !day.missed && !day.evq) { day.evq = 1; var evq = eventPick(d); if (evq && !day.board.some(function (id) { return /^ev-/.test(id); })) day.board.push(evq); }
   if (d === todayStr() && !day.missed) {
     if (day.board.indexOf('workout') < 0 && day.done.indexOf('workout') < 0) day.board.splice(Math.min(2, day.board.length), 0, 'workout');
     if (day.board.indexOf('scripture') < 0 && day.done.indexOf('scripture') < 0) day.board.splice(Math.min(3, day.board.length), 0, 'scripture');
@@ -1486,7 +1670,7 @@ function rerollQuest(i) {
   var t = todayStr(), day = ensureDay(t), id = day.board[i];
   if (!id || SPECIAL[id] || id === 'chain' || day.done.indexOf(id) >= 0) return;
   var q = questById(id, t);
-  var wdNow = weekdayOf(t), pool = allQuests().filter(function (x) { return x.tier === q.tier && !x.retired && day.board.indexOf(x.id) < 0 && x.id !== id && (!x.days || x.days.indexOf(wdNow) >= 0); });
+  var wdNow = weekdayOf(t), pool = allQuests().filter(function (x) { return x.tier === q.tier && !x.retired && (q.ev ? x.ev === q.ev : !x.ev) && day.board.indexOf(x.id) < 0 && x.id !== id && (!x.days || x.days.indexOf(wdNow) >= 0); });
   if (!pool.length) { toast('No other quest of that type left today.'); return; }
   var free = 1 + buffs().rerolls, cost = day.rerolls >= free ? REROLL_COST : 0;
   if (cost > S.gold) { toast('Not enough Gold. A reroll costs ' + cost + ' G.'); return; }
@@ -1509,8 +1693,30 @@ var WTAB = {
   chain: { common: 0, rare: 85, epic: 13, legend: 1.8, mystical: 0.2 }
 };
 var BUNDLE = { wooden: 1, silver: 1.5, golden: 2, level: 2, boss: 1, chain: 2.5 };
+/* update 58: painted-in-code chests, one look per kind (wooden, silver, golden, boss, chain, level), closed and open */
+var CHEST_ART = { C: ["....oooooooooooooooo....", "...oAsAmAAAAAAAAmAAAo...", "..oAsaaMaaaaaaaaMaaaAo..", ".oAaaaaMaaaaaaaaMaaaaAo.", ".oaaaaaMaaaaaaaaMaaaaao.", "oaaaaaaMaaaaaaaaMaaaaaao", "obbbbbbmbbbbbbbbmbbbbbbo", "onnnnnnnnoooooonnnnnnnno", "oMBBBBBMoLLLLLLoMBBBBBMo", "oMBccccMoLloolLoMccccBMo", "oMcccccMoLloolLoMcccccMo", "oMdddddMoLllllLoMdddddMo", "oMcccccMooooooooMcccccMo", "oMcccccMccccccccMcccccMo", "oMdddddMddddddddMdddddMo", "oMdddddMddddddddMdddddMo", "onnnnnnnnnnnnnnnnnnnnnno", "oddddddddddddddddddddddo", ".odo................odo.", ".oo..................oo."],
+  O: ["...oooooooooooooooooo...", "..oAsAmAAAAAAAAAAmAAAo..", "..oaaaMaaaaaaaaaaMaaao..", "..obbbmbbbbbbbbbbmbbbo..", "..oooooooooooooooooooo..", ".oyyyysyyyyyyyyyyyysyyo.", "oyYYYYYYYYYYYYYYYYYYYYyo", "onnnnnnnnoooooonnnnnnnno", "oMBBBBBMoLLLLLLoMBBBBBMo", "oMBccccMoLloolLoMccccBMo", "oMcccccMoLloolLoMcccccMo", "oMdddddMoLllllLoMdddddMo", "oMcccccMooooooooMcccccMo", "oMcccccMccccccccMcccccMo", "oMdddddMddddddddMdddddMo", "oMdddddMddddddddMdddddMo", "onnnnnnnnnnnnnnnnnnnnnno", "oddddddddddddddddddddddo", ".odo................odo.", ".oo..................oo."],
+  P: {"wooden": {"a": "#b07a3e", "A": "#d9a560", "b": "#7a4a22", "B": "#a8703a", "c": "#8a5528", "d": "#6a3a1a", "M": "#9aa3b2", "m": "#6a7282", "n": "#3e4452", "L": "#d8b04a", "l": "#8a6a2a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "silver": {"a": "#b4c0d4", "A": "#eef3fb", "b": "#7c889e", "B": "#a6b2c6", "c": "#8692a8", "d": "#5c6780", "M": "#e8eef8", "m": "#9aa3b2", "n": "#3a4256", "L": "#f2f6ff", "l": "#7c889e", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "golden": {"a": "#f2c14e", "A": "#ffe58a", "b": "#c98a1e", "B": "#e8b23e", "c": "#c98a1e", "d": "#8a5a10", "M": "#fff2b0", "m": "#d8a83a", "n": "#6a4410", "L": "#ff5a5a", "l": "#a8201a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "boss": {"a": "#c8382f", "A": "#ff6a5f", "b": "#8a1a20", "B": "#b02e28", "c": "#8a1a20", "d": "#5a0e14", "M": "#f2c14e", "m": "#c98a1e", "n": "#4a2a08", "L": "#ffd23d", "l": "#a87a1a", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "chain": {"a": "#9a6ae0", "A": "#c8a8ff", "b": "#5e3aa0", "B": "#8a5ed0", "c": "#5e3aa0", "d": "#3a2470", "M": "#c8d2e0", "m": "#8a96aa", "n": "#2a2440", "L": "#7ff6ff", "l": "#2a8aa0", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}, "level": {"a": "#3ec08a", "A": "#8af0c0", "b": "#1e7a5a", "B": "#33a878", "c": "#1e7a5a", "d": "#10503a", "M": "#f2c14e", "m": "#c98a1e", "n": "#3a3010", "L": "#fff2b0", "l": "#c98a1e", "o": "#0b0d14", "s": "#ffffff", "y": "#ffd23d", "Y": "#fff6c8"}} };
+var SILVER_ROWS = ["................", "................", "....oooooooo....", "...oW+WWWWWWo...", "...ommmmmmmmo...", "...oSSSSSSSDo...", "...oDDDDDDDDo...", "oooooooooooooooo", "oW+WWWWooWWWWWWo", "ommmmmmoommmmmmo", "oSSSSSDooSSSSSDo", "oSSSSSDooSSSSSDo", "oDDDDDDooDDDDDDo", "oooooooooooooooo", "................", "................"];
+var SILVER_PAL = { o: '#0b0d14', W: '#f2f6ff', '+': '#ffffff', m: '#aeb9cc', S: '#c8d2e0', D: '#7c889e' };
+function silverIcon(cls) { return pixSvg('silver', SILVER_ROWS, SILVER_PAL, cls); }
+function chestArtKey(c) { var k = typeof c === 'string' ? c : chestKey(c); return CHEST_ART.P[k] ? k : k === 'shop' ? 'silver' : 'golden'; }
+function chestSvg(c, open, cls) { var k = chestArtKey(c); return pixSvg('chest:' + k + (open ? ':o' : ''), open ? CHEST_ART.O : CHEST_ART.C, CHEST_ART.P[k], cls); }
 function chestKey(c) { if (c.kind === 'daily') return c.tier; if (c.kind === 'shop') return 'silver'; if (c.kind === 'login') return 'golden'; return c.kind; }
-function chestLabel(c) { if (c.src === 'store') return c.kind === 'login' ? 'Golden Storehouse chest' : 'Storehouse chest'; return c.kind === 'daily' ? c.tier[0].toUpperCase() + c.tier.slice(1) + ' chest' : c.kind === 'boss' ? 'Boss chest' : c.kind === 'level' ? 'Level chest' : c.kind === 'chain' ? 'Chain chest' : c.kind === 'login' ? 'Golden login chest' : 'Standard chest'; }
+function chestLabel(c) {
+  if (c.src === 'store') return c.kind === 'login' ? 'Golden Storehouse chest' : 'Storehouse chest';
+  if (c.src === 'guard') return 'Guardian chest';
+  if (c.src === 'advent') return c.kind === 'boss' ? 'Christmas boss chest' : c.kind === 'login' ? 'Golden Christmas chest' : 'Christmas chest';
+  if (c.src === 'login') return c.kind === 'login' ? 'Golden login chest' : 'Login chest';
+  return c.kind === 'daily' ? c.tier[0].toUpperCase() + c.tier.slice(1) + ' chest' : c.kind === 'boss' ? 'Boss chest' : c.kind === 'level' ? 'Level chest' : c.kind === 'chain' ? 'Chain chest' : c.kind === 'login' ? 'Golden login chest' : 'Standard chest';
+}
+// update 58: where a chest came from, so one that arrives from the other device never feels like it came "from nowhere"
+function chestFrom(c) {
+  var m = { store: 'Storehouse milestone', guard: 'A Guardian dropped it in battle', advent: 'Christmas Pass', login: 'Daily login reward', shop: 'Bought in the Market' }[c.src];
+  if (m) return m;
+  return c.kind === 'daily' ? 'Day cleared · ' + shortDate(c.date) : c.kind === 'boss' ? 'A boss fell' : c.kind === 'level' ? 'Every 5 levels' : c.kind === 'chain' ? 'Quest chain or Forge finished' : c.kind === 'login' ? 'Login or Christmas reward' : 'Guardian, login or Market';
+}
+var CHEST_ORDER = ['boss', 'chain', 'level', 'golden', 'silver', 'wooden'];
 function rollRarity(chest) {
   var key = chestKey(chest), w = Object.assign({}, WTAB[key]), b = buffs();
   if (chest.kind === 'daily') {
@@ -1539,37 +1745,107 @@ function applyParts(relic, n) {
   if (completed) log('All parts found: ' + relic.name + (RGATE[relic.rarity] ? ' (break its chains to own it)' : ''));
   return { relic: relic, n: n, add: add, over: over, wasNew: have === 0, completed: completed, after: have + add, need: need };
 }
-// update 53: every chest can also hold a Gold pouch and an XP scroll (very common) and, rarely, Gems (legendary)
-var CHEST_GEM = { wooden: 0.008, silver: 0.012, golden: 0.02, level: 0.03, chain: 0.04, boss: 0.06 };
+/* update 58: the loot table. Every chest rolls each prize on its own: Gold (almost always), Refiner's Silver, an XP scroll,
+   relic parts (no longer certain in small chests, so relics take longer), Gems (rare) and a relic Blueprint (very rare, RBP_CHANCE).
+   Each entry is [chance, min, max]. Bigger chests roll better. Luck relics and blessings help the rare rolls. */
+var CHEST_LOOT = {
+  wooden: { parts: 0.6, gold: [0.9, 15, 35], silver: [0.45, 1, 2], xp: [0.6, 10, 20], gem: 0.012 },
+  silver: { parts: 0.75, gold: [0.92, 25, 55], silver: [0.55, 1, 3], xp: [0.7, 15, 30], gem: 0.02 },
+  golden: { parts: 0.9, gold: [0.95, 40, 90], silver: [0.65, 2, 4], xp: [0.8, 25, 45], gem: 0.035 },
+  level: { parts: 1, gold: [1, 60, 120], silver: [0.8, 3, 5], xp: [0.6, 30, 60], gem: 0.05 },
+  chain: { parts: 1, gold: [1, 50, 100], silver: [0.8, 3, 6], xp: [0.7, 30, 60], gem: 0.05 },
+  boss: { parts: 1, gold: [1, 100, 200], silver: [1, 4, 8], xp: [0.8, 40, 80], gem: 0.1 }
+};
 function chestBonus(key) {
-  var m = BUNDLE[key] || 1, out = { g: 0, x: 0, gem: 0 }, luck = 1 + buffs().luck;
-  if (Math.random() < 0.85) { out.g = Math.round((10 + Math.floor(Math.random() * 21)) * m); S.gold += out.g; }
-  if (Math.random() < 0.8) { out.x = Math.round((8 + Math.floor(Math.random() * 13)) * m * mult()); addXp(out.x, 'T'); }
-  if (Math.random() < (CHEST_GEM[key] || 0.01) * luck) { out.gem = key === 'boss' ? 3 : 1 + Math.floor(Math.random() * 2); S.gems = (S.gems || 0) + out.gem; log('LEGENDARY: ' + out.gem + ' Gem' + (out.gem > 1 ? 's' : '') + ' in a chest'); }
+  var L = CHEST_LOOT[key] || CHEST_LOOT.silver, bf = buffs(), luck = 1 + bf.luck, out = { g: 0, s: 0, x: 0, gem: 0 };
+  var roll = function (a) { return a[1] + Math.floor(Math.random() * (a[2] - a[1] + 1)); };
+  if (Math.random() < L.gold[0]) out.g = roll(L.gold);
+  if (Math.random() < L.silver[0] * (1 + (bf.silverDrop || 0))) out.s = roll(L.silver);
+  if (Math.random() < L.xp[0]) out.x = Math.round(roll(L.xp) * mult());
+  if (Math.random() < L.gem * luck) out.gem = key === 'boss' ? 2 + Math.floor(Math.random() * 2) : Math.random() < 0.25 ? 2 : 1;
+  if (!out.g && !out.s && !out.x && !out.gem) out.g = roll(L.gold); // never an empty chest
+  ensureIdle();
+  if (out.g) S.gold += out.g;
+  if (out.s) S.idle.silver += out.s;
+  if (out.x) addXp(out.x, 'T');
+  if (out.gem) { S.gems = (S.gems || 0) + out.gem; log('LEGENDARY: ' + out.gem + ' Gem' + (out.gem > 1 ? 's' : '') + ' in a chest'); }
   return out;
 }
+var chestBusy = false; // one chest at a time: a double tap or a sync can never open two at once
 function openChest(cid) {
   var i = S.chests.map(function (c) { return c.id; }).indexOf(cid);
-  if (i < 0 || spinning) return;
-  var chest = S.chests[i]; undoSnap = null;
-  var key = chestKey(chest), rar = rollRarity(chest), relic = rollRelic(rar);
-  var base = key === 'boss' ? 25 + Math.floor(Math.random() * 16) : 5 + Math.floor(Math.random() * 11);
-  var n = Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts)));
+  if (i < 0 || spinning || chestBusy) return;
+  var chest = S.chests[i]; undoSnap = null; chestBusy = true;
+  var key = chestKey(chest), L = CHEST_LOOT[key] || CHEST_LOOT.silver, res = {};
   S.chests.splice(i, 1);
-  var res = applyParts(relic, n);
+  if (chest.kind === 'daily' && S.days[chest.date]) S.days[chest.date].opened = true; // so a sync can't bring a second chest for that day
+  if (Math.random() < Math.min(1, L.parts * (1 + buffs().luck))) {
+    var relic = rollRelic(rollRarity(chest));
+    var base = key === 'boss' ? 25 + Math.floor(Math.random() * 16) : 5 + Math.floor(Math.random() * 11);
+    var n = Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts)));
+    res = applyParts(relic, n);
+  }
   res.chest = chest;
-  if (Math.random() < (RBP_CHANCE[key] || 1 / 60) * (1 + buffs().luck)) res.bp = dropRelicBp(rollRarity(chest));
+  if (Math.random() < (RBP_CHANCE[key] || 1 / 150) * (1 + buffs().luck)) res.bp = dropRelicBp(rollRarity(chest));
   res.bonus = chestBonus(key);
-  if (key === 'boss') { ensureIdle(); var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); log('Boss chest gear: ' + wmsg); setTimeout(function () { toast('The boss chest also held a weapon. ' + wmsg + '!'); }, 7000); }
-  log('Opened a ' + chestLabel(chest).toLowerCase() + ': +' + n + ' parts of ' + relic.name);
+  if (key === 'boss') { var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); res.gear = wmsg; log('Boss chest gear: ' + wmsg); }
+  var bn = res.bonus, bits = [];
+  if (res.relic) bits.push('+' + res.n + ' parts of ' + res.relic.name);
+  if (bn.g) bits.push('+' + bn.g + ' G'); if (bn.s) bits.push('+' + bn.s + ' silver'); if (bn.x) bits.push('+' + bn.x + ' XP'); if (bn.gem) bits.push('+' + bn.gem + ' Gems');
+  log('Opened a ' + chestLabel(chest).toLowerCase() + ': ' + bits.join(', '));
   persist(); render(); chestIntro(res);
 }
+/* the chest shakes, bursts open, then the relic reel spins (if it held parts) or the loot pops straight out */
 function chestIntro(res) {
-  if (reduced()) { showSpin(res); return; }
+  var after = function () { spinning = false; if (res.relic) showSpin(res); else showLoot(res); };
+  if (reduced()) { after(); return; }
   var ov = $('#ov'); ov.hidden = false; spinning = true;
-  ov.innerHTML = '<div class="ov-card"><div class="chest-big">' + icon('chest', 'big ico') + '</div><div class="rar">LOOT INCOMING…</div><h2>' + esc(chestLabel(res.chest)) + '</h2></div>';
-  beep(1); setTimeout(function () { tick(0.6); }, 300); setTimeout(function () { tick(0.9); }, 600);
-  setTimeout(function () { spinning = false; showSpin(res); }, 1000);
+  ov.innerHTML = '<div class="ov-card chest-ov"><div class="chest-stage"><i class="rays"></i>' + chestSvg(res.chest, false, 'chest-spr shake') + '</div><div class="rar">LOOT INCOMING…</div><h2>' + esc(chestLabel(res.chest)) + '</h2><p class="sub chest-from">' + esc(chestFrom(res.chest)) + '</p></div>';
+  sfx('thud'); setTimeout(function () { tick(0.6); }, 250); setTimeout(function () { tick(0.75); }, 500); setTimeout(function () { tick(0.9); }, 750);
+  setTimeout(function () { var st = ov.querySelector('.chest-stage'); if (st) { st.classList.add('open'); st.innerHTML = '<i class="rays"></i>' + chestSvg(res.chest, true, 'chest-spr pop'); } sfx('creak'); setTimeout(function () { beep(2); }, 160); }, 950);
+  setTimeout(after, 1700);
+}
+/* the loot as tiles that pop in one by one */
+function lootTiles(res) {
+  var b = res.bonus || {}, t = [];
+  var tile = function (cls, ic, big, small) { t.push('<div class="loot-t ' + cls + '" style="--i:' + t.length + '">' + ic + '<b>' + big + '</b><small>' + small + '</small></div>'); };
+  if (res.relic) tile('parts r-' + res.relic.rarity, relicIcon(res.relic, 'ico'), '+' + res.n, 'parts');
+  if (b.g) tile('gold', icon('coin'), '+' + b.g, 'Gold');
+  if (b.s) tile('silver', silverIcon(), '+' + b.s, 'Silver');
+  if (b.x) tile('xp', icon('scroll'), '+' + b.x, 'XP');
+  if (b.gem) tile('gem legend', icon('gem'), '+' + b.gem, b.gem > 1 ? 'Gems!' : 'Gem!');
+  if (res.bp) tile('bp legend', relicIcon(res.bp, 'ico'), 'Blueprint', esc(res.bp.name));
+  return '<div class="loot">' + t.join('') + '</div>';
+}
+function lootNotes(res) {
+  var notes = '';
+  if (res.bp) notes += '<div class="note good bpnote">BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
+  if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">LEGENDARY! +' + res.bonus.gem + ' Gem' + (res.bonus.gem > 1 ? 's' : '') + '</div>';
+  if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
+  if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
+  if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + RAR[res.relic.rarity].label + ' Scrap from overflow parts</div>';
+  if (res.gear) notes += '<div class="note good">The boss chest also held gear: ' + esc(res.gear) + '</div>';
+  return notes;
+}
+// the next chest to offer: never today's daily chest while quests are still open (it still gets better)
+function chestRisky(c) { var dd = S.days[todayStr()]; return !!c && c.kind === 'daily' && c.date === todayStr() && !!dd && dd.done.length < dd.board.length; }
+function nextChest() { return S.chests.filter(function (c) { return !chestRisky(c); })[0] || null; }
+function chestActs() {
+  var nx = nextChest(), acts = '<button class="btn" data-act="closeov">Collect</button>';
+  if (nx) acts += '<button class="btn ghost" data-act="open" data-cid="' + nx.id + '">Open next · ' + S.chests.length + ' left</button>';
+  return acts;
+}
+function showLoot(res) {
+  chestBusy = false;
+  var ov = $('#ov'); ov.hidden = false;
+  ov.innerHTML = '<div class="ov-card chest-ov"><div class="rar">' + esc(chestLabel(res.chest).toUpperCase()) + '</div><div class="chest-stage open still"><i class="rays"></i>' + chestSvg(res.chest, true, 'chest-spr') + '</div>' +
+    lootTiles(res) + '<p class="sub" style="font-size:12px;margin-top:8px">No relic parts in this one. Bigger chests hold parts more often.</p>' + lootNotes(res) + '<div class="acts">' + chestActs() + '</div></div>';
+  lootSound(res);
+}
+function lootSound(res) {
+  var tl = document.querySelectorAll('#ov .loot-t'), n = tl.length;
+  Array.prototype.forEach.call(tl, function (el, k) { var c = el.classList, nm = c.contains('gold') ? 'coin' : c.contains('silver') ? 'silver' : c.contains('xp') ? 'xp' : c.contains('gem') ? 'gem' : null; setTimeout(function () { if (nm) sfx(nm); else tick(0.5); }, 180 + k * 160); });
+  if ((res.bonus && res.bonus.gem) || res.bp) setTimeout(function () { beep(3); }, 200 + n * 160);
 }
 function craft(id, n) {
   var r = RBY[id]; if (!r || r.rarity === 'trophy' || r.rarity === 'armor') return;
@@ -1651,7 +1927,7 @@ function buyItem(id) {
   if (buyLimit(it)) S.buys[buyKey(it)] = buyCount(it) + 1;
   if (id === 'shield') { S.shields++; log('Bought a streak shield'); }
   else if (id === 'potion') { var kp = knightInit(); kp.hp = Math.min(kmax(), kp.hp + Math.round(kmax() * 0.5)); breakCamp(); log('Drank a Balm of Gilead potion'); }
-  else if (id === 'chest') { var scid = 'c' + (S.seq++); S.chests.push({ id: scid, kind: 'shop', tier: 'silver', date: todayStr() }); log('Bought a standard chest'); persist(); render(); openChest(scid); return; }
+  else if (id === 'chest') { var scid = 'c' + (S.seq++); S.chests.push({ id: scid, kind: 'shop', tier: 'silver', date: todayStr(), src: 'shop' }); log('Bought a standard chest'); persist(); render(); openChest(scid); return; }
   else { S.inv[id] = (S.inv[id] || 0) + 1; log('Bought: ' + it.name); }
   persist(); render(); toast('Bought: ' + it.name + ' (-' + price + ' G)', true); beep(2);
 }
@@ -1695,6 +1971,24 @@ function beep(kind) {
     });
   } catch (e) {}
 }
+/* update 58: small loot sounds. coin = the classic two-note coin, silver = a lighter ting, xp = a rising blip,
+   gem = a sparkle run, creak = the lid opening, thud = the chest landing. All made from tiny waves, no sound files. */
+function sfx(name) {
+  if (!S.sound) return;
+  var a = audio(); if (!a) return;
+  var V = { coin: [['square', [988, 1319], 0.06, 0.08]], silver: [['triangle', [1568, 2093], 0.05, 0.09]], xp: [['square', [523, 659, 784], 0.04, 0.05]],
+    gem: [['triangle', [1319, 1568, 1976, 2637, 3136], 0.05, 0.06]], thud: [['triangle', [110, 82], 0.12, 0.09]], creak: [['sawtooth', [220, 180, 150], 0.03, 0.07]] }[name];
+  if (!V) return;
+  try {
+    V.forEach(function (v) {
+      v[1].forEach(function (f, i) {
+        var o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + i * v[3];
+        o.type = v[0]; o.frequency.value = f; g.gain.setValueAtTime(Math.max(0.0002, v[2] * sfxVol()), t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + v[3] * 1.8);
+        o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + v[3] * 1.9);
+      });
+    });
+  } catch (e) {}
+}
 function tick(s) {
   if (!S.sound) return;
   var a = audio(); if (!a) return;
@@ -1716,7 +2010,7 @@ function showText(h, p) {
   $('#ov').innerHTML = '<div class="ov-card"><div class="relic legend" style="border:0;box-shadow:none;background:none">' + icon('crown', 'big ico') + '</div><h2>' + esc(h) + '</h2><p>' + esc(p) + '</p><button class="btn" data-act="closeov">Continue</button></div>';
   var b = $('#ov .btn'); if (b) b.focus();
 }
-function closeOv() { $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
+function closeOv() { chestBusy = false; $('#ov').hidden = true; $('#ov').innerHTML = ''; $('#ov').removeAttribute('data-tray'); trayOpen = null; chestArm = null; }
 function welcome() {
   if (!justMigrated) return;
   justMigrated = false;
@@ -1754,18 +2048,12 @@ function showSpin(res) {
     spinning = false; cancelAnimationFrame(spinRaf); finishFn = null;
     strip.style.transform = 'translateX(' + (-target) + 'px)';
     var win = strip.querySelector('.win'); if (win) win.classList.add('lit');
-    var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100), notes = '';
-    if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">💎 LEGENDARY! +' + res.bonus.gem + ' Gem' + (res.bonus.gem > 1 ? 's' : '') + '</div>';
-    if (res.bonus && (res.bonus.g || res.bonus.x)) notes += '<div class="note cbonus">' + (res.bonus.g ? '<span>🪙 +' + res.bonus.g + ' G</span>' : '') + (res.bonus.x ? '<span>📜 +' + res.bonus.x + ' XP</span>' : '') + '</div>';
-    if (res.bp) notes += '<div class="note good bpnote">📜 BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
-    if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
-    if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
-    if (res.over > 0) notes += '<div class="note">+' + res.over + ' ' + rr.label + ' Scrap from overflow parts</div>';
+    var rr = RAR[res.relic.rarity], pct = Math.round(res.after / res.need * 100);
+    chestBusy = false;
     $('#spinres').innerHTML = relicIcon(res.relic, 'big ico') + '<div class="rar" style="color:var(' + rr.v + ')">' + rr.label.toUpperCase() + '</div><h2>' + esc(res.relic.name) + '</h2>' +
-      '<p><b>+' + res.n + ' parts</b> · ' + res.after + ' / ' + res.need + '</p><div class="pbar" style="--rr:var(' + rr.v + ')"><i style="width:' + pct + '%"></i></div>' + notes;
-    var acts = '<button class="btn" data-act="closeov">Collect</button>';
-    if (S.chests.length) acts += '<button class="btn ghost" data-act="open" data-cid="' + S.chests[0].id + '">Open next chest</button>';
-    $('#spinacts').innerHTML = acts;
+      '<p><b>+' + res.n + ' parts</b> · ' + res.after + ' / ' + res.need + '</p><div class="pbar" style="--rr:var(' + rr.v + ')"><i style="width:' + pct + '%"></i></div>' + lootTiles(res) + lootNotes(res);
+    $('#spinacts').innerHTML = chestActs();
+    lootSound(res);
     beep(res.relic.rarity === 'common' ? 2 : 3);
   }
   finishFn = finish;
@@ -3137,7 +3425,7 @@ function idleKill(st) {
   }
   if (I.guard) {
     var gn = ENEMY_TYPES[I.etype], gg = 100 * worldN(); I.kc['g:' + I.etype] = (I.kc['g:' + I.etype] || 0) + 1;
-    S.gold += gg; st.gold += gg; S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() });
+    S.gold += gg; st.gold += gg; S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr(), src: 'guard' });
     var bpm = Math.random() < 0.35 ? giveWeapon(rollWeapon(worldN() === 1 ? 'mid' : worldN() === 2 ? 'high' : 'boss')) : 'no weapon this time';
     if (Math.random() < 0.01) { var gbp = dropRelicBp(Math.random() < 0.7 ? 'common' : 'rare'); if (gbp) { st.bps = (st.bps || []).concat(gbp.name); bpm += ', and a Blueprint: ' + gbp.name; } }
     st.guards.push(gn); st.weapons.push(bpm); I.guard = false;
@@ -3288,7 +3576,13 @@ var BOUNTY_POOL = [
   ['n40', 'T', 'Look up the price of one thing 10 years ago and today. Work out the inflation.', 5], ['n41', 'T', 'Write one sentence on what problem a business you used today solves.', 3], ['n42', 'T', 'Find one free course for a skill you have never studied.', 5],
   // update 55: KiCad bounties
   ['n43', 'C', 'KiCad: make (or fix) one footprint and save it in your own library.', 15], ['n44', 'C', 'KiCad: run DRC and clear every error on your board.', 15], ['n45', 'C', 'KiCad: route 5 traces on your current board.', 10],
-  ['n46', 'M', 'Read the "Typical Application" section of one chip datasheet and sketch the circuit.', 10]
+  ['n46', 'M', 'Read the "Typical Application" section of one chip datasheet and sketch the circuit.', 10],
+  // update 58: Wave's ideas
+  ['n47', 'B', 'Eat one vegetable with your next meal. Any colour counts.', 5], ['n48', 'K', 'High-five or fist-bump a friend and say one kind thing.', 2],
+  ['n49', 'K', 'Share a snack with someone near you.', 5], ['n50', 'B', 'Step outside for 10 minutes with your phone in your pocket.', 10],
+  ['n51', 'T', 'Reply to one tutoring or repair lead, or post one offer with your price.', 10], ['n52', 'F', 'Thank God out loud for one thing that went well today.', 1],
+  ['n53', 'B', 'Drink a full glass of water, then eat a Thai fruit you rarely eat.', 5], ['n54', 'K', 'Ask a classmate how their day is going, and really listen.', 5],
+  ['n55', 'F', 'Pray for the person who last praised you, and give God the credit for what they praised.', 2], ['n56', 'T', 'Check one price before you buy: is there a cheaper honest option?', 3]
 ].map(function (a) { return { id: a[0], realm: a[1], text: a[2], mins: a[3] }; });
 var BPERIOD = 18000, AWAKE_START = 7 * 3600, AWAKE_LEN = 17 * 3600;
 function awakeSec(ms) {
@@ -3454,10 +3748,10 @@ function claimLogin() {
   if (d === 1) S.gold += 30;
   else if (d === 2) S.idle.silver += 2;
   else if (d === 3) S.gold += 50;
-  else if (d === 4) S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() });
+  else if (d === 4) S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr(), src: 'login' });
   else if (d === 5) { S.idle.silver += 3; S.gold += 50; }
   else if (d === 6) { if (S.shields < 2) S.shields++; else { S.gold += 40; msg = '40 G (your shields were full)'; } }
-  else { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr() }); S.gold += 100; }
+  else { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr(), src: 'login' }); S.gold += 100; }
   S.login = { last: todayStr(), day: d };
   log('Daily login, day ' + d + ': ' + msg);
   persist(); closeOv(); render(); toast('Day ' + d + ' login reward: ' + msg + '!'); beep(3);
@@ -3506,18 +3800,22 @@ function quoteScroll() {
 /* update 15: Christmas event pass (Dec 1-25 earns stars, claim until Dec 31) */
 var ADVENT = [
   ['50 G', function () { S.gold += 50; }], ['2 Refiner’s Silver', function () { S.idle.silver += 2; }], ['Skip token', function () { S.skips += 1; }],
-  ['100 G', function () { S.gold += 100; }], ['Standard chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr() }); }],
+  ['100 G', function () { S.gold += 100; }], ['Standard chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'shop', tier: 'silver', date: todayStr(), src: 'advent' }); }],
   ['3 Refiner’s Silver', function () { S.idle.silver += 3; }], ['Armor piece', function () { return giveArmor(rollArmor(1)); }], ['150 G', function () { S.gold += 150; }],
-  ['Streak shield', function () { S.shields = Math.min(2, S.shields + 1); }], ['Golden chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr() }); }],
+  ['Streak shield', function () { S.shields = Math.min(2, S.shields + 1); }], ['Golden chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'login', tier: 'golden', date: todayStr(), src: 'advent' }); }],
   ['5 Refiner’s Silver', function () { S.idle.silver += 5; }], ['200 G', function () { S.gold += 200; }], ['Rare+ armor piece', function () { return giveArmor(rollArmor(2)); }],
-  ['Weapon roll', function () { return giveWeapon(rollWeapon('high')); }], ['Boss chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr() }); }],
+  ['Weapon roll', function () { return giveWeapon(rollWeapon('high')); }], ['Boss chest', function () { S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr(), src: 'advent' }); }],
   ['300 G', function () { S.gold += 300; }], ['8 Refiner’s Silver', function () { S.idle.silver += 8; }], ['Rare+ armor piece', function () { return giveArmor(rollArmor(2)); }],
-  ['2 Boss chests', function () { for (var k = 0; k < 2; k++) S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr() }); }],
+  ['2 Boss chests', function () { for (var k = 0; k < 2; k++) S.chests.push({ id: 'c' + (S.seq++), kind: 'boss', tier: 'boss', date: todayStr(), src: 'advent' }); }],
   ['Star of Bethlehem Staff blueprint', function () { return giveWeapon('w38'); }]
 ];
 function adventNeed(i) { return Math.ceil((i + 1) * 1.5); }
-function adventOn() { var t = todayStr(); return t >= '2026-12-01' && t <= '2026-12-31'; }
-function adventStars() { var n = 0; for (var d = '2026-12-01'; d <= '2026-12-25'; d = addDays(d, 1)) { var day = S.days[d]; if (!day) continue; if (day.cleared) n++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) n++; } return n + ((S.advent && S.advent.bonus) || 0); }
+// update 58: the Christmas Pass comes back every December (it was 2026 only). Each year has its own claimed count.
+function advY() { return todayStr().slice(0, 4); }
+function adventOn() { return todayStr().slice(5) >= '12-01'; }
+function advGot() { if (!S.advent) S.advent = { got: 0 }; var y = advY(); return y === '2026' ? (S.advent.got || 0) : ((S.advent.by || {})[y] || 0); }
+function advInc() { var y = advY(); if (y === '2026') S.advent.got = (S.advent.got || 0) + 1; else { S.advent.by = S.advent.by || {}; S.advent.by[y] = (S.advent.by[y] || 0) + 1; } }
+function adventStars() { var n = 0, y = advY(); for (var d = y + '-12-01'; d <= y + '-12-25'; d = addDays(d, 1)) { var day = S.days[d]; if (!day) continue; if (day.cleared) n++; if ((day.done || []).indexOf('luke') >= 0 && (day.skipped || []).indexOf('luke') < 0) n++; } return n + (y === '2026' && S.advent && S.advent.bonus || 0); }
 /* update 33: one-time Christmas Pass catch-up after a fresh start. Gives the stars a full
    Dec 1 .. yesterday would have earned (1 cleared + 1 Luke per day), minus stars already earned. */
 function adventCatchStars() {
@@ -3544,18 +3842,18 @@ function acceptAdventCatch() {
 function adventPanel() {
   if (!adventOn()) return '';
   if (!S.advent) S.advent = { got: 0 };
-  var st = adventStars(), got = S.advent.got, left = Math.max(0, Math.round((parse('2026-12-25') - parse(todayStr())) / 86400000));
+  var st = adventStars(), got = advGot(), left = Math.max(0, Math.round((parse(advY() + '-12-25') - parse(todayStr())) / 86400000));
   var tiles = ADVENT.map(function (a, i) {
     var need = adventNeed(i), has = i < got, ready = i === got && st >= need, fin = i === ADVENT.length - 1;
     return '<div class="adv' + (has ? ' got' : ready ? ' ready' : '') + (fin ? ' fin' : '') + '"><span class="adv-n">' + (i + 1) + '</span><span class="adv-r">' + esc(a[0]) + '</span><span class="adv-s">' + (has ? '✓ Claimed' : need + '★') + '</span>' + (ready ? '<button class="btn small" data-act="advent">Claim</button>' : '') + '</div>';
   }).join('');
   return '<section class="panel advent"><div class="sec-head"><h2>🎄 Christmas Pass</h2><span class="sub"><b>' + st + '★</b> · ' + got + '/' + ADVENT.length + ' claimed · ' + (left ? left + ' day' + (left === 1 ? '' : 's') + ' to Christmas' : 'Merry Christmas! Claim until Dec 31') + '</span></div>' +
-    '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:6px">Earn 1★ for every cleared day and 1★ for every Luke chapter, Dec 1–25. Tier 20 unlocks the blueprint for the Mythical Star of Bethlehem Staff.</p>' +
+    '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:6px">Earn 1★ for every cleared day and 1★ for every Luke chapter, Dec 1–25. Tier 20 unlocks the blueprint for the Mythical Star of Bethlehem Staff. The pass comes back every December.</p>' +
     '<div class="adv-track" tabindex="0" aria-label="Christmas pass rewards">' + tiles + '</div></section>';
 }
 function claimAdvent() {
-  if (!S.advent || !adventOn()) return; var i = S.advent.got; if (i >= ADVENT.length || adventStars() < adventNeed(i)) return;
-  var msg = ADVENT[i][1](); S.advent.got++; log('Christmas Pass tier ' + (i + 1) + ': ' + ADVENT[i][0]); persist(); render();
+  if (!S.advent || !adventOn()) return; var i = advGot(); if (i >= ADVENT.length || adventStars() < adventNeed(i)) return;
+  var msg = ADVENT[i][1](); advInc(); log('Christmas Pass tier ' + (i + 1) + ': ' + ADVENT[i][0]); persist(); render();
   toast('Tier ' + (i + 1) + ' claimed: ' + (msg || ADVENT[i][0]) + '!'); beep(i === ADVENT.length - 1 ? 3 : 2);
 }
 
@@ -3737,7 +4035,7 @@ function loginPanel() {
 var trayOpen = null, chestArm = null;
 function trayDots() {
   var ls = loginState(), adv = false;
-  if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = S.advent.got < ADVENT.length && adventStars() >= adventNeed(S.advent.got); }
+  if (adventOn()) { if (!S.advent) S.advent = { got: 0 }; adv = advGot() < ADVENT.length && adventStars() >= adventNeed(advGot()); }
   var life = false; try { life = !!(window.WQ_OS && window.WQ_OS.dot()); } catch (e) {}
   return { chest: S.chests.length, login: !!ls.ready, advent: adv, study: studyDue() > 0, valve: !valveDone(), life: life };
 }
@@ -3750,12 +4048,29 @@ function trayHtml() {
   return '<div class="tray" style="--n:6" role="toolbar" aria-label="Rewards and events">' + btn('chest', 'chest', 'Chests', d.chest > 0, d.chest) + btn('login', 'coin', 'Login', d.login) +
     (adventOn() ? btn('advent', 'star', 'Cmas', d.advent) : '') + '</div>';
 }
+/* update 58: chests as a grid of big pixel chests, one tile per kind, with how many you have */
+function chestGroups() {
+  var g = {}, order = [];
+  S.chests.forEach(function (c) {
+    var k = chestLabel(c) + '|' + (chestRisky(c) ? 'today' : '');
+    if (!g[k]) { g[k] = { label: chestLabel(c), art: chestArtKey(c), list: [], risky: chestRisky(c) }; order.push(k); }
+    g[k].list.push(c);
+  });
+  return order.map(function (k) { return g[k]; }).sort(function (a, b) { return CHEST_ORDER.indexOf(a.art) - CHEST_ORDER.indexOf(b.art) || (a.risky ? 1 : 0) - (b.risky ? 1 : 0); });
+}
+function chestGrid() {
+  return '<div class="chgrid">' + chestGroups().map(function (gp) {
+    var c = gp.list[0], arm = chestArm === c.id, n = gp.list.length;
+    return '<button class="chtile ct-' + gp.art + (arm ? ' arm' : '') + (gp.risky ? ' today' : '') + '" data-act="trayopen" data-cid="' + c.id + '" aria-label="Open a ' + esc(gp.label) + ' (' + n + ' waiting)">' +
+      '<span class="ch-art">' + chestSvg(c, false, 'chest-spr') + (n > 1 ? '<i class="ch-n">×' + n + '</i>' : '') + '</span>' +
+      '<b>' + esc(gp.label) + '</b><small>' + (arm ? 'Tap again to open it now' : gp.risky ? 'Grows with every quest today' : esc(chestFrom(c))) + '</small><span class="ch-go">' + (arm ? 'Open now' : 'Open') + '</span></button>';
+  }).join('') + '</div>';
+}
 function trayBody(k) {
   if (k === 'chest') {
-    if (!S.chests.length) return '<h2>Chests</h2><p>No chests right now. Clear your day and one drops here.</p>';
+    if (!S.chests.length) return '<h2>Chests</h2><div class="chest-empty">' + chestSvg('wooden', false, 'chest-spr dim') + '<p>No chests right now. Clear your day and one drops here. Guardians, bosses, level-ups and the login calendar drop them too.</p></div>';
     var t = todayStr(), dd = S.days[t], left = dd ? dd.board.length - dd.done.length : 0;
-    return '<h2>Loot ready</h2><p>Open today’s daily chest last: every extra quest makes it better.' + (left ? ' You still have ' + left + ' quest' + (left === 1 ? '' : 's') + ' on the board.' : '') + '</p><div class="row">' +
-      S.chests.map(function (c) { var arm = chestArm === c.id; return '<button class="btn cbtn' + (arm ? ' arm' : '') + '" data-act="trayopen" data-cid="' + c.id + '">' + icon('chest') + (arm ? 'Tap again to open' : 'Open ' + chestLabel(c)) + '</button>'; }).join('') + '</div>';
+    return '<h2>Chests <span class="ch-total">' + S.chests.length + '</span></h2><p class="sub" style="font-size:13px">Tap a chest to open one. The number is how many of that kind you have.' + (left && S.chests.some(chestRisky) ? ' Today’s daily chest still grows with every quest (' + left + ' left on the board), so it asks twice.' : '') + '</p>' + chestGrid();
   }
   if (k === 'login') { var ls = loginState(); return '<h2>Daily login reward</h2>' + loginGrid(ls) + (ls.ready ? '<p>Day ' + ls.day + ' of 7 is ready: ' + esc(LOGIN[ls.day - 1][0]) + '</p><div class="acts"><button class="btn" data-act="loginclaim">Claim day ' + ls.day + '</button></div>' : '<p>Day ' + ls.day + ' claimed. Come back tomorrow for day ' + (ls.day % 7 + 1) + ': ' + esc(LOGIN[ls.day % 7][0]) + '.</p>'); }
   if (k === 'advent') return adventPanel().replace('<section class="panel advent">', '<div class="advent">').replace(/<\/section>$/, '</div>');
@@ -4404,6 +4719,58 @@ function valveBody() {
     '<div class="forge-new"><input type="text" id="valveNote" maxlength="120" placeholder="One small thing that’s bugging me (stays in your save only)" value="' + esc(v && v.n || '') + '"><button class="btn ghost small" data-act="valve-note">Let it out</button></div>' + advice +
     (hist.length ? '<p class="sub" style="font-size:12px">Last days: ' + hist.map(function (h) { return shortDate(h.d) + ' ' + (h.l + 1); }).join(' · ') + '</p>' : '');
 }
+/* update 58: Ebenezer Stones. Wave: "I remember I could write what I'm proud of today... but don't let it get to my head."
+   Samuel set up a stone and called it Ebenezer, "Hitherto hath the LORD helped us" (1 Samuel 7:12). Write what went well,
+   be glad about it, then give the thanks back to God. The first stone each day gives a little Faith XP. Stays in the save only. */
+var HUMBLE = [
+  ['1 Samuel 7:12', 'Hitherto hath the LORD helped us.'],
+  ['Psalm 115:1', 'Not unto us, O LORD, not unto us, but unto thy name give glory, for thy mercy, and for thy truth’s sake.'],
+  ['Proverbs 27:2', 'Let another man praise thee, and not thine own mouth; a stranger, and not thine own lips.'],
+  ['1 Corinthians 4:7', 'What hast thou that thou didst not receive? now if thou didst receive it, why dost thou glory, as if thou hadst not received it?'],
+  ['James 4:10', 'Humble yourselves in the sight of the Lord, and he shall lift you up.'],
+  ['Philippians 2:3', 'Let nothing be done through strife or vainglory; but in lowliness of mind let each esteem other better than themselves.'],
+  ['Micah 6:8', 'What doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?'],
+  ['Colossians 3:17', 'And whatsoever ye do in word or deed, do all in the name of the Lord Jesus, giving thanks to God and the Father by him.'],
+  ['Matthew 5:16', 'Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.'],
+  ['John 3:30', 'He must increase, but I must decrease.'],
+  ['1 Peter 5:5', 'God resisteth the proud, and giveth grace to the humble.'],
+  ['Ecclesiastes 3:22', 'Wherefore I perceive that there is nothing better, than that a man should rejoice in his own works; for that is his portion.']
+];
+var STONE_XP = 5, stoneArm = null;
+function humbleFor(d) { return HUMBLE[Math.floor(daySeed(d, 'humble-') * HUMBLE.length)]; }
+function stoneToday() { var t = todayStr(); return (S.stones || []).filter(function (x) { return x.d === t; }); }
+function stonePanel() {
+  var t = todayStr(), today = stoneToday(), v = humbleFor(t), all = S.stones || [];
+  var past = all.slice().reverse().slice(0, 12).map(function (x) {
+    return '<div class="stone"><span class="st-ic">' + stoneSvg() + '</span><div><div class="t">' + esc(x.t) + '</div>' + (x.g ? '<div class="st-g">Thank You, Lord, for ' + esc(x.g) + '</div>' : '') +
+      '<div class="meta">' + esc(shortDate(x.d)) + (x.d === t ? ' · today' : '') + '</div></div><button class="btn ghost small" data-act="stone-del" data-id="' + esc(x.id) + '" aria-label="Remove this stone">' + (stoneArm === x.id ? 'Tap again' : '×') + '</button></div>';
+  }).join('');
+  return '<section class="panel stones"><div class="sec-head"><h2>Ebenezer Stones</h2><span class="sub">' + all.length + ' stone' + (all.length === 1 ? '' : 's') + ' laid</span></div>' +
+    '<p class="sub" style="font-size:13px;margin:6px 0 10px">What went well today, or what are you glad you did? It is good to feel good about it. Then give the thanks back: Samuel set up a stone and said “Hitherto hath the LORD helped us” (1 Samuel 7:12).</p>' +
+    '<div class="stone-new"><textarea id="stoneTxt" maxlength="240" rows="2" placeholder="Today I…"></textarea>' +
+    '<input type="text" id="stoneThanks" maxlength="80" placeholder="Thank You, Lord, for… (the strength, the people, the chance)">' +
+    '<button class="btn" data-act="stone-add">Lay the stone' + (today.length ? '' : ' · +' + Math.round(STONE_XP * mult()) + ' Faith XP') + '</button></div>' +
+    '<div class="verse humble"><div class="vref">' + esc(v[0]) + ' (KJV)</div><p class="vtxt">' + esc(v[1]) + '</p></div>' +
+    (past ? '<div class="stone-pile">' + past + '</div>' : '') + '</section>';
+}
+var STONE_ROWS = ['................', '................', '.....oooooo.....', '...ooHHhhhhoo...', '..oHHhhhhhhhho..', '.oHhhhhhhhhhhdo.', '.oHhhhhXhhhhhdo.', 'oHhhhhXXXhhhhhdo', 'ohhhhhhXhhhhhddo', 'ohhhhhhXhhhhdddo', 'ohhhhhhhhhhddddo', '.odhhhhhhhdddddo', '.oddddddddddddo.', '..oooooooooooo..', '................', '................'];
+function stoneSvg() { return pixSvg('stone', STONE_ROWS, { o: '#0b0d14', H: '#d8d2c4', h: '#aaa294', d: '#7a7466', X: '#f2c14e' }, 'ico'); }
+function stoneAct(act, b) {
+  if (act === 'stone-add') {
+    var tx = $('#stoneTxt'), th = $('#stoneThanks'), txt = tx ? tx.value.trim().slice(0, 240) : '', g = th ? th.value.trim().replace(/^for\s+/i, '').slice(0, 80) : '';
+    if (txt.length < 3) { toast('Write a few words first: what went well today?'); return; }
+    var first = !stoneToday().length, v = humbleFor(todayStr()); tx.value = ''; if (th) th.value = '';
+    S.stones.push({ id: 'st' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: todayStr(), t: txt, g: g });
+    if (S.stones.length > 400) S.stones = S.stones.slice(-400);
+    var xp = Math.round(STONE_XP * mult()); if (first) addXp(xp, 'F');
+    persist(); render(); beep(2);
+    showText('STONE LAID', (first ? '+' + xp + ' Faith XP. ' : '') + 'Be glad about it! And remember who helped: “' + v[1] + '” (' + v[0] + ')');
+  } else if (act === 'stone-del') {
+    var id = b.getAttribute('data-id');
+    if (stoneArm !== id) { stoneArm = id; render(); return; }
+    stoneArm = null; S.stones = S.stones.filter(function (x) { return x.id !== id; }); persist(); render();
+  }
+}
 var addqOpen = false;
 function viewBounties() {
   var bs = ensureBounty(), set = bountySet(bs.p), night = isNight();
@@ -4557,7 +4924,7 @@ function renderHud() {
     '<div class="tb-mid"><div class="tb-name"><b>Wave</b><small>' + esc(titleFor(li.level)) + '</small></div>' +
     '<div class="tb-bar xp" role="progressbar" aria-valuemin="0" aria-valuemax="' + li.need + '" aria-valuenow="' + li.into + '" aria-label="XP to next level"><i style="width:' + pct + '%"></i><span>XP ' + li.into + '/' + li.need + '</span></div>' +
     '<div class="tb-bar hp' + (hpc < 35 ? ' low' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + KM + '" aria-valuenow="' + Math.round(k.hp) + '" aria-label="Knight HP"><i id="hudHpBar" style="width:' + hpc + '%"></i><span id="hudHp">' + (k.down ? 'FALLEN · do the Revival quest' : 'HP ' + Math.round(k.hp) + '/' + KM + (k.camp ? ' 🏕️' : '')) + '</span></div></div>' +
-    '<div class="tb-cur"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="Gems: 1 per Hard quest, 2 per Raid win">💎' + (S.gems || 0) + '</span><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>';
+    '<div class="tb-cur"><span class="cs' + (S.streak ? ' hot' : '') + '" title="Day streak">' + icon('flame') + S.streak + '</span><span class="cs" title="Gems: from Hard quests, Raid wins and rare chests. They pay for skill upgrades.">' + icon('gem') + (S.gems || 0) + '</span><a class="cs silver" href="#relics" title="Refiner’s Silver: upgrades weapons and armor">' + silverIcon() + ((S.idle && S.idle.silver) || 0) + '</a><span class="cs gold" title="Gold">' + goldSvg() + '<span id="hudGold">' + S.gold + ' G</span></span></div>';
   var cur = navOf(tab);
   $('#tabs').innerHTML = NAV.map(function (n) { var d = navDot(n[0]); return '<a href="#' + n[0] + '"' + (cur === n[0] ? ' aria-current="page"' : '') + '>' + icon(n[1]) + '<span>' + n[2] + '</span>' + (d ? '<i class="rdot">' + (typeof d === 'number' && d > 0 ? d : '') + '</i>' : '') + '</a>'; }).join('');
 }
@@ -4605,7 +4972,7 @@ function questCard(q, i, day) {
   if (q.due && !done) extra += '<p class="q-help" style="color:var(--bad)">' + (q.due < todayStr() ? 'Overdue since ' : 'Due ') + esc(shortDate(q.due)) + '</p>';
   var tag = q.id === 'chain' ? 'Chain' : q.id === 'forge' ? 'Forge' : q.id === 'comeback' ? 'Comeback' : TIER[q.tier][0];
   return '<article class="q r-' + rc + (done ? ' done' : '') + '" data-qid="' + esc(q.id) + '">' +
-    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.hz ? '<span class="chip hz" title="A brand-new skill or mindset">✨ New Horizon</span>' : '') + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
+    '<div class="q-top"><span class="chip realm" title="' + R[q.realm].name + '">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span>' + (q.days ? '<span class="chip wk">' + (q.days.length > 1 ? 'Weekend' : DAYS[q.days[0]]) + ' only</span>' : '') + '<span class="chip t-' + q.tier + (q.tier === 'g' ? ' goofy' : '') + '">' + tag + '</span>' + (q.hz ? '<span class="chip hz" title="A brand-new skill or mindset">✨ New Horizon</span>' : '') + (q.ev ? (function () { var E = EVENTS.filter(function (e) { return e.id === q.ev; })[0]; return E ? '<span class="chip evc" title="Holiday event quest">' + icon(E.ic) + esc(E.name) + '</span>' : ''; })() : '') + (q.ugly ? '<span class="chip ugly">Ugly OK · +25 G</span>' : '') + '<span class="mins">' + q.mins + ' min</span></div>' +
     '<p class="q-text">' + esc(q.text) + '</p>' + (q.why ? '<p class="q-why">' + esc(q.why) + '</p>' : '') + extra +
     (micro && !done ? microHtml(q, day, P) : '') + (q.id === 'scripture' && !done ? verseHtml(swordNow) : '') +
     '<div class="q-foot"><span class="xp">+' + xp + ' XP</span>' +
@@ -4621,10 +4988,7 @@ function viewToday() {
   for (var i = 0; i < n; i++) segs += '<span class="' + (i < dn ? 'on' : (i === (day.need || 4) - 1 ? 'gate' : '')) + '"></span>';
   var gh = isGolden() ? ' Golden Hour is live: every claim is a critical hit on the boss.' : '';
   var need = day.need || 4, ready = (dn >= need ? 'Day cleared! Every extra quest upgrades tonight’s loot chest.' : (need - dn) + ' more quest' + (need - dn === 1 ? '' : 's') + ' to clear the day. Miss it and the raid boss hits back.') + gh;
-  var chestBtns = S.chests.map(function (c) {
-    return '<button class="btn cbtn" data-act="open" data-cid="' + c.id + '">' + icon('chest') + 'Open ' + chestLabel(c) + '</button>';
-  }).join('');
-  var banner = S.chests.length ? '<section class="panel banner"><div class="sec-head"><h2>Loot ready</h2><span class="sub">Open the daily chest last, after your final quest, so it is as good as it can be.</span></div><div class="row">' + chestBtns + '</div></section>' : '';
+  var banner = S.chests.length ? '<section class="panel banner"><div class="sec-head"><h2>Loot ready · ' + S.chests.length + '</h2><span class="sub">Open the daily chest last, after your final quest, so it is as good as it can be.</span></div>' + chestGrid() + '</section>' : '';
   var ch = S.chain, chLocked = '';
   if (ch && ch.unlockOn > t) {
     var cd = CHAINS[ch.idx % CHAINS.length];
@@ -4666,7 +5030,7 @@ function viewToday() {
     '<li>Goofy music quests are 5 minutes and pay bonus Gold.</li>' +
     '<li>Realms are classes: Paladin (Faith), Brawler (Body), Tech (Mind), Engineer (Craft), Medic (Kindness), Merchant (Treasury). Some missions only spawn on weekends.</li>' +
     '<li>Chains: clear day 1 to unlock day 2 tomorrow, and day 3 drops a guaranteed Rare or better chest.</li>' +
-    '<li>Chests drop relic parts. Equip up to 3 finished relics for passive perks.</li>' +
+    '<li>Chests hold Gold, Refiner’s Silver, XP and often relic parts; rarely Gems, and very rarely a relic Blueprint. Bigger chests roll better. Equip up to 3 finished relics for passive perks.</li>' +
     '<li>Prototype Forge: one rung a day turns an idea into a v0.2 someone has seen. Research is capped at 20 minutes, ugly versions earn +25 G, and finishing drops a Rare-or-better chest.</li>' +
     '<li>After a missed day you get a debrief: tap what broke and a 2-minute comeback quest appears.</li>' +
     '<li>Ghost rival: beat your best week of clears for +20 G.</li>' +
@@ -4840,9 +5204,18 @@ function viewCombo() {
     : '<div class="combo hidden"><div class="combo-h"><div class="wn">??? Secret set</div><span class="sub">Something holy drops from elites…</span></div></div>';
   return '<section class="panel"><div class="sec-head"><h2>COMBO</h2><span class="sub">Wear 3 or 5 pieces of one class. Only what you have unlocked is shown.</span></div>' + (any ? '' : '<p class="sub" style="font-size:13px;color:var(--muted);margin-top:8px">No combos discovered yet. Forge or find armor to reveal them.</p>') + '<div class="combos" style="margin-top:10px">' + cards + aog + '</div></section>';
 }
+/* update 58: what you have saved up, at the top of every Armory tab (Wave couldn't find the Silver) */
+function armPurse() {
+  var scrap = 0; for (var k in (S.scrap || {})) scrap += S.scrap[k] || 0;
+  return '<div class="purse" aria-label="Your purse"><span class="cs gold" title="Gold">' + goldSvg() + S.gold.toLocaleString() + '<small>Gold</small></span>' +
+    '<span class="cs silver" title="Refiner’s Silver: weapon and armor upgrades, blessing rerolls">' + silverIcon() + ((S.idle && S.idle.silver) || 0) + '<small>Silver</small></span>' +
+    '<span class="cs" title="Gems: skill upgrades">' + icon('gem') + (S.gems || 0) + '<small>Gems</small></span>' +
+    '<span class="cs" title="Raid Sigils">' + icon('crown') + (S.sigils || 0) + '<small>Sigils</small></span>' +
+    (scrap ? '<span class="cs" title="Relic Scrap from extra parts: craft relics with it">' + icon('tool') + scrap + '<small>Scrap</small></span>' : '') + '</div>';
+}
 function viewRelics() {
   var dots = armDots(), seg = '<div class="seg" role="tablist" aria-label="Armory sections">' + [['w', 'Weapons'], ['a', 'Armor'], ['c', 'COMBO'], ['s', 'Skills'], ['r', 'Relics']].map(function (x) { return '<button class="btn small' + (armTab === x[0] ? '' : ' ghost') + '" role="tab" aria-selected="' + (armTab === x[0]) + '" data-act="armtab" data-t="' + x[0] + '">' + x[1] + (dots[x[0]] ? '<i class="rdot" aria-label="something new"></i>' : '') + '</button>'; }).join('') + '</div>';
-  return seg + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
+  return seg + armPurse() + (armTab === 'w' ? viewWeapons() : armTab === 'a' ? viewArmor() : armTab === 'c' ? viewCombo() : armTab === 's' ? viewSkills() : viewRelicsCore());
 }
 function viewRelicsCore() {
   var got = RELICS.filter(function (r) { return isComplete(r.id); }).length, startedN = RELICS.filter(function (r) { return (S.parts[r.id] || 0) > 0; }).length;
@@ -5523,7 +5896,16 @@ var WALKS = [
   ['w52', 'C', 'AI short film', 'Make a 30 to 60 second AI short with a story: script it with Claude, generate the scenes, edit, add sound, and show one person.', 'Finished beats perfect. Version 1 is the hardest one.'],
   ['w53', 'M', 'Quiet hour', 'Spend one full hour alone with no screens, music or books: a notebook and a walk are allowed. Write what came up.', 'Your best ideas are waiting behind the noise.'],
   // update 55
-  ['w54', 'C', 'Order a real board', 'Design a PCB in KiCad and actually order it from a fab (JLCPCB, PCBWay...). Pay, wait, and hold it in your hands.', 'The first board always has a mistake. That is how every engineer learns.']
+  ['w54', 'C', 'Order a real board', 'Design a PCB in KiCad and actually order it from a fab (JLCPCB, PCBWay...). Pay, wait, and hold it in your hands.', 'The first board always has a mistake. That is how every engineer learns.'],
+  // update 58: Wave's ideas (friends, going out, earning)
+  ['w55', 'K', 'New friend, real hangout', 'Make a new friend and actually hang out once: food, a walk, a game or a workshop together.', 'Most friendships start with one "want to grab food?"'],
+  ['w56', 'B', 'Solo adventure', 'Take a day trip alone somewhere you have never been (a town, a beach, a mountain, a museum).', 'Pack water, tell someone where you are going, then enjoy it.'],
+  ['w57', 'T', 'First 1,000 on the side', 'Earn 1,000 baht this month from something new: a new tutoring student, a repair, a sale.', 'Ask more people. Most money comes from asking.'],
+  ['w58', 'C', 'Workshop day', 'Go to a real workshop or class in person (maker space, woodworking, coding, cooking) and finish what they teach.', 'Sit in the front row. Ask one question.'],
+  ['w59', 'K', 'Host something', 'Host a small thing: a game night, a study group or a snack table after Bible study. You invite, you set it up.', 'Five people is a party.'],
+  ['w60', 'B', 'The 5K', 'Run 5 km. Walk breaks are fine the first time, then try again without them.', 'Slow is fine. Stopping is fine. Finishing is the point.'],
+  ['w61', 'F', 'Unseen servant', 'Serve a whole church or community event in a job nobody notices: chairs, cleaning, cooking.', '"Thy Father which seeth in secret himself shall reward thee openly" (Matthew 6:4).'],
+  ['w62', 'T', 'Sell five', 'Make and sell 5 of something (a small gadget, keychains, a printed study guide) to people who are not family.', 'Price it, post it, ask people directly.']
 ];
 var WALK_N = 5;
 var WALK_PAY = { xp: 250, g: 400, gems: 5 };
@@ -5576,7 +5958,10 @@ var URGENT = [
   ['u29', 'K', 'Write a real thank-you message to someone who helped you.', 15], ['u30', 'K', 'Pick up litter for 20 minutes somewhere public.', 20],
   ['u31', 'T', 'Track this week’s spending and find one thing to cut.', 20], ['u32', 'T', 'Prepare your next tutoring lesson completely.', 40],
   ['u33', 'T', 'Reach out to 2 possible students, clients or buyers.', 20], ['u34', 'T', 'Learn one money skill (budgeting, investing, pricing) for 25 minutes.', 25],
-  ['u35', 'T', 'Write down 3 ways to earn more this month and pick one to start.', 20], ['u36', 'T', 'Put money in savings, even a little, and log it.', 10]
+  ['u35', 'T', 'Write down 3 ways to earn more this month and pick one to start.', 20], ['u36', 'T', 'Put money in savings, even a little, and log it.', 10],
+  // update 58
+  ['u37', 'K', 'Take a friend for food or a snack and ask about their week.', 40], ['u38', 'B', 'Go for a 20-minute run or a 5 km bike ride.', 25],
+  ['u39', 'T', 'Post a tutoring or repair offer with your price somewhere new.', 20], ['u40', 'K', 'Make or buy a small gift for someone and add a handwritten note.', 25]
 ].map(function (a) { return { id: a[0], realm: a[1], text: a[2], mins: a[3] }; });
 var urgArm = false;
 function ensureUrg() { if (!S.urgent) S.urgent = { n: 0, sw: {}, log: [] }; if (!S.urgent.sw) S.urgent.sw = {}; if (!S.urgent.log) S.urgent.log = []; return S.urgent; }
@@ -5801,10 +6186,17 @@ function viewCamp() {
   return campWidgets('today') + '<section class="camp' + (window.WQ_CAMP ? ' art' : '') + '"><canvas id="campCv" width="320" height="' + (window.WQ_CAMP ? 144 : 220) + '" role="img" aria-label="Your camp: the Tabernacle, tents, a well, a campfire, a watchtower and a sheep pen"></canvas>' +
     '<div class="camp-ev">' + trayHtml() + '</div>' + spots + '</section>' + campWidgets();
 }
+/* update 58: the holiday event banner on the Quests page */
+function eventBanner() {
+  var ev = eventOn(); if (!ev) return '';
+  var left = eventLeft(ev), done = ((S.days[todayStr()] || {}).done || []).some(function (id) { return /^ev-/.test(id); });
+  return '<a class="ev-banner" href="#today">' + icon(ev.ic) + '<span><b>' + esc(ev.name) + '</b><small>' + (done ? 'Today’s event quest is done. ' : 'An event quest is on your Daily board. ') + (left ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Last day') + ' · “' + esc(ev.verse[1]) + '” ' + esc(ev.verse[0]) + '</small></span></a>';
+}
 function viewQuestHub() {
   var t = todayStr(), day = ensureDay(t), left = day.board.length - day.done.length, b = ensureBoss(), boss = bossOf(b), bsx = ensureBounty(), bl = isNight() ? 0 : 3 - bsx.done.length, wl = walkLeft(), m = mult();
   var card = function (href, ic, name, sub, badge, cls) { return '<a class="qhub-c ' + (cls || '') + '" href="' + href + '"><span class="qh-ic">' + icon(ic) + (badge ? '<i class="rdot">' + badge + '</i>' : '') + '</span><span class="qh-t"><b>' + esc(name) + '</b><small>' + sub + '</small></span></a>'; };
   return '<section class="panel"><div class="sec-head"><h2>Quests</h2><span class="sub">Where the real-life work happens</span></div>' + safePanel(goalBar) +
+    eventBanner() +
     '<div class="qh-chips"><span class="cs' + (S.streak ? ' hot' : '') + '">' + icon('flame') + S.streak + ' day streak</span><span class="cs">×' + m.toFixed(2) + ' XP</span><span class="cs">' + icon('shield') + S.shields + '/2 shields</span></div>' +
     '<div class="qhub">' +
     card('#today', 'star', 'Daily Quests', day.cleared ? 'Day cleared! Extra quests upgrade your chest.' : left + ' of ' + day.board.length + ' left today', day.cleared ? '' : left, 'daily') +
@@ -5995,6 +6387,12 @@ var scrollFavOnly = false, mailOpen = null;
 /* the Mailbox: a weekly report every Monday, and letters for big moments */
 function mailUnread() { return (S.mail || []).filter(function (m) { return !m.read; }).length; }
 function sendMail(id, title, body) { if (!S.mail) S.mail = []; if (S.mail.some(function (m) { return m.id === id; })) return false; S.mail.push({ id: id, d: todayStr(), t: title, b: body, read: 0 }); if (S.mail.length > 60) S.mail = S.mail.slice(-60); return true; }
+// update 58: the week's Ebenezer Stones come back in the Monday letter, so the good things are remembered and the thanks goes up again
+function stoneLines(wk) {
+  var st = (S.stones || []).filter(function (x) { return x.d >= wk && x.d <= addDays(wk, 6); });
+  if (!st.length) return '';
+  return '\n\nStones you laid this week (Hitherto hath the LORD helped us):\n' + st.slice(-5).map(function (x) { return '• ' + x.t + (x.g ? ' (thank You, Lord, for ' + x.g + ')' : ''); }).join('\n');
+}
 function weekReport(wk) {
   var q = 0, cl = 0, best = 0, bestD = '', fl = 0, vs = [], tot = 0;
   for (var i = 0; i < 7; i++) { var d = addDays(wk, i), dd = S.days[d]; if (dd) { var n = dd.done.length - (dd.skipped || []).length; q += n; if (dd.cleared) cl++; if (n > best) { best = n; bestD = d; } tot++; } }
@@ -6002,7 +6400,7 @@ function weekReport(wk) {
   (S.valveLog || []).forEach(function (h) { if (h.d >= wk && h.d <= addDays(wk, 6)) vs.push(h.l + 1); });
   if (!tot) return null;
   var avg = vs.length ? (vs.reduce(function (a, b) { return a + b; }, 0) / vs.length).toFixed(1) : null;
-  return 'Here is your week of ' + shortDate(wk) + ' to ' + shortDate(addDays(wk, 6)) + ':\n\n• ' + pl(q, 'quest') + ' done\n• ' + cl + ' of 7 days cleared' + (best ? '\n• Best day: ' + shortDate(bestD) + ' with ' + pl(best, 'quest') : '') + (fl ? '\n• You stood firm ' + pl(fl, 'time') : '') + (avg ? '\n• Pressure check-ins averaged ' + avg + ' of 5' : '') +
+  return 'Here is your week of ' + shortDate(wk) + ' to ' + shortDate(addDays(wk, 6)) + ':\n\n• ' + pl(q, 'quest') + ' done\n• ' + cl + ' of 7 days cleared' + (best ? '\n• Best day: ' + shortDate(bestD) + ' with ' + pl(best, 'quest') : '') + (fl ? '\n• You stood firm ' + pl(fl, 'time') : '') + (avg ? '\n• Pressure check-ins averaged ' + avg + ' of 5' : '') + stoneLines(wk) +
     '\n\n' + (cl >= 5 ? 'A strong week. Well done, good and faithful servant. Keep the fire going.' : cl >= 3 ? 'Solid ground. Pick the one day you missed most and guard it this week.' : 'A quiet week. That is okay: His mercies are new every morning (Lamentations 3:23). Start small today.');
 }
 function ensureMail() {
@@ -6026,7 +6424,7 @@ function viewMail() {
 }
 function viewApp(k) {
   var T = { study: 'Study', pray: 'Prayers', valve: 'Check-in', scroll: 'Scroll', mail: 'Mailbox' }[k];
-  var body = k === 'study' ? viewStudy() : k === 'pray' ? viewPray() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
+  var body = k === 'study' ? viewStudy() : k === 'pray' ? viewPray() : k === 'valve' ? '<section class="panel">' + valveBody() + '</section>' + stonePanel() + valveChart() : k === 'scroll' ? viewScrollApp() : viewMail();
   return backBar('#camp', 'Camp', T) + body;
 }
 
@@ -6035,9 +6433,12 @@ function render() {
   var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
   var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'bench' ? qb('Bezalel’s Bench', viewBench()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
     tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : tab === 'store' ? backBar('#camp', 'Camp', 'Joseph’s Storehouse') + viewStore() : tab === 'fame' ? backBar('#camp', 'Camp', 'Hall of Fame') + viewFame() : viewApp(tab);
-  var foc = document.activeElement, focId = foc && foc.id && /^(cin-|dta-)/.test(foc.id) ? foc.id : null, focAt = focId ? foc.selectionStart : 0; // update 55: keep typing after a redraw
+  var foc = document.activeElement, focId = foc && foc.id && /^(cin-|dta-|stone|valveNote|pn-|pe-)/.test(foc.id) ? foc.id : null, focAt = focId ? foc.selectionStart : 0; // update 55: keep typing after a redraw
+  // update 58: half-typed text survives a redraw (a sync from the other device, the timers) instead of vanishing
+  var keepTx = {}; Array.prototype.forEach.call(document.querySelectorAll('#app input[type=text][id], #app textarea[id]'), function (el) { if (el.value && /^(stone|valveNote|pn-|pe-)/.test(el.id)) keepTx[el.id] = el.value; });
   $('#app').innerHTML = '<div class="page page-' + tab + '" style="display:grid;gap:16px;min-width:0">' + v + '</div>';
   paintSync();
+  for (var kid in keepTx) { var ke = document.getElementById(kid); if (ke && !ke.value) ke.value = keepTx[kid]; }
   if (focId) { var fe = document.getElementById(focId); if (fe) { try { fe.focus({ preventScroll: true }); fe.setSelectionRange(focAt, focAt); } catch (e) {} } }
   var cc = $('#campCv'); if (cc) paintCamp(cc); var mc = $('#mapCv'); if (mc) paintMap(mc);
   initArena(); if (tab === 'fame') { drawTrophies(); fameSeenAll(); } if (tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); if (trayOpen && !$('#ov').hidden && $('#ov').getAttribute('data-tray')) showTray(trayOpen); drawWeapons(); try { drawFoes(); } catch (e) { console.error(e); } if (tab === 'urgent') drawUrgFoe();
@@ -6229,15 +6630,15 @@ document.addEventListener('click', function (e) {
     if (first) { addXp(Math.round(5 * mult()), 'K'); }
     persist(); render(); if (first) toast('Checked in. +' + Math.round(5 * mult()) + ' Medic XP for being honest with yourself.');
   }
+  else if (act === 'stone-add' || act === 'stone-del') stoneAct(act, b);
   else if (act === 'life') { if (window.WQ_OS) window.WQ_OS.desk(); }
   else if (act === 'qfav') { var qi = +b.getAttribute('data-i'), fv = S.quotes.fav, at = fv.indexOf(qi); if (at >= 0) fv.splice(at, 1); else fv.push(qi); persist(); render(); }
   else if (act === 'qfilter') { scrollFavOnly = b.getAttribute('data-f') === '1'; render(); }
   else if (act === 'mail') { var mid = b.getAttribute('data-id'); mailOpen = mailOpen === mid ? null : mid; (S.mail || []).forEach(function (m) { if (m.id === mid) m.read = 1; }); persist(); render(); }
   else if (act === 'tray') { chestArm = null; showTray(b.getAttribute('data-k')); }
   else if (act === 'trayopen') {
-    var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0], tdd = S.days[todayStr()];
-    var risky = tch && tch.kind === 'daily' && tch.date === todayStr() && tdd && tdd.done.length < tdd.board.length;
-    if (risky && chestArm !== tcid) { chestArm = tcid; showTray('chest'); return; }
+    var tcid = b.getAttribute('data-cid'), tch = S.chests.filter(function (c) { return c.id === tcid; })[0];
+    if (chestRisky(tch) && chestArm !== tcid) { chestArm = tcid; if (trayOpen === 'chest') showTray('chest'); else render(); return; }
     chestArm = null; trayOpen = null; openChest(tcid);
   }
   else if (act === 'skipspin') { if (finishFn) finishFn(); }
