@@ -20,6 +20,7 @@ check('Silver spent on the iPad', m.idle.silver === 17);
 
 // 2. Both devices upgraded the Reed (both paid) -> two levels, capped at +10
 pc = clone(base); ipad = clone(base); pc.weapons.own.w15 = 4; ipad.weapons.own.w15 = 4; pc.gold -= 128; ipad.gold -= 128;
+pc.days['2026-12-13'].done.push('b'); // (the two copies differ: two real devices. Two IDENTICAL copies are one save seen twice, see 12.)
 m = merge(base, pc, ipad);
 check('Two upgrades on two devices = two levels', m.weapons.own.w15 === 5 && m.gold === 1000 - 256);
 pc = clone(base); ipad = clone(base); base.weapons.own.w15 = 9; pc.weapons.own.w15 = 10; ipad.weapons.own.w15 = 10;
@@ -143,6 +144,24 @@ check('Equipped relics move together', JSON.stringify(m.equip) === JSON.stringif
   is.stones.push({ id: 'stC', d: '2026-12-14', t: 'ran 3 km', g: '' }); is.stones = is.stones.filter((x) => x.id !== 'stA'); is.savedAt = 999;
   m = merge(bs, ps, is);
   check('Stones: new stones from both kept, removed one stays gone', m.stones.map((x) => x.id).sort().join(',') === 'stB,stC', m.stones.map((x) => x.id).join(','));
+}
+
+{ // 12. update 64: the same save seen twice (an echo) is never added to itself
+  const pc = clone(base); pc.gold += 500; pc.idle.tot.kills += 40; pc.savedAt = 300;
+  const echo = clone(pc); echo.savedAt = 310; echo.wid = 'x:310'; echo.rev = 9; echo.hist = ['x:310'];
+  const m = merge(base, pc, echo);
+  check('Echo: two identical copies count once (Gold)', m.gold === 1500, m.gold);
+  check('Echo: two identical copies count once (kills)', m.idle.tot.kills === 140, m.idle.tot.kills);
+}
+{ // 13. update 64: the safety net. Both copies grew, and the total would jump far past both: keep the bigger copy
+  const b = clone(base); b.gold = 5000; b.idle.gf = 0.4;
+  const pc = clone(b), ipad = clone(b); pc.gold = 140000; ipad.gold = 141000; pc.idle.gf = 0.9; ipad.idle.gf = 0.2; ipad.savedAt = 400;
+  const alarms = [], m = merge(b, pc, ipad, { alarms });
+  check('Safety net: a doubled total is not believed', m.gold === 141000, m.gold);
+  check('Safety net: it is noted', alarms.length === 1 && alarms[0].k === 'gold', JSON.stringify(alarms));
+  check('Idle loose change (gf) is never added up', m.idle.gf < 1, m.idle.gf);
+  const p2 = clone(b), i2 = clone(b); p2.gold = 5600; i2.gold = 5300;
+  check('Safety net: normal play on two devices still adds up', merge(b, p2, i2).gold === 5900);
 }
 
 console.log(fails ? `${fails} merge checks FAILED` : 'All merge checks passed.');

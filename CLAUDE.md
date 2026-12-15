@@ -33,6 +33,7 @@ Wave's Quest is Wave's personal gamified-life RPG. Real-life quests (faith, body
 Layout (update 50): `renderHud` (top bar), `NAV`/`navOf` (bottom bar), `viewCamp` + `paintCamp` + `CAMP_SPOTS` (camp scene and banners), `campWidgets`, `viewQuestHub`, `viewJourney` + `paintMap` (World Map), `viewApp` (Study, Prayers + Flee!, Check-in, Scroll, Mailbox pages), `ensureMail`/`sendMail`. Tabs: camp, quests, today, backlog, boss, brave, journey, relics, shop, stats, settings, games, study, pray (Prayers + Flee! tab; #flee redirects), valve, scroll, mail.
 Update 56 Prayers: `viewPray`, `prayAct`, `prayForm`, `prayCard`, `prayDot`, save `S.prayers` (synced by id; `prayers.[].days`/`ck` in UNION).
 Update 52: `gearPanel` (battle loadout), `handOf` (weapon in fist), painted camp/map in `js/camp_art.js` (rebuild with `tools/build_camp_art.py`), `worldProgress`.
+Update 64: one live copy per device (`claimLive`/`isLive`/`goAsleep`, localStorage `-live`), sync safety net (`noteAlarms`, `S.syncAlarm`), `repair64`, `runRepairs` waits for the cloud; test `node tests/sync/one_device.test.js` (one iPad: hangs, freezes, reloads, two tabs).
 Update 63: weapon Blueprints for every weapon (Commons too, `hasBp`, `wbpMig`), chest slice `wbp`/`WB_CHEST`/`WBP_PITY` (`S.wbpDry`), `freshWeapon`, `wbpArt`.
 Update 62: Sabbath Sunday `SABBATH`/`isSabbath` (S.sabbathOff, `sabtoggle`).
 Update 61: Obsession tracks `WS.tracks` + `obTracks`/`obRung`/`obRw` (#bench, S.bench.tr), Sling `SL_HP`/`SL_STEPS`/`slStep`/`slSpd`, mini-boss on its knees stops `idleTick`.

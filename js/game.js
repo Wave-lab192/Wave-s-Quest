@@ -1041,6 +1041,40 @@ function sameSave(a, b) { return WQ_SYNC.same(clean(a), clean(b)); }
 var DEV = (function () { try { var d = localStorage.getItem(LS + '-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(LS + '-dev', d); } return d; } catch (e) { return 'dev'; } })();
 // update 60: each open page signs its cloud writes with its own name (two tabs on one iPad are two writers)
 var WRITER = DEV + '.' + Math.random().toString(36).slice(2, 6);
+/* update 64 (Wave's 281,369 G on Dec 15, with the PC off): TWO copies of the game were open on the iPad at once (two Safari
+   tabs or windows). They share one save on the device and one "last synced" copy, and both ran the idle fight. Each copy kept
+   merging the other's saves against a "last synced" copy the other one had just rewritten, so the same kills and Gold were
+   counted again on every round trip (531,446 locusts, 276,349 G of "loose change" in idle.gf). Now only ONE copy per device
+   may play and save: the one opened or looked at last. Any other copy goes to sleep behind a cover and saves nothing,
+   and when you look at it again it reloads the save first, so nothing is ever counted twice. */
+var LSLIVE = LS + '-live', asleep = false;
+function liveOwner() { try { return localStorage.getItem(LSLIVE) || ''; } catch (e) { return ''; } }
+function claimLive() { try { localStorage.setItem(LSLIVE, WRITER); } catch (e) {} }
+function isLive() {
+  if (asleep) return false;
+  var o = liveOwner();
+  if (o && o !== WRITER) { goAsleep(); return false; }
+  return true;
+}
+function goAsleep() {
+  if (asleep) return; asleep = true;
+  clearTimeout(saveTimer); clearTimeout(retryTimer); dirty = false; queuedRemote = null;
+  if (unlisten) { try { if (typeof unlisten === 'function') unlisten(); } catch (e) {} unlisten = null; }
+  remote = null; attachArgs = null; bestRef = null;
+  try { musicStop(); } catch (e) {}
+  var c = document.getElementById('asleep');
+  if (!c) {
+    c = document.createElement('div'); c.id = 'asleep';
+    c.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(10,14,26,.94);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center');
+    c.innerHTML = '<div style="max-width:420px"><h2 style="font-family:\'Press Start 2P\',monospace;font-size:14px;line-height:1.6;color:#ffd36b">The Knight is in another tent</h2>' +
+      '<p style="margin:14px 0 18px;color:#c9d3ea;font-size:15px">Wave\'s Quest is open in another tab or window on this device. Only one copy can play at a time, so your Gold is never counted twice.</p>' +
+      '<button class="btn" id="playHere">Play here</button></div>';
+    document.body.appendChild(c);
+    c.querySelector('#playHere').addEventListener('click', function () { claimLive(); location.reload(); });
+  }
+}
+claimLive(); // the copy you just opened is the one that plays
+window.addEventListener('storage', function (e) { if (e.key === LSLIVE && e.newValue && e.newValue !== WRITER) goAsleep(); });
 /* the cloud copy r, merged with this device's copy (local defaults to S) */
 function combine(r, local) {
   local = local || JSON.parse(JSON.stringify(S));
@@ -1059,11 +1093,21 @@ function combine(r, local) {
      time (base + mine + the same again), and each save-and-echo round doubled them. So we keep our own copy as it is. */
   if (base && base.wid && r.wid && (r.resetAt || 0) === (local.resetAt || 0)) {
     var h = r.hist || [], at = h.indexOf(base.wid);
-    if (r.wid === base.wid || (at >= 0 && h.slice(at + 1).every(function (w) { return String(w).indexOf(WRITER + ':') === 0; }))) return JSON.parse(JSON.stringify(local));
+    // update 64: since only one copy per device can play now, every page this device opened before counts as "us" too
+    // (iPadOS reloads a page it closed in the background; the old page's saves are already in this device's save)
+    if (r.wid === base.wid || (at >= 0 && h.slice(at + 1).every(function (w) { return String(w).indexOf(DEV + '.') === 0; }))) return JSON.parse(JSON.stringify(local));
   }
   // a brand-new device with no progress simply takes the cloud save
   if (!((local.xp || 0) > 0) && (local.resetAt || 0) <= (r.resetAt || 0)) return JSON.parse(JSON.stringify(r));
-  return WQ_SYNC.merge(base, local, r, base ? null : { prefer: remoteWins(r, local) ? 'r' : 'l' });
+  var alarms = [], out = WQ_SYNC.merge(base, local, r, base ? { alarms: alarms } : { prefer: remoteWins(r, local) ? 'r' : 'l', alarms: alarms });
+  return noteAlarms(out, alarms);
+}
+/* update 64: if the sync safety net ever has to step in, the save keeps a short note of it (last 10), so a future bug
+   can be found from a save code instead of guessed at. */
+function noteAlarms(out, alarms) {
+  if (!alarms.length) return out;
+  out.syncAlarm = alarms.map(function (x) { return { t: Date.now(), dev: WRITER, k: x.k, b: x.b, l: x.l, r: x.r, v: x.v }; }).concat(out.syncAlarm || []).slice(0, 10);
+  return out;
 }
 /* update 57: one-time repair of the Gold the sync bug multiplied (Wave's iPad showed 23,297,970 G at level 5).
    Only for a save that is still early (below level 20) and holds over a million Gold, which no real play there can earn.
@@ -1112,12 +1156,41 @@ function repairFlood() {
   persist();
   return true;
 }
+/* update 64: one-time repair of the Dec 15 flood (two copies of the game open on the iPad, see claimLive). Its fingerprint
+   can't come from play: idle.gf is the Knight's loose change, always below 1 G between kills, but the flood had piled
+   276,349 G into it, and the kill counts were doubled ~19 times (531,446 locusts on stage 1). A copy of the save from before
+   goes to localStorage (-pre64) first; resetAt makes the fixed copy win on every device, like loading a backup. */
+function floodHit64() {
+  var I = S && S.idle; if (!I || S.fix64) return false;
+  var kc = I.kc || {}, big = Object.keys(kc).some(function (k) { return kc[k] > 1e5; });
+  return I.gf > 50 || (big && levelInfo(S.xp).level < 30);
+}
+function repair64() {
+  if (!floodHit64()) return false;
+  try { localStorage.setItem(LS + '-pre64', JSON.stringify(S)); } catch (e) {}
+  var I = S.idle, was = S.gold, k, kills = 0, L = levelInfo(S.xp).level;
+  I.gf = Math.max(0, (I.gf || 0) % 1);
+  if (S.gold > 5e4 && L < 20) S.gold = 5000;
+  var kc = I.kc || {}; for (k in kc) { if (kc[k] > 1e5) kc[k] = 0; kills += kc[k]; }
+  if (I.tot) { if (I.tot.kills > 1e5) I.tot.kills = kills; if (I.tot.gold > S.gold) I.tot.gold = S.gold; }
+  if (I.silver > 1e5) I.silver = 50;
+  S.fix64 = 1; S.goldFix = 1; S.resetAt = Date.now();
+  log('Sync repair: ' + was + ' G back to ' + S.gold + ' G (two copies of the game were open on one device)');
+  sendMail('fix64', 'The hidden twin is found', 'You were right, something was hidden. The game was open TWICE on your iPad (two tabs or windows of the same page). ' +
+    'Both copies fought, saved and counted each other\'s kills and Gold again and again, so it grew to ' + was + ' G even though the away popup only paid +21 G. ' +
+    'Now only one copy can play at a time: the other one goes to sleep and saves nothing. Your Gold is back to ' + S.gold + ' G and the doubled kill counts are cleared. ' +
+    'Quests, level, gear, Study and everything else are untouched, and a copy of the save from before is kept on this device. ' +
+    '"A double-minded man is unstable in all his ways." (James 1:8)');
+  persist();
+  return true;
+}
+function runRepairs() { repairGold(); repairFlood(); repair64(); }
 /* put a merged save on screen (only if it differs from what is there) */
 function takeMerged(m, quiet) {
   if (WQ_SYNC.same(m, S)) return false;
   var was = S;
   S = hydrate(m); undoSnap = null; // an Undo from before the sync would also undo the other device's progress
-  repairGold(); repairFlood();
+  runRepairs();
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   render();
   if (!quiet) syncNote(was, S);
@@ -1164,6 +1237,7 @@ function keepBest() {
   }
 }
 function persist() {
+  if (!isLive()) return;
   S.savedAt = Date.now(); editGen++;
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   keepBest();
@@ -1173,7 +1247,7 @@ function retryLater(ms) { clearTimeout(retryTimer); retryTimer = setTimeout(func
 /* send this device's progress to the cloud: read the cloud copy, merge, write, all in one go (a transaction on Firebase),
    so a write never lands on top of changes it hasn't seen. If the cloud can't be read, nothing is written: we try again later. */
 function flush() {
-  if (saving || !dirty || !remote) return;
+  if (saving || !dirty || !remote || !isLive()) return;
   if (spinning) { setTimeout(flush, 1200); return; }
   saving = true; dirty = false;
   var sent = JSON.parse(JSON.stringify(S)), gen = editGen;
@@ -1197,7 +1271,7 @@ function flush() {
     setSynced(out); try { localStorage.removeItem(LSP); } catch (e) {}
     syncState = 'cloud';
     // the cloud had changes from the other device: fold them into what is on screen, keeping anything done while we were saving
-    if (!sameSave(out, sent)) takeMerged(WQ_SYNC.merge(sent, JSON.parse(JSON.stringify(S)), out, { prefer: 'l' }), false);
+    if (!sameSave(out, sent)) { var al = []; takeMerged(noteAlarms(WQ_SYNC.merge(sent, JSON.parse(JSON.stringify(S)), out, { prefer: 'l', alarms: al }), al), false); }
     if (editGen !== gen) dirty = true;
   }).catch(function () { syncState = 'local'; dirty = true; retryLater(); }).then(function () {
     saving = false; paintSync();
@@ -1244,6 +1318,7 @@ function detachCloud() {
 var attachArgs = null;
 function retryAttach() { if (!remote && attachArgs) attachCloud(attachArgs[0], attachArgs[1]); }
 function attachCloud(ref, best) {
+  if (!isLive()) return Promise.resolve();
   attachArgs = [ref, best]; bestRef = best;
   withTimeout(bestRef.get(), 10000).then(function (bs) { if (bs && bs.exists) { bestRemote = bs.data(); render(); } }).catch(function () {});
   return withTimeout(ref.get(), 10000).then(function (snap) {
@@ -1254,6 +1329,7 @@ function attachCloud(ref, best) {
     if (r) { var needsMig = !r.ver; if (adoptRemote(r, true, true)) { if (needsMig) persist(); welcome(); } }
     else if (S.savedAt) { dirty = true; flush(); }
     syncState = 'cloud'; paintSync();
+    runRepairs();
     listen(); releaseCloud();
   }).catch(function () {});
 }
@@ -1275,7 +1351,7 @@ var unlisten = null, queuedRemote = null;
    reads the cloud and folds it in; taking the same copy in on screen at the same moment counted the other device's
    Gold (and Reed upgrades) twice. It happened on every wake-up (the Knight moving over + the cloud download), so it doubled. */
 function adoptRemote(r, quiet, first) {
-  if (!r || r.v !== 1) return false;
+  if (!r || r.v !== 1 || !isLive()) return false;
   if (saving) { if (!queuedRemote || (r.rev || 0) >= (queuedRemote.r.rev || 0)) queuedRemote = { r: r, quiet: quiet, first: first }; return false; }
   var base = readJ(LSY);
   if (!first && base && r.wid && r.wid === base.wid) return false; // already have it (or it is our own save coming back)
@@ -3669,7 +3745,7 @@ function idleHit(dmg, kind) {
 function knightHere() { var o = S.idle && S.idle.own; return !o || o.d === DEV; }
 function claimKnight() { var I = ensureIdle(); if (I.own && I.own.d === DEV) return; I.own = { d: DEV, t: Date.now() }; persist(); }
 function idleTick() {
-  if (!S || document.hidden || cloudHeld() || !knightHere()) return;
+  if (!S || document.hidden || cloudHeld() || !knightHere() || !isLive()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap > 90) { catchUp(); return; }
   I.last = now; if (gap <= 0) return;
@@ -3708,7 +3784,7 @@ function idleTick() {
   if (I.stage !== before || found.length || now - idleSaveAt > 30000) { idleSaveAt = now; persist(); }
 }
 function catchUp() {
-  if (cloudHeld() || !knightHere()) return;
+  if (cloudHeld() || !knightHere() || !isLive()) return;
   var I = ensureIdle(), now = Date.now(), gap = (now - I.last) / 1000;
   if (gap < 60) { I.last = now; return; }
   var k = knightInit(), st = newStats(), from = I.stage, fought = 0, camped = 0, campAt = -1, KM = kmax(), b = buffs();
@@ -7038,6 +7114,8 @@ document.addEventListener('keydown', function (e) { // update 55: Enter checks a
 });
 document.addEventListener('change', function (e) { if (e.target.id === 'bkfilein' && e.target.files && e.target.files[0]) { var fr = new FileReader(); fr.onload = function () { var ta = document.getElementById('bkin'); if (ta) ta.value = String(fr.result || ''); bkArm = 0; bkLoad(); }; fr.readAsText(e.target.files[0]); return; } if (e.target.id === 'volSfx') { persist(); beep(1); } else if (e.target.id === 'volMusic') persist(); });
 document.addEventListener('visibilitychange', function () {
+  // update 64: another copy played while this one was in the background: this one's save is old, so load the fresh one first
+  if (!document.hidden && (asleep || (liveOwner() && liveOwner() !== WRITER))) { claimLive(); location.reload(); return; }
   if (!document.hidden) { claimKnight(); if (remote) { holdForCloud(9000); render(); pullRemote(releaseCloud); } else { settle(); render(); setTimeout(catchUp, 400); } }
   else if (S && S.idle) { persist(); }
 });
@@ -7045,8 +7123,9 @@ document.addEventListener('visibilitychange', function () {
 if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled())) holdForCloud(12000);
 settle();
 if (justMigrated) persist();
-repairGold();
-repairFlood();
+// update 64: with cloud save on, repairs wait for the cloud copy (attachCloud), so a device that sat unused for days
+// can't "repair" its own old save and have that old copy win over the newer play on your other device
+if (!((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled()))) runRepairs();
 claimKnight();
 render();
 welcome();
