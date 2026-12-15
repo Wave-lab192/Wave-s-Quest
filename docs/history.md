@@ -205,3 +205,23 @@
 - Sources now: chests, Guardians (35%), World Boss, raids, 4 Raid Sigils. Random idle-kill and elite weapon drops removed.
 - Loot tile + big reveal for weapon Blueprints (`wbpArt`, `WRV`, tier colour), odds box row "Weapon Blueprint" + weapon guard line.
   Forging (Grip, Guard, Head, Gem for Gold) unchanged. sw.js cache wq-v46.
+
+## Update 64 (the Dec 15 flood: the hidden twin)
+- Wave (iPad only, PC off): 281,369 G at level 2 while the away popup paid +21 G. Wave's save code showed why: its cloud history (`hist`)
+  had TWO writers from the same device, `crufo3tb.cd4i` and `crufo3tb.ialx`, taking turns all morning (a 14-saves-in-14-seconds burst at
+  11:10). The game was open twice on the iPad (two tabs/windows). Both copies owned the Knight (same `DEV`), both fought and saved, and
+  they share one save and one "last synced" copy (`-synced`, `-sending`), so each merged the other's saves against a base the other had
+  just rewritten. Idle counters were doubled ~19 times (531,446 locusts on stage 1), and the Knight's loose change `idle.gf` (always < 1 G)
+  had grown to 276,349, which `idleHit` paid out into Gold. XP (only from quests in one tab) was not doubled.
+- Fix: one live copy per device. `claimLive` (localStorage `wave-quest-board-v1-live` = `WRITER`) on load; `isLive` guards `persist`,
+  `flush`, `adoptRemote`, `attachCloud`, `idleTick`, `catchUp`; another copy goes to sleep (`goAsleep`, cover `#asleep`, "Play here"
+  reloads); looking at a copy that was asleep or overtaken reloads the save first (`visibilitychange`).
+- sync.js: two copies with identical content are one copy seen twice (no doubling); `idle.gf` is no longer DELTA; safety net in DELTA
+  counters (if both copies grew and the total beats the bigger copy by more than max(5000, 25%), keep the bigger one) with notes in
+  `S.syncAlarm` (`noteAlarms`). combine's own-echo rule (update 60) now counts every page of this device (`DEV`), not only this page.
+- Repairs (`runRepairs`) now wait for the cloud copy when cloud save is on, so an old device can't "repair" its stale save and win.
+  One-time `repair64` (`floodHit64`: `idle.gf` > 50 or kill counts > 100k under level 30): backup `-pre64`, Gold 5,000, gf to its
+  fraction, flooded kill counts cleared, `S.fix64`, `resetAt`. Mail `fix64`.
+- Tests: `tests/sync/one_device.test.js` (one iPad: network hangs past the 15 s wait, frozen in the background, killed and reopened,
+  two tabs, random mix). Harness: `Cloud(lag, { echo, cache })` (a page hears its own writes; Firebase offline cache answers reads and
+  new listeners with old copies), `stall`/`unstall`, `freeze`/`thaw` (CDP page lifecycle). sw.js cache wq-v47.

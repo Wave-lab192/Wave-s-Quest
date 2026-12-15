@@ -82,12 +82,13 @@ function startServer() {
 /* The pretend cloud: one save document per name, a version number for transactions, and live listeners. */
 class Cloud {
   // lag: milliseconds each trip to the pretend cloud takes (a real phone network takes a few hundred)
-  constructor(lag) { this.docs = {}; this.ver = {}; this.devices = []; this.writes = 0; this.lag = lag || 0; }
+  // opts.echo: like real Firebase, a page's own listener also hears its own writes (after the server has them)
+  constructor(lag, opts) { this.docs = {}; this.ver = {}; this.devices = []; this.writes = 0; this.lag = lag || 0; this.echo = !!(opts && opts.echo); this.cache = !!(opts && opts.cache); }
   get(name) { return { json: this.docs[name] == null ? null : this.docs[name], ver: this.ver[name] || 0 }; }
   put(name, json, from) {
     this.docs[name] = json; this.ver[name] = (this.ver[name] || 0) + 1; this.writes++;
-    if (process.env.CLOG && name === 'save') { const o = JSON.parse(json); console.log('   cloud<-', from && from.name, 'v' + this.ver[name], 'rev', o.rev, 'reed', o.weapons.own.w15, 'gold', o.gold, o.wid); }
-    for (const d of this.devices) if (d !== from && d.online && d.page && d.listening[name]) { if (this.lag) setTimeout(() => d.push(name, json), this.lag); else d.push(name, json); }
+    if (process.env.CLOG && name === 'save') { const o = JSON.parse(json); console.log('   cloud<-', from && from.name, 'v' + this.ver[name], 'rev', o.rev, 'reed', o.weapons.own.w15, 'gold', o.gold, 'xp', o.xp, o.wid); }
+    for (const d of this.devices) if ((d !== from || this.echo) && d.online && d.page && d.listening[name]) { if (this.lag) setTimeout(() => d.push(name, json), this.lag); else d.push(name, json); }
   }
 }
 
@@ -95,6 +96,8 @@ class Device {
   constructor(cloud, browser, base, name, opts) {
     this.cloud = cloud; this.browser = browser; this.base = base; this.name = name; this.opts = opts || {};
     this.online = true; this.queue = []; this.listening = {}; this.page = null; this.ctx = null; this.errors = [];
+    this.stalls = []; this.stalled = false;
+    this.cached = {}; // like Firebase's offline cache on the iPad (kept across reloads): the last copy this device heard
     cloud.devices.push(this);
   }
   async open() {
@@ -109,10 +112,15 @@ class Device {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hidden });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (window.__hidden ? 'hidden' : 'visible') });
     });
-    await page.exposeFunction('__cloudGet', (name, tx) => {
+    await page.exposeFunction('__cloudGet', async (name, tx) => {
+      // Firebase with its offline cache: offline, a plain read answers at once with the last copy it heard (maybe old)
+      if (!this.online && !tx && this.cloud.cache && this.cached[name] != null) return { json: this.cached[name], ver: -1 };
+      await this.gate();
       if (!this.online) return tx ? Promise.reject(new Error('offline')) : new Promise(() => {}); // offline: a read just hangs (the game times out)
       const lag = this.cloud.lag;
-      return lag ? wait(lag).then(() => this.cloud.get(name)) : this.cloud.get(name);
+      const r = lag ? await wait(lag).then(() => this.cloud.get(name)) : this.cloud.get(name);
+      if (!tx && this.page && r.json != null) this.cached[name] = r.json;
+      return r;
     });
     await page.exposeFunction('__cloudSet', (name, json) => {
       // offline: Firebase keeps the write and sends it when the network comes back
@@ -121,17 +129,30 @@ class Device {
     });
     await page.exposeFunction('__cloudCas', async (name, ver, json) => {
       if (this.cloud.lag) await wait(this.cloud.lag);
+      await this.gate();
       if (!this.online) return Promise.reject(new Error('offline'));
       if ((this.cloud.ver[name] || 0) !== ver) return false;
       this.cloud.put(name, json, this); return true;
     });
-    await page.exposeFunction('__cloudListen', (name) => { this.listening[name] = true; });
+    await page.exposeFunction('__cloudListen', (name) => {
+      this.listening[name] = true;
+      // Firebase answers a new listener from its cache first (maybe an old copy), then with the server copy
+      if (this.cloud.cache && this.cached[name] != null) { const c = this.cached[name]; setTimeout(() => this.push(name, c, true), 5); }
+      if (this.cloud.cache && this.online && this.cloud.docs[name] != null) setTimeout(() => this.push(name, this.cloud.docs[name]), 5 + this.cloud.lag);
+    });
     await page.goto(this.base + '/index.html');
     await page.waitForFunction(() => window.__T && window.__T.S());
     await this.settle(1500);
     return this;
   }
-  push(name, json) { const p = this.page; if (p) p.evaluate(([n, j]) => window.__snap && window.__snap(n, j), [name, json]).catch(() => {}); }
+  // a stalled network: every trip to the cloud waits (does not fail) until unstall(), then goes through
+  gate() { return this.stalled ? new Promise((ok) => this.stalls.push(ok)) : Promise.resolve(); }
+  stall() { this.stalled = true; }
+  unstall() { this.stalled = false; const q = this.stalls; this.stalls = []; q.forEach((f) => f()); }
+  // iPadOS suspends a page in the background: no timers, no network callbacks, until it comes back
+  async freeze() { this.cdp = this.cdp || await this.ctx.newCDPSession(this.page); await this.cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); }
+  async thaw() { await this.cdp.send('Page.setWebLifecycleState', { state: 'active' }); }
+  push(name, json, fromCache) { if (!fromCache) this.cached[name] = json; const p = this.page; if (p) p.evaluate(([n, j]) => window.__snap && window.__snap(n, j), [name, json]).catch(() => {}); }
   async goOffline() { this.online = false; }
   async goOnline() {
     this.online = true;
@@ -144,7 +165,7 @@ class Device {
   async hide() { await this.page.evaluate(() => { window.__hidden = true; document.dispatchEvent(new Event('visibilitychange')); }); }
   async show() { await this.page.evaluate(() => { window.__hidden = false; document.dispatchEvent(new Event('visibilitychange')); }); }
   /* iPad Safari freezes or kills a tab soon after you leave it. This closes the tab right away, before any delayed save can run. */
-  async kill() { await this.page.close({ runBeforeUnload: false }); this.page = null; this.listening = {}; }
+  async kill() { await this.page.close({ runBeforeUnload: false }); this.page = null; this.listening = {}; this.cdp = null; }
   async settle(ms) { if (this.page) await this.page.waitForTimeout(ms == null ? 1200 : ms); }
   run(fn, arg) { return this.page.evaluate(fn, arg); }
   async save() { return this.run(() => JSON.parse(JSON.stringify(window.__T.S()))); }

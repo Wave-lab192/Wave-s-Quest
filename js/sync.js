@@ -15,7 +15,7 @@
 var WQ_SYNC = (function () {
   // counters: both devices' changes are added together (paths use * for "any key")
   var DELTA = ['gold', 'gems', 'xp', 'shields', 'skips', 'sigils', 'fleeWins', 'realmXp.*', 'stats.*', 'parts.*', 'scrap.*', 'inv.*',
-    'idle.silver', 'idle.gf', 'idle.tot.*', 'idle.kc.*', 'weapons.parts.*', 'armor.parts.*', 'armor.frag.*', 'buys.*', 'mvd.*',
+    'idle.silver', 'idle.tot.*', 'idle.kc.*', 'weapons.parts.*', 'armor.parts.*', 'armor.frag.*', 'buys.*', 'mvd.*',
     'store.saved', 'walk.total', 'urgent.n', 'book.*.q', 'book.*.c', 'book.*.saved', 'book.*.p', 'book.*.mvd', 'book.*.r.*',
     'learn.tx.*', 'learn.beaten', 'learn.n.*', // update 55: Study topic XP, reviews beaten, answer counts
     'bpDry', 'wbpDry']; // update 59/63: chests opened since the last relic / weapon Blueprint (a reset to 0 on one device also merges right)
@@ -52,6 +52,7 @@ var WQ_SYNC = (function () {
     for (var k = 0; k < ka.length; k++) if (!Object.prototype.hasOwnProperty.call(b, ka[k]) || !same(a[ka[k]], b[ka[k]])) return false;
     return true;
   }
+  function strip(o) { var c = Object.assign({}, o); delete c.savedAt; delete c.wid; delete c.rev; delete c.hist; return c; }
   function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
   function keyOf(v) { return typeof v === 'string' ? 's:' + v : JSON.stringify(v); }
@@ -83,6 +84,13 @@ var WQ_SYNC = (function () {
       if ((match(DELTA, p) || cap) && ctx.hasBase && typeof b === 'number') {
         var v = b + (l - b) + (r - b);
         if (cap) v = Math.max(Math.min(l, r), Math.min(cap, v)); // update 57: a level never ends up lower than BOTH devices show (no lost Reed)
+        /* update 64, a safety net: when BOTH copies grew, the total may only beat the bigger copy by a sensible amount.
+           Real play on two devices while apart adds a little on each side; the same Gold counted twice makes the total
+           jump far past both copies (Wave: 5,000 G became 281,369 G). Then we keep the bigger copy and note it. */
+        if (!cap && l > b && r > b) {
+          var big = Math.max(l, r), extra = v - big;
+          if (extra > Math.max(5000, 0.25 * big)) { ctx.alarms.push({ k: pk, b: b, l: l, r: r, v: v }); v = big; }
+        }
         v = Math.round(v * 1e6) / 1e6;
         return Math.max(0, v);
       }
@@ -174,7 +182,10 @@ var WQ_SYNC = (function () {
     var rr = remote.resetAt || 0, lr = local.resetAt || 0;
     if (rr !== lr) return copy(rr > lr ? remote : local);
     var pref = opts.prefer || ((remote.savedAt || 0) > (local.savedAt || 0) ? 'r' : 'l');
-    var ctx = { hasBase: !!base, pref: pref, renamed: [], l: local, r: remote };
+    var ctx = { hasBase: !!base, pref: pref, renamed: [], l: local, r: remote, alarms: [] };
+    // update 64: two copies with the same content are one copy seen twice (a save coming back as an echo), never two
+    // sets of progress. Adding them would double every number that moved since the base.
+    if (base && same(strip(local), strip(remote))) return copy(local);
     var out = m(base || {}, local, remote, [], ctx);
     if (out.world && out.idle) { // the world number follows the battle spot
       var wl = (local.world && local.world.n) || 1, wr = (remote.world && remote.world.n) || 1;
@@ -188,6 +199,7 @@ var WQ_SYNC = (function () {
     ['chests', 'custom'].forEach(function (k) { (out[k] || []).forEach(function (x) { var n = parseInt(String(x.id).replace(/^[a-z]/, ''), 10); if (n >= hi) hi = n + 1; }); });
     out.seq = hi;
     if (ctx.renamed.length) out.seq = hi + ctx.renamed.length;
+    if (ctx.alarms.length && opts.alarms) ctx.alarms.forEach(function (x) { opts.alarms.push(x); });
     return out;
   }
 
