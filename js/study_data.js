@@ -545,9 +545,96 @@ var WQ_STUDY = (function () {
     ['b9', 'David’s Harp', 'A guitar effect pedal PCB (boost or fuzz).', ['Choose a simple, open circuit (a clean boost is a great start)', 'Audio input/output jacks, footswitch, 9 V jack with polarity protection', 'Keep the audio path short and away from the LED/switch wiring', 'Order, build, and play your guitar through it', 'Record a short TikTok demo'], { xp: 800, g: 1000, gems: 15 }]
   ];
 
+  /* ---------- update 61: Obsession, deep dives in many skills (Bezalel's Bench grew up) ----------
+     Each track works like the KiCad ladder: one rung at a time, tick every step, then finish the rung.
+     { id, name, ico, realm, topic, blurb, rungs: [[id, name, what you'll get, steps[]]] }. Rewards grow by rung (see game.js obRw).
+     Append only: rung ids are saved in S.bench.done, so never rename or reorder an id. */
+  var tracks = [
+    { id: 'kicad', name: 'KiCad & PCB', ico: 'chip', realm: 'C', topic: 'pcb', blurb: 'From your first LED board to your own guitar pedal.', rungs: ladder },
+    { id: 'yt', name: 'AI YouTube Channel', ico: 'scroll', realm: 'T', topic: 'mkt', blurb: 'A faceless or face-on channel built with AI tools, from idea to a channel that grows.', rungs: [
+      ['yt1', 'The Calling', 'Pick a niche you can make 100 videos about.', ['Write 3 niche ideas and who each one helps', 'Find 5 channels in each niche and note what their top videos have in common', 'Pick one niche and write why in one sentence', 'Write 20 video titles for it']],
+      ['yt2', 'Workshop Tools', 'Your AI toolchain, tested.', ['Pick a script tool (Claude, ChatGPT ...) and write one script with it', 'Pick a voice: your own mic or an AI voice. Record 30 seconds', 'Pick a visual tool (stock clips, AI images, screen capture) and make 3 shots', 'Pick an editor (CapCut, DaVinci ...) and cut a 30-second test']],
+      ['yt3', 'First Fruits', 'Video 1, published. Done beats perfect.', ['Script a 3-5 minute video with a hook in the first 10 seconds', 'Record or generate the voice', 'Edit with captions and B-roll', 'Make a thumbnail with 3 words or fewer', 'Publish it']],
+      ['yt4', 'Seven Loaves', 'Seven videos and a weekly rhythm.', ['Pick your upload day and put it in your calendar', 'Make a reusable template (intro, outro, caption style)', 'Publish videos 2 to 4', 'Publish videos 5 to 7', 'Write down which video took the least time and why']],
+      ['yt5', 'Reading the Signs', 'Learn from YouTube Studio.', ['Look at click-through rate and average view duration for every video', 'Find the moment people leave in your best video', 'Remake one thumbnail and one title, then compare after a week', 'Write 3 rules for your next videos']],
+      ['yt6', 'Shorts Harvest', 'Shorts that feed the long videos.', ['Cut 5 Shorts from your existing videos', 'Write a one-line hook for each', 'Publish all 5 over one week', 'Note which Short sent people to a long video']],
+      ['yt7', 'The First Hundred', '100 subscribers and a real audience.', ['Reply to every comment for a month', 'Make one video answering a viewer question', 'Collaborate or comment usefully on 5 bigger channels in your niche', 'Reach 100 subscribers']],
+      ['yt8', 'Faithful Steward', 'Monetization basics, the honest way.', ['Read YouTube’s Partner Program rules and write the requirements', 'Add one honest affiliate or tutoring link where it fits', 'Make a simple spreadsheet of time spent vs views', 'Plan the next 12 videos']]
+    ] },
+    { id: 'health', name: 'Health Rebuild', ico: 'shield', realm: 'B', topic: 'body', blurb: 'Sleep, food, strength and checkups: a body that serves you for decades.', rungs: [
+      ['hl1', 'Know the Starting Line', 'Measure before you change.', ['Weigh in and measure your waist', 'Write your average bedtime and wake time for 7 days', 'Count push-ups, squats and plank seconds in one go', 'Take a front and side photo (only for you)']],
+      ['hl2', 'Sabbath Sleep', 'Sleep as a foundation.', ['Pick a fixed wake time and keep it for 7 days', 'No screens 30 minutes before bed for 7 days', 'Make the room dark and cool', 'Write how you feel on day 7 vs day 1']],
+      ['hl3', 'Daniel’s Plate', 'Eat simply and on purpose (Daniel 1:12).', ['Track everything you eat for 3 days, no judging', 'Add a vegetable to two meals a day for a week', 'Swap sugary drinks for water for a week', 'Cook 3 simple healthy meals yourself']],
+      ['hl4', 'Steps of the Pilgrim', 'A walking habit.', ['Find your average daily steps', 'Add 2,000 steps a day for a week', 'Take one 45-minute walk without your phone', 'Hit your new step goal 5 days out of 7']],
+      ['hl5', 'Strength Foundation', 'A simple strength plan in your balcony gym.', ['Write a 3-day plan: push, pull, legs', 'Do it for 2 weeks and log every set', 'Add weight or reps to every exercise once', 'Re-test push-ups, squats and plank']],
+      ['hl6', 'Temple Checkup', 'Know your numbers (1 Corinthians 6:19).', ['Book a basic health check (blood pressure, blood test)', 'Write down your numbers and what they mean', 'Pick one number to improve and a plan for it', 'Book the next checkup date']],
+      ['hl7', 'Ninety Days Faithful', 'Make it who you are.', ['Keep sleep, steps and strength going for 30 days', 'Repeat the starting-line measurements', 'Write what changed in your energy and mood', 'Pick the next 90-day goal']]
+    ] },
+    { id: 'guitar', name: 'Guitar Mastery', ico: 'music', realm: 'C', topic: 'music', blurb: 'From riffs to writing and recording your own songs.', rungs: [
+      ['gt1', 'Tuned Strings', 'Clean basics.', ['Play every open chord cleanly with a metronome at 60 BPM', 'Change between G, C, D and Em in time for 2 minutes', 'Learn the notes on the low E and A strings', 'Record yourself and listen back once']],
+      ['gt2', 'David’s Rhythm', 'Rhythm that grooves.', ['Learn 4 strumming patterns', 'Play a full song from start to end in time', 'Learn palm muting and play a muted rhythm', 'Play along with a drum track for 5 minutes']],
+      ['gt3', 'The Pentatonic Path', 'Your first scale, everywhere.', ['Learn the 5 positions of the minor pentatonic', 'Play them all over the neck in one key', 'Learn bends, slides and hammer-ons', 'Improvise over a backing track for 3 minutes']],
+      ['gt4', 'Know Your Fretboard', 'Theory that helps you play.', ['Learn the major scale and how chords come from it', 'Find any note on any string in 3 seconds', 'Play I-IV-V-vi in 3 keys', 'Work out one song by ear']],
+      ['gt5', 'New Song', 'Write your own song.', ['Write a chord progression you love', 'Write a melody or riff over it', 'Write lyrics (a psalm, a story, a prayer)', 'Play the whole song for one person']],
+      ['gt6', 'Psalm Recorded', 'Record it properly.', ['Record guitar to a click track', 'Add a second part (bass, lead or harmony)', 'Mix it so every part is clear', 'Share it (TikTok or with a friend)']]
+    ] },
+    { id: 'wood', name: 'Woodworking', ico: 'hammer', realm: 'C', topic: 'make', blurb: 'Joseph’s trade: from a straight cut to furniture you are proud of.', rungs: [
+      ['wd1', 'Joseph’s Basics', 'Safe, square, straight.', ['Learn the safety rules for every tool you own and write them down', 'Make 5 straight cuts and check them with a square', 'Sharpen one chisel or plane blade', 'Build a simple box with butt joints']],
+      ['wd2', 'Measure Twice', 'Plans and cut lists.', ['Draw a small project with every measurement', 'Write a cut list and a shopping list', 'Build it from your plan', 'Write what you would change']],
+      ['wd3', 'Strong Joints', 'Joinery that holds.', ['Practise a dado or rabbet joint', 'Practise a half-lap joint', 'Try a mortise and tenon (or a dowel joint)', 'Build a small frame with your best joint']],
+      ['wd4', 'Finished Well', 'Sanding and finishing.', ['Sand a board through the grits properly', 'Test 2 finishes on scrap', 'Finish a project with your favourite one', 'Photograph it in good light']],
+      ['wd5', 'The Bench', 'Build the Bench you have been planning.', ['Final drawing with every dimension', 'Buy the wood and hardware', 'Cut and dry-fit everything', 'Glue up, finish, and sit on it']],
+      ['wd6', 'Gift of the Hands', 'Make something for someone.', ['Pick a person and a useful gift', 'Design it for them', 'Build and finish it', 'Give it to them']]
+    ] },
+    { id: 'arduino', name: 'Arduino Inventor', ico: 'chip', realm: 'M', topic: 'elec', blurb: 'Gadgets that sense, think and move: from Blink to your own invention.', rungs: [
+      ['ar1', 'Let There Be Blink', 'The basics, solid.', ['Blink an LED with your own timing pattern', 'Read a button and debounce it', 'Read a potentiometer and print values to Serial', 'Fade an LED with PWM']],
+      ['ar2', 'Senses', 'Sensors.', ['Read a temperature sensor and print °C', 'Measure distance with an ultrasonic sensor', 'Read light with an LDR in a voltage divider', 'Show one reading on an LCD or OLED']],
+      ['ar3', 'Motion', 'Motors and servos.', ['Sweep a servo', 'Drive a DC motor with a transistor or driver board', 'Control motor speed with a potentiometer', 'Build something that moves when a sensor says so']],
+      ['ar4', 'Wireless Tongues', 'ESP32 and the internet.', ['Connect an ESP32 to WiFi', 'Serve a tiny web page that shows a sensor value', 'Control an LED from your phone', 'Log readings to a Google Sheet']],
+      ['ar5', 'Classroom Wonder', 'A demo for your physics class.', ['Pick a physics idea to demo (pendulum, free fall, cooling)', 'Build the sensor rig', 'Graph the data and compare with the formula', 'Use it in a real lesson']],
+      ['ar6', 'Your Invention', 'Solve a real problem.', ['Write the problem in one sentence', 'Sketch and prototype a solution', 'Put it in an enclosure', 'Use it for a week and improve one thing']]
+    ] },
+    { id: 'tutor', name: 'Tutoring Business', ico: 'coin', realm: 'T', topic: 'mkt', blurb: 'Turn your teaching gift into steady, honest income.', rungs: [
+      ['tu1', 'The Offer', 'Know what you sell.', ['Write who you help, with what, and the result they get', 'Set a price after checking 5 other tutors', 'Write a one-paragraph promo', 'Make a simple sign-up form or contact link']],
+      ['tu2', 'First Students', 'Real students.', ['Tell 10 people about your tutoring', 'Post your promo in 2 places parents or students see', 'Run one trial lesson', 'Get your first paying student']],
+      ['tu3', 'Lesson System', 'Great lessons every time.', ['Make a lesson template (warm-up, teach, practise, check)', 'Build a bank of 30 practice problems with answers', 'Track each student’s progress in a sheet', 'Ask one student for feedback']],
+      ['tu4', 'Word of Mouth', 'Testimonials and referrals.', ['Collect 3 testimonials', 'Offer a thank-you for referrals', 'Share one student success story (with permission)', 'Reach 5 regular students']],
+      ['tu5', 'Scale Up', 'Groups or online.', ['Run one small group session', 'Record one short teaching video', 'Make one paid resource (worksheet pack or mini course)', 'Review income vs hours and set the next goal']]
+    ] },
+    { id: 'bible', name: 'Bible Deep Dive', ico: 'cross', realm: 'F', topic: 'theo', blurb: 'Study the Word like a scholar and a disciple.', rungs: [
+      ['bi1', 'One Book, Slowly', 'Read a whole book well.', ['Pick one short book (James, Philippians, Jonah ...)', 'Read it all in one sitting', 'Read it again, a chapter a day, writing one line per chapter', 'Write the big idea in one sentence']],
+      ['bi2', 'Inductive Study', 'Observe, interpret, apply.', ['Learn the observe-interpret-apply method', 'Do it on one passage with pen and paper', 'Check your interpretation with a study Bible or commentary', 'Write one specific way to apply it this week']],
+      ['bi3', 'Word Study', 'The original languages.', ['Pick 3 key words in a passage', 'Look up the Hebrew or Greek with a free tool (Blue Letter Bible)', 'Write how each word deepens the meaning', 'Teach one word study to someone']],
+      ['bi4', 'Hidden in the Heart', 'Memorize a passage (Psalm 119:11).', ['Pick a passage of 8-12 verses', 'Learn 2 verses a week', 'Say the whole passage from memory', 'Write it out from memory with no mistakes']],
+      ['bi5', 'The Big Story', 'The whole Bible as one story.', ['Read a Bible overview (or watch BibleProject videos) for each section', 'Draw a timeline from Creation to Revelation', 'Mark where 10 books fit on it', 'Explain the gospel from the whole story in 5 minutes']],
+      ['bi6', 'Teach It', 'Lead a study.', ['Prepare a 30-minute study on one passage', 'Write 5 discussion questions', 'Lead it with friends, family or a small group', 'Write what you learned from teaching it']]
+    ] },
+    { id: 'speak', name: 'Public Speaking', ico: 'bell', realm: 'K', topic: 'speak', blurb: 'Speak with clarity and courage, in class, on camera and on stage.', rungs: [
+      ['sp1', 'Find Your Voice', 'Hear yourself.', ['Record a 2-minute talk about anything', 'Count your filler words', 'Re-record with half the fillers', 'Write 3 things you want to improve']],
+      ['sp2', 'Structure', 'Talks people can follow.', ['Learn one structure (problem-solution, story-point-ask)', 'Write a 3-minute talk with it', 'Practise it 3 times out loud', 'Give it to one person and ask what they remember']],
+      ['sp3', 'Stories', 'Stories that stick.', ['Write 3 short stories from your own life', 'Tell each one in under a minute', 'Use one in a lesson or conversation', 'Note how people reacted']],
+      ['sp4', 'Body and Voice', 'Presence.', ['Practise pausing for 2 seconds instead of saying "um"', 'Record a talk on video and watch your hands and eyes', 'Practise varying speed and volume', 'Give a talk standing, no notes']],
+      ['sp5', 'In Front of a Crowd', 'A real audience.', ['Find a chance to speak (church, school, club, Toastmasters)', 'Prepare and rehearse 5 times', 'Give the talk', 'Ask 2 people for honest feedback']]
+    ] },
+    { id: 'invest', name: 'Wise Investor', ico: 'coin', realm: 'T', topic: 'money', blurb: 'Learn before you invest: paper trading and study only until you are truly ready.', rungs: [
+      ['iv1', 'Joseph’s Storehouse', 'Foundations first (Genesis 41).', ['Write your monthly income and expenses', 'Build or plan a 3-month emergency fund', 'List any debts and their interest rates', 'Write your money goals for 1, 5 and 20 years']],
+      ['iv2', 'How Markets Work', 'The basics.', ['Learn what stocks, bonds and index funds are', 'Learn compound interest and work out 3 examples', 'Learn why buying at peaks hurts (and what dollar-cost averaging is)', 'Explain all of it to someone in 5 minutes']],
+      ['iv3', 'Paper Portfolio', 'Practise with pretend money.', ['Open a paper-trading account or a spreadsheet portfolio', 'Write a simple rule for buying and selling before you start', 'Follow your rule for 4 weeks', 'Review: did you follow your rule?']],
+      ['iv4', 'Read the Numbers', 'Company basics.', ['Learn revenue, profit, P/E and debt', 'Read one company’s annual report summary', 'Compare two companies in the same field', 'Write which one you would pick and why']],
+      ['iv5', 'Patient Steward', 'A long-term plan.', ['Write an investing plan with rules you can keep in a crash', 'Keep paper trading for 3 months', 'Compare your results with a simple index fund', 'Decide with a wise person whether you are ready for real money']]
+    ] },
+    { id: 'cook', name: 'Kitchen Craft', ico: 'flame', realm: 'C', topic: 'kitchen', blurb: 'Cook real food for yourself and the people you love.', rungs: [
+      ['ck1', 'Knife and Fire', 'Basics.', ['Learn to hold a knife and dice an onion', 'Cook rice perfectly 3 times', 'Fry an egg 3 ways', 'Make one simple stir-fry']],
+      ['ck2', 'Five Meals', 'A small repertoire.', ['Pick 5 healthy meals you like', 'Cook each one twice', 'Write the recipe in your own words', 'Cook one without looking']],
+      ['ck3', 'Flavour', 'Salt, acid, fat, heat.', ['Learn how salt, acid, fat and heat change food', 'Fix a bland dish using them', 'Make one sauce from scratch', 'Taste and adjust every dish for a week']],
+      ['ck4', 'Meal Prep', 'Save time and money.', ['Plan a week of meals', 'Shop with a list and a budget', 'Prep 3 days of meals in one session', 'Write how much you saved vs eating out']],
+      ['ck5', 'The Feast', 'Cook for others (Luke 14:13).', ['Plan a 3-dish meal', 'Cook it for family or friends', 'Invite someone who needs a good meal', 'Write what you would change next time']]
+    ] }
+  ];
+
   // teach-back: ways to teach one Profound answer each week
   var teach = ['Explain it out loud to your phone camera in 2 minutes. Watch it back once.', 'Explain it to a family member or friend over a meal.', 'Teach it at the start of a class as a "thinking question" for your students.', 'Explain it to the wall, standing up, like a sermon. No notes.', 'Draw it on paper as you explain it, like a whiteboard lesson.', 'Explain it in Thai, then in English.'];
 
-  return { TOPICS: TOPICS, calc: calc, quiz: quiz, deep: deep, ladder: ladder, teach: teach, fmt: f };
+  return { TOPICS: TOPICS, calc: calc, quiz: quiz, deep: deep, ladder: ladder, tracks: tracks, teach: teach, fmt: f };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = WQ_STUDY;

@@ -178,3 +178,13 @@
   Backup in localStorage `wave-quest-board-v1-pre60`. Mail `flood60`.
 - `catchUp`: while a downed mini-boss waits for the Urgent Quest, the Knight no longer "fights" it (no HP loss, no
   "While you were away" popup every time the app opens).
+
+## Update 61 (Wave's last big batch)
+- Mini-boss on its knees (`isMB() && mbDown`): `idleTick` returns before any swing or enemy strike, so nobody trades hits until the Urgent Quest.
+- `enemyStrike`: guardians hit 3.5x, mini-bosses 3x (was 2x for both).
+- Lost Sheep: the painted head sits on the narrower painted body (`sgSheep`, head at x+7 / flipped x+3).
+- David's Sling redesign (Wave's design): `SL_HP` 100, `SL_STEPS` 12 (one step per stone, one more after `SL_WAIT` s idle), no stone limit,
+  `slSpd` +7% per green (max +70%). `SL_DIFF`: Easy (slow, wide green 50 / yellow 25), Normal (fast chaotic needle, green 20 / yellow 10),
+  Hard (Normal needle, no yellow, `hits` 3 greens load one stone, 25). `slStep`, `slGy`.
+- Obsession (was Bezalel's Bench, still #bench): `WS.tracks` in study_data.js (11 tracks, KiCad = the old ladder with the same ids),
+  `obTracks`/`obTrack`/`obRung`/`obRw`/`obFind`/`obTotals`/`obPick`, `S.bench.tr` = open track. Rung ids are unique across tracks.
