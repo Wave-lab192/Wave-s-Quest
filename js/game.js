@@ -273,7 +273,7 @@ var POOL = [
   // weekend-only
   ['c31', 'C', 'h', 'Saturday Build Day: 2 hours on one build. Measure, cut, solder, and film the progress.', 120, 'Weekend-only mission.', null, [6]],
   // update 55: KiCad / PCB practice
-  ['c32', 'C', 'm', 'KiCad session: 30 minutes on your current Bezalel’s Bench rung.', 30, 'Small steady sessions beat one giant weekend.'],
+  ['c32', 'C', 'm', 'Obsession session: 30 minutes on your current KiCad rung.', 30, 'Small steady sessions beat one giant weekend.'],
   ['c33', 'C', 'e', 'KiCad drill: draw one schematic symbol or footprint you have never made before.', 10],
   ['c34', 'C', 'm', 'Read one page of a datasheet for a part on your board. Write down one thing that surprised you.', 15, 'Datasheets answer most "why doesn’t it work?" questions.'],
   ['c35', 'C', 'e', 'Watch one PCB layout tip video and use the tip on your board today.', 15],
@@ -3319,7 +3319,7 @@ function enemyMax() { var el = S.idle.elite && ELITES[S.idle.elite] ? S.idle.eli
 function spawnEnemy() { var I = S.idle; I.guard = false; if (I.stage >= wLen()) { I.etype = null; I.elite = null; I.ehp = wbMax(); return; } if (isMB()) { I.etype = mbType(); I.elite = null; I.ehp = I.mbDown ? 1 : enemyMax(); return; } if (isGuardStage() && I.kills === KILLS_PER_STAGE - 1) { I.etype = WGUARD[worldN() - 1]; I.elite = null; I.guard = true; I.ehp = enemyMax(); return; } I.etype = rand(bandOf(I.stage)); I.elite = stagePlan(I.stage)[I.kills] || null; I.ehp = enemyMax(); }
 function enemyStrike() {
   var b = buffs(), I = S.idle, el = I.elite && ELITES[I.elite] ? I.elite : null, c = stanceCls(), ctr = el && ELITES[el].counter === c ? 0.5 : 1;
-  var base = ENEMY_DMG * wDmg() * (I.guard || isMB() ? 2 : 1) * (el && el !== 'golden' ? 2 : 1) * (el === 'buffed' ? 2 : 1), dmg = base, stolen = 0, tag = '';
+  var base = ENEMY_DMG * wDmg() * (I.guard ? 3.5 : isMB() ? 3 : 1) * (el && el !== 'golden' ? 2 : 1) * (el === 'buffed' ? 2 : 1), dmg = base, stolen = 0, tag = '';
   if (el === 'poison') { dmg += 4 * wDmg() * (1 - Math.min(1, b.resPoison)) * ctr; tag = ' POISON'; }
   if (el === 'fire' && Math.random() < 0.5) { dmg += 8 * wDmg() * (1 - Math.min(1, b.resFire)) * ctr; tag = ' FIRE'; }
   if (el === 'electric') { dmg += base * (1 - Math.min(1, b.resFrost)) * ctr; tag = ' SHOCK'; }
@@ -3601,6 +3601,7 @@ function idleTick() {
     if (now - (idleSaveAt || 0) > 30000) { idleSaveAt = now; persist(); }
     return;
   }
+  if (isMB() && I.mbDown) { if (now - (idleSaveAt || 0) > 30000) { idleSaveAt = now; persist(); } return; } // update 61: the mini-boss is on its knees. Nobody swings until your Urgent Quest
   liveEnemy -= gap;
   if (liveEnemy <= 0) {
     liveEnemy += ENEMY_EVERY; var es = enemyStrike(), fell = es.fell;
@@ -4777,30 +4778,47 @@ function answerQuiz(i, j) {
   persist(); render(); toast(ok ? 'Correct! +' + pay.xp + ' ' + R[q[0]].klass + ' XP · +' + pay.g + ' G' : 'Not quite, but now you know. +' + pay.miss + ' XP for trying. It comes back for review tomorrow.');
 }
 
-/* update 55: Bezalel's Bench, the KiCad board ladder (Exodus 31:1-5). One rung at a time; tick the steps, then finish the rung. */
+/* update 55: Bezalel's Bench, the KiCad board ladder (Exodus 31:1-5). Update 61 (Wave): it grew into Obsession, the same
+   step-by-step ladder for many skills (WS.tracks: KiCad, AI YouTube channel, health, guitar, ...). One rung at a time in each
+   track; tick the steps, then finish the rung. Saved in S.bench (st = ticked steps, done = finished rungs, tr = the open track);
+   rung ids are unique across tracks, so old KiCad progress stays exactly where it was. */
 function bench() { if (!S.bench || typeof S.bench !== 'object') S.bench = {}; if (!S.bench.st) S.bench.st = {}; if (!S.bench.done) S.bench.done = {}; return S.bench; }
-function benchRung() { var B = bench(); for (var i = 0; i < WS.ladder.length; i++) if (!B.done[WS.ladder[i][0]]) return i; return WS.ladder.length; }
+function obTracks() { return WS.tracks || [{ id: 'kicad', name: 'KiCad & PCB', realm: 'C', topic: 'pcb', blurb: '', rungs: WS.ladder }]; }
+function obTrack(id) { var T = obTracks(); for (var i = 0; i < T.length; i++) if (T[i].id === id) return T[i]; return T[0]; }
+function obCur() { return obTrack(bench().tr); }
+function obRung(t) { var B = bench(); for (var i = 0; i < t.rungs.length; i++) if (!B.done[t.rungs[i][0]]) return i; return t.rungs.length; }
+function benchRung() { return obRung(obTrack('kicad')); }
+function obRw(t, i) { var r = t.rungs[i]; return r[4] || { xp: 120 + 60 * i, g: 150 + 80 * i, gems: 2 + i }; } // later rungs pay more
+function obFind(id) { var T = obTracks(); for (var a = 0; a < T.length; a++) for (var i = 0; i < T[a].rungs.length; i++) if (T[a].rungs[i][0] === id) return { t: T[a], i: i, r: T[a].rungs[i] }; return null; }
+function obTotals() { var T = obTracks(), done = 0, all = 0; T.forEach(function (t) { all += t.rungs.length; done += obRung(t); }); return { done: done, all: all }; }
 function viewBench() {
-  var B = bench(), cur = benchRung(), L = WS.ladder;
+  var B = bench(), t = obCur(), cur = obRung(t), L = t.rungs;
+  var chips = obTracks().map(function (o) { var n = obRung(o), on = o.id === t.id, busy = Object.keys(B.st).some(function (k) { var f = obFind(k.split(':')[0]); return f && f.t.id === o.id && !B.done[f.r[0]]; });
+    return '<button class="obchip' + (on ? ' on' : '') + (n >= o.rungs.length ? ' full' : '') + '" data-act="obtrack" data-id="' + o.id + '" aria-pressed="' + on + '">' + classIcon(o.realm) + '<b>' + esc(o.name) + '</b><small>' + n + ' / ' + o.rungs.length + (busy ? ' · in progress' : '') + '</small></button>'; }).join('');
   var rungs = L.map(function (r, i) {
-    var rw = r[4], pay = '+' + rw.xp + ' XP · ' + rw.g + ' G · ' + rw.gems + ' 💎';
-    if (B.done[r[0]]) return '<div class="rung done"><div class="rr">Rung ' + (i + 1) + '</div><b>' + esc(r[1]) + '</b><span class="stamp s">BUILT · ' + esc(shortDate(B.done[r[0]])) + '</span></div>';
+    var rw = obRw(t, i), pay = '+' + rw.xp + ' XP · ' + rw.g + ' G · ' + rw.gems + ' 💎';
+    if (B.done[r[0]]) return '<div class="rung done"><div class="rr">Rung ' + (i + 1) + '</div><b>' + esc(r[1]) + '</b><span class="stamp s">DONE · ' + esc(shortDate(B.done[r[0]])) + '</span></div>';
     if (i > cur) return '<div class="rung locked"><div class="rr">Rung ' + (i + 1) + '</div><b>🔒 ' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></div>';
     var ticks = r[3].map(function (s, j) { var on = !!B.st[r[0] + ':' + j]; return '<button class="bstep' + (on ? ' on' : '') + '" data-act="bstep" data-r="' + r[0] + '" data-j="' + j + '" aria-pressed="' + on + '"><span class="bx">' + (on ? '✓' : '') + '</span>' + esc(s) + '</button>'; }).join('');
     var all = r[3].every(function (s, j) { return B.st[r[0] + ':' + j]; }), arm = benchArm === r[0];
-    return '<div class="rung now"><div class="rr">Rung ' + (i + 1) + ' · now building</div><b>' + esc(r[1]) + '</b><p class="sub">' + esc(r[2]) + '</p><div class="bsteps">' + ticks + '</div><p class="sub" style="font-size:12px">Reward: ' + pay + '</p><button class="btn' + (arm ? ' arm' : '') + '" data-act="bdone" data-r="' + r[0] + '"' + (all ? '' : ' disabled') + '>' + (all ? (arm ? 'Tap again: it’s built' : 'Finish this rung') : 'Tick every step first') + '</button></div>';
+    return '<div class="rung now"><div class="rr">Rung ' + (i + 1) + ' · now climbing</div><b>' + esc(r[1]) + '</b><p class="sub">' + esc(r[2]) + '</p><div class="bsteps">' + ticks + '</div><p class="sub" style="font-size:12px">Reward: ' + pay + '</p><button class="btn' + (arm ? ' arm' : '') + '" data-act="bdone" data-r="' + r[0] + '"' + (all ? '' : ' disabled') + '>' + (all ? (arm ? 'Tap again: it’s done' : 'Finish this rung') : 'Tick every step first') + '</button></div>';
   }).join('');
-  return '<section class="panel"><div class="sec-head"><h2>Bezalel’s Bench</h2><span class="sub">KiCad board ladder · ' + cur + ' / ' + L.length + ' built</span></div><p class="sub">“I have filled him with the Spirit of God, with wisdom, understanding, knowledge and all kinds of skills” (Exodus 31:3). Climb from your first LED board to your own guitar pedal. Take your time: each rung is a real project.</p><div class="ladder">' + rungs + '</div></section>';
+  var tot = obTotals();
+  return '<section class="panel"><div class="sec-head"><h2>Obsession</h2><span class="sub">' + tot.done + ' / ' + tot.all + ' rungs climbed</span></div><p class="sub">“Whatever you do, work at it with all your heart, as working for the Lord” (Colossians 3:23). Pick a skill and go deep, one real step at a time. Every track keeps its own place.</p>' +
+    '<div class="obchips">' + chips + '</div></section>' +
+    '<section class="panel"><div class="sec-head"><h2>' + esc(t.name) + '</h2><span class="sub">' + cur + ' / ' + L.length + ' rungs</span></div><p class="sub">' + esc(t.blurb || '') + '</p><div class="ladder">' + rungs + '</div></section>';
 }
-function benchStep(id, j) { var B = bench(), k = id + ':' + j, r = WS.ladder[benchRung()]; if (!r || r[0] !== id) return; if (B.st[k]) delete B.st[k]; else B.st[k] = todayStr(); persist(); render(); }
+function obPick(id) { var B = bench(); if (obTrack(id).id !== id) return; B.tr = id; benchArm = null; persist(); render(); }
+function benchStep(id, j) { var B = bench(), f = obFind(id), k = id + ':' + j; if (!f || obRung(f.t) !== f.i) return; if (B.st[k]) delete B.st[k]; else B.st[k] = todayStr(); persist(); render(); }
 function benchDone(id) {
-  var B = bench(), i = benchRung(), r = WS.ladder[i]; if (!r || r[0] !== id || !r[3].every(function (s, j) { return B.st[id + ':' + j]; })) return;
+  var B = bench(), f = obFind(id); if (!f || obRung(f.t) !== f.i) return; var t = f.t, i = f.i, r = f.r;
+  if (!r[3].every(function (s, j) { return B.st[id + ':' + j]; })) return;
   if (benchArm !== id) { benchArm = id; render(); setTimeout(function () { if (benchArm === id) { benchArm = null; if (tab === 'bench') render(); } }, 5000); return; }
   benchArm = null; undoSnap = JSON.stringify(S); B.done[id] = todayStr();
-  var rw = r[4]; addXp(rw.xp, 'C'); S.gold += rw.g; S.gems = (S.gems || 0) + rw.gems; addTopic('pcb', TXP.rung);
-  log('Built a board on Bezalel’s Bench: ' + r[1]); addProof('Built a KiCad board: ' + r[1]);
-  studyRow({ tab: 'Bezalel’s Bench', topic: 'pcb', q: 'Rung ' + (i + 1) + ': ' + r[1], you: 'Built', right: '', res: 'Done', sc: '', why: r[2] });
-  persist(); render(); toast('🔧 Rung ' + (i + 1) + ' built: ' + r[1] + '! +' + rw.xp + ' XP · +' + rw.g + ' G · +' + rw.gems + ' 💎', true); beep(3);
+  var rw = obRw(t, i); addXp(rw.xp, t.realm || 'C'); S.gold += rw.g; S.gems = (S.gems || 0) + rw.gems; addTopic(t.topic || 'make', TXP.rung);
+  log('Obsession · ' + t.name + ', rung ' + (i + 1) + ': ' + r[1]); addProof(t.name + ': ' + r[1]);
+  studyRow({ tab: 'Obsession', topic: t.topic || 'make', q: t.name + ' · rung ' + (i + 1) + ': ' + r[1], you: 'Done', right: '', res: 'Done', sc: '', why: r[2] });
+  persist(); render(); toast('🔥 ' + t.name + ' rung ' + (i + 1) + ' done: ' + r[1] + '! +' + rw.xp + ' XP · +' + rw.g + ' G · +' + rw.gems + ' 💎', true); beep(3);
 }
 
 /* update 23: Flee! (2 Timothy 2:22). When an urge hits, don't fight it alone in the moment: leave.
@@ -5454,16 +5472,16 @@ function viewGames() {
         (g.soon ? '<span class="stamp">SOON</span>' : '<button class="btn small" data-act="mgopen" data-id="' + g.id + '">Play</button>' + (note ? ' <span class="sub" style="font-size:12px">' + note + '</span>' : '')) + '</div></div>';
     }).join('') + '</div></section>';
 }
-var SL_DIFF = {
-  e: { name: 'Easy', stones: 5, spd: 0.4, zones: 1, gw: 0.95, pad: 0.4, xp: 2 },
-  m: { name: 'Medium', stones: 3, spd: 0.6, zones: 1, gw: 0.58, pad: 0.26, xp: 4 },
-  h: { name: 'Hard', stones: 3, spd: 0.72, zones: 3, gw: 0.32, pad: 0.14, xp: 6, bounce: true }
+var SL_DIFF = { // update 61 (Wave's design): Goliath has 100 HP and walks 12 steps toward you; stones never run out
+  e: { name: 'Easy', spd: 0.4, zones: 1, gw: 0.95, pad: 0.4, green: 50, yellow: 25, xp: 2, tip: 'slow needle · green 50 · yellow 25' },
+  m: { name: 'Normal', spd: 0.62, zones: 1, gw: 0.5, pad: 0.2, green: 20, yellow: 10, chaos: true, xp: 4, tip: 'fast, wild needle · green 20 · yellow 10' },
+  h: { name: 'Hard', spd: 0.62, zones: 1, gw: 0.46, pad: 0, green: 25, yellow: 0, chaos: true, hits: 3, xp: 6, tip: '3 greens load one stone · no yellow' }
 };
 var MGI = {
   sheep: { w: 320, h: 240, label: 'The Lost Sheep field. Tap a lost sheep once it has passed the Shepherd.', stats: function (m) { return 'Found today <b id="mg-today">' + m.today + '</b> · all time <b id="mg-all">' + m.sheep + '</b>'; }, start: function () { sgStart(); } },
   vine: { w: 320, h: 240, label: 'The True Vine. Tap ripe grapes, tap withered branches to prune, drag loose branches back to the trunk.', stats: function (m) { return 'Best <b>' + (m.vineBest || 0) + '</b> clusters · <b>' + (m.grapes || 0) + '</b> harvested'; }, start: function () { vnStart(); } },
-  sling: { w: 320, h: 240, label: 'David’s Sling. Press SLING when the spinning needle is in the green.', stats: function (m) { return 'Giants felled: Easy <b>' + (m.gE || 0) + '</b> · Medium <b>' + (m.gM || 0) + '</b> · Hard <b>' + (m.gH || 0) + '</b>'; },
-    top: function () { var d = slDiff(); return '<div class="mg-diff" role="group" aria-label="Difficulty">' + ['e', 'm', 'h'].map(function (k) { var D = SL_DIFF[k]; return '<button class="btn small' + (d === k ? '' : ' ghost') + '" data-act="slingdiff" data-d="' + k + '">' + D.name + '<small>' + D.stones + ' stones' + (k === 'h' ? ' · 3 tiny zones' : '') + '</small></button>'; }).join('') + '</div>'; },
+  sling: { w: 320, h: 240, label: 'David’s Sling. Press SLING when the spinning needle is in the green.', stats: function (m) { return 'Giants felled: Easy <b>' + (m.gE || 0) + '</b> · Normal <b>' + (m.gM || 0) + '</b> · Hard <b>' + (m.gH || 0) + '</b>'; },
+    top: function () { var d = slDiff(); return '<div class="mg-diff" role="group" aria-label="Difficulty">' + ['e', 'm', 'h'].map(function (k) { var D = SL_DIFF[k]; return '<button class="btn small' + (d === k ? '' : ' ghost') + '" data-act="slingdiff" data-d="' + k + '">' + D.name + '<small>' + D.tip + '</small></button>'; }).join('') + '</div>'; },
     controls: function () { return '<button class="mg-big" data-act="slingthrow" aria-label="Release the sling">🪨 SLING!</button>'; }, start: function () { slStart(); } }
 };
 function mgCanvas(id) { return document.getElementById('mg-' + id); }
@@ -5647,7 +5665,8 @@ function sgSheep(g, s, t) {
   g.fillStyle = '#2f2622'; legs.forEach(function (lx) { g.fillRect(f ? x + 15 - lx : x + 1 + lx, y + 8, 1, 2); });
   if (!sgPic(g, 'SHEEP_BODY', f ? x + 3 : x, y - 1, 14, 9, f)) sgMap(g, SHEEP_BODY, f ? x + 3 : x, y, f);
   var hy = s.graze ? 4 : 0, hx = f ? x - 1 : x + 11;
-  if (!sgPic(g, 'SHEEP_HEAD', f ? hx - 1 : hx, y + hy, 7, 6, f)) sgMap(g, SHEEP_HEAD, hx, y + hy, f);
+  // update 61: the painted body is narrower than the old code-drawn one, so its head sits further in (it floated off before)
+  if (!sgPic(g, 'SHEEP_HEAD', f ? x + 3 : x + 7, y + 1 + hy, 7, 6, f)) sgMap(g, SHEEP_HEAD, hx, y + hy, f);
   if (sgClickable(s) && !SG.cut) { g.fillStyle = 'rgba(255,224,102,' + (0.45 + 0.35 * Math.sin(t * 6)).toFixed(2) + ')'; g.fillRect(x + 2, Math.round(s.y) + 1, 13, 1); }
   if (s.picked && s.st !== 'carried') { g.fillStyle = '#ffd34d'; g.fillRect(Math.round(s.x) - 1, y - 6 + (Math.floor(t * 3) % 2), 3, 3); }
   if (s.bubT > 0 && s.bub) sgBubble(g, Math.round(s.x), y - 2, s.bub.length > 1 ? s.bub[0] : s.bub);
@@ -5855,26 +5874,40 @@ function vnDraw() {
 function vnFrame(now) { VN.raf = 0; if (tab !== 'games' || mgOpen !== 'vine' || document.hidden) return; var dt = Math.max(0, Math.min(0.05, (now - VN.last) / 1000)); VN.last = now; if (VN.st !== 'play') VN.t = (VN.t || 0) + dt; vnUpdate(dt); if (!vnDraw()) return; VN.raf = requestAnimationFrame(vnFrame); }
 function vnStart() { mgBind('vine', vnInput); vnDraw(); if (!VN.raf) { VN.last = performance.now(); VN.raf = requestAnimationFrame(vnFrame); } }
 
-/* David's Sling (1 Samuel 17). A needle spins around a ring with coloured zones, like a skill check.
-   Press SLING with the needle in green for a stone to the forehead; yellow glances off the armor; the
-   rest misses. Two green stones fell the giant. Easy: 5 stones, slow needle, wide green. Medium: 3 stones,
-   fast needle, small green. Hard: 3 stones, a fast needle that swings back and forth, and 3 tiny greens. */
-var SL = { W: 320, H: 240, raf: 0, last: 0, st: 'ready' };
+/* David's Sling (1 Samuel 17). Update 61, Wave's design: Goliath has 100 HP and walks 12 steps toward David,
+   one step with every stone (and one more if you wait too long). Stones never run out. A needle spins around a ring:
+   press SLING in the green for a stone to the forehead, yellow glances off the armor, the rest misses. Every green
+   makes the next needle a little faster. Easy: slow needle, wide green (50) and yellow (25). Normal: fast needle that
+   changes direction at random, small green (20), yellow 10. Hard: the Normal needle, no yellow, and it takes 3 greens
+   in a row to load one stone (25). Goliath reaches David at step 12: the battle is lost. */
+var SL = { W: 320, H: 240, raf: 0, last: 0, st: 'ready' }, SL_HP = 100, SL_STEPS = 12, SL_WAIT = 6;
 function slDiff() { var d = ensureMini().slingDiff; return SL_DIFF[d] ? d : 'e'; }
 function slZones() {
   var D = SL_DIFF[SL.d], z = [], tries = 0;
   while (z.length < D.zones && tries++ < 200) { var c = sgRand(0.9, Math.PI * 2 - 0.5); if (z.every(function (o) { return Math.abs(o.c - c) > D.gw + D.pad * 2 + 0.15; })) z.push({ c: c, w: D.gw }); }
-  SL.zones = z; SL.ang = 0; SL.dirn = 1; SL.flip = sgRand(1.6, 2.8);
+  SL.zones = z; SL.ang = 0; SL.dirn = 1; SL.flip = sgRand(0.5, 1.4);
 }
-function slReset() { SL.d = slDiff(); var D = SL_DIFF[SL.d]; SL.st = 'aim'; SL.greens = 0; SL.stones = D.stones; SL.gy = 104; SL.t = 0; SL.stone = null; SL.frz = null; SL.hold = 0; SL.fx = []; SL.fall = 0; SL.shake = 0; SL.rw = ''; slZones(); }
+function slGy() { return 92 + Math.round((SL.steps || 0) * 7.5); } // where Goliath stands: further down the valley with every step
+function slReset() { SL.d = slDiff(); SL.st = 'aim'; SL.hp = SL_HP; SL.steps = 0; SL.load = 0; SL.boost = 0; SL.wait = SL_WAIT; SL.t = 0; SL.stone = null; SL.frz = null; SL.hold = 0; SL.fx = []; SL.fall = 0; SL.shake = 0; SL.rw = ''; slZones(); }
+function slSpd() { var D = SL_DIFF[SL.d]; return D.spd * (1 + 0.07 * Math.min(10, SL.boost || 0)); } // every green: a little faster
 function slThrow() {
   if (SL.st === 'ready') { slReset(); return; }
   if (SL.st === 'won' || SL.st === 'lost') { if (performance.now() - SL.endT > 900) slReset(); return; }
-  if (SL.st !== 'aim' || SL.stone || SL.frz || SL.stones <= 0) return;
+  if (SL.st !== 'aim' || SL.stone || SL.frz) return;
   var D = SL_DIFF[SL.d], q = 0, side = Math.random() < 0.5 ? -1 : 1;
-  SL.zones.forEach(function (z) { var d = Math.abs(SL.ang - z.c); if (d <= z.w / 2) q = 2; else if (d <= z.w / 2 + D.pad && q < 1) q = 1; });
-  SL.stones--; SL.stone = { t: 0, q: q, side: side }; SL.lastHit = q; SL.frz = { a: SL.ang, q: q };
+  SL.zones.forEach(function (z) { var d = Math.abs(SL.ang - z.c); if (d <= z.w / 2) q = 2; else if (D.pad && d <= z.w / 2 + D.pad && q < 1) q = 1; });
+  if (q === 2) SL.boost = (SL.boost || 0) + 1;
+  SL.frz = { a: SL.ang, q: q }; SL.wait = SL_WAIT;
+  if (D.hits && q === 2 && SL.load + 1 < D.hits) { // Hard: load the sling, green by green
+    SL.load++; SL.hold = 0.45; if (S.sound) tone(600 + SL.load * 160, 700 + SL.load * 160, 0.07, 'triangle', 0.03); return;
+  }
+  SL.load = 0; SL.stone = { t: 0, q: q, side: side }; SL.lastHit = q;
   if (S.sound) { noise(0.12, 0.05, 0, 3000); tone(500, 900, 0.08, 'triangle', 0.03); }
+}
+function slStep() { // Goliath takes a step. At step 12 he reaches David
+  SL.steps++; SL.shake = Math.max(SL.shake, 0.12); if (S.sound) noise(0.1, 0.06, 0, 300);
+  if (SL.steps >= SL_STEPS) { SL.st = 'lost'; SL.endT = performance.now(); SL.frz = null; SL.stone = null; if (S.sound) tone(220, 110, 0.4, 'sawtooth', 0.03); return true; }
+  return false;
 }
 function slUpdate(dt) {
   SL.t += dt; if (SL.shake > 0) SL.shake -= dt;
@@ -5884,24 +5917,27 @@ function slUpdate(dt) {
   var D = SL_DIFF[SL.d], T = Math.PI * 2;
   if (SL.frz && !SL.stone) { SL.hold -= dt; if (SL.hold <= 0) { SL.frz = null; slZones(); } return; } // needle stays frozen so you can see where it stopped
   if (!SL.stone) {
-    if (D.bounce) { SL.flip -= dt; SL.ang += SL.dirn * T * D.spd * dt; if (SL.ang > T - 0.05) { SL.ang = T - 0.05; SL.dirn = -1; } if (SL.ang < 0.05) { SL.ang = 0.05; SL.dirn = 1; } if (SL.flip <= 0) { SL.dirn *= -1; SL.flip = sgRand(1.6, 2.8); } }
-    else SL.ang = (SL.ang + T * D.spd * dt) % T;
+    SL.wait -= dt; if (SL.wait <= 0) { SL.wait = SL_WAIT; SL.fx.push({ x: 160, y: slGy() - 70, t: 1, s: 'HE ADVANCES!', c: '#ffb0a0' }); if (slStep()) return; }
+    var sp = slSpd();
+    if (D.chaos) { SL.flip -= dt; SL.ang += SL.dirn * T * sp * dt; if (SL.flip <= 0) { SL.dirn *= -1; SL.flip = sgRand(0.5, 1.4); } SL.ang = ((SL.ang % T) + T) % T; }
+    else SL.ang = (SL.ang + T * sp * dt) % T;
     return;
   }
   var s = SL.stone; s.t += dt / 0.55;
   if (s.t < 1) return;
   SL.stone = null;
-  if (s.q === 2) { SL.greens++; SL.shake = 0.45; SL.fx.push({ x: 160, y: SL.gy - 66, t: 1.1, s: 'CRITICAL HIT!', c: '#ffe066' }); if (S.sound) { tone(200, 60, 0.3, 'square', 0.06); noise(0.2, 0.08, 0, 1200); } }
-  else if (s.q === 1) { SL.shake = 0.15; SL.fx.push({ x: 160, y: SL.gy - 44, t: 1, s: 'GLANCING BLOW', c: '#ffd08a' }); if (S.sound) tone(900, 700, 0.12, 'square', 0.03); }
-  else { SL.fx.push({ x: 160 + s.side * 44, y: SL.gy - 40, t: 1, s: 'MISSED!', c: '#ffb0a0' }); if (S.sound) tone(300, 200, 0.15, 'sawtooth', 0.02); }
-  if (SL.greens >= 2) {
+  var gy = slGy(), dmg = s.q === 2 ? D.green : s.q === 1 ? D.yellow : 0;
+  if (s.q === 2) { SL.shake = 0.45; SL.fx.push({ x: 160, y: gy - 66, t: 1.1, s: 'CRITICAL HIT! -' + dmg, c: '#ffe066' }); if (S.sound) { tone(200, 60, 0.3, 'square', 0.06); noise(0.2, 0.08, 0, 1200); } }
+  else if (s.q === 1) { SL.shake = 0.15; SL.fx.push({ x: 160, y: gy - 44, t: 1, s: 'GLANCING BLOW -' + dmg, c: '#ffd08a' }); if (S.sound) tone(900, 700, 0.12, 'square', 0.03); }
+  else { SL.fx.push({ x: 160 + s.side * 44, y: gy - 40, t: 1, s: 'MISSED!', c: '#ffb0a0' }); if (S.sound) tone(300, 200, 0.15, 'sawtooth', 0.02); }
+  SL.hp = Math.max(0, SL.hp - dmg);
+  if (SL.hp <= 0) {
     SL.st = 'won'; SL.frz = null; SL.endT = performance.now(); var m = ensureMini(), key = 'g' + SL.d.toUpperCase(); m[key] = (m[key] || 0) + 1; SL.rw = mgReward(D.xp, D.xp, 'B'); persist();
     var el = document.querySelector('.mg .sec-head .sub'); if (el) el.innerHTML = MGI.sling.stats(m);
     if (S.sound) { tone(520, 780, 0.18, 'triangle', 0.05); tone(780, 1170, 0.3, 'triangle', 0.05, 0.18); } return;
   }
-  SL.gy = Math.min(150, SL.gy + (D.stones > 3 ? 10 : 15));
-  if (SL.stones <= 0) { SL.st = 'lost'; SL.endT = performance.now(); SL.frz = null; if (S.sound) tone(220, 110, 0.4, 'sawtooth', 0.03); return; }
-  SL.hold = 1.1;
+  if (slStep()) return;
+  SL.hold = 0.9;
 }
 function slBackground() {
   var c = document.createElement('canvas'); c.width = SL.W; c.height = SL.H; var g = c.getContext('2d'), i, x, seed = 23, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -5934,7 +5970,7 @@ function slRing(g, cx, cy, R) {
 function slDraw() {
   var cv = mgCanvas('sling'); if (!cv) return false; var g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   g.drawImage(gemBg('sling') || SL.bg || (SL.bg = slBackground()), 0, 0);
-  var gy = SL.gy || 104, sx = SL.shake > 0 ? Math.round(Math.sin(SL.t * 60) * 2) : 0, gh = GOL.length * 2;
+  var gy = SL.st === 'ready' ? 92 : slGy(), sx = SL.shake > 0 ? Math.round(Math.sin(SL.t * 60) * 2) : 0, gh = GOL.length * 2;
   g.save(); g.translate(160 + sx, gy);
   if (SL.st === 'won') { g.rotate(-SL.fall * 1.45); }
   g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-18, -2, 36, 4);
@@ -5953,18 +5989,19 @@ function slDraw() {
   if (SL.stone) { var s = SL.stone, t = s.t, tx = s.q === 2 ? 160 : s.q === 1 ? 176 : 160 + s.side * 50, ty = s.q === 2 ? gy - gh + 13 : s.q === 1 ? gy - 30 : gy - 40, x0 = 170, y0 = 210; var x = x0 + (tx - x0) * t, y = y0 + (ty - y0) * t - Math.sin(t * Math.PI) * 26; g.fillStyle = '#8f8a84'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); g.fillStyle = '#c9c4bd'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 1, 1); }
   slRing(g, 272, 150, 30);
   var D = SL_DIFF[SL.d || slDiff()];
-  mgBar(g, 8, 12, 120, 1 - (SL.greens || 0) / 2, '#d8432f', 'GOLIATH · ' + D.name.toUpperCase()); g.fillStyle = '#2b2118'; g.fillRect(68, 12, 1, 5);
-  g.font = 'bold 8px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('STONES', 8, 230); var ns = SL.stones == null ? D.stones : SL.stones; for (var i = 0; i < D.stones; i++) { g.fillStyle = i < ns ? '#a8a29a' : '#5b5248'; g.fillRect(44 + i * 7, 224, 5, 4); }
-  g.fillStyle = '#fff'; g.fillText('GREENS ' + (SL.greens || 0) + '/2', 8, 218);
+  var hpNow = SL.hp == null ? SL_HP : SL.hp; mgBar(g, 8, 12, 120, hpNow / SL_HP, '#d8432f', 'GOLIATH ' + hpNow + '/' + SL_HP + ' HP · ' + D.name.toUpperCase());
+  g.font = 'bold 8px monospace'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText('STEPS', 8, 230); var st = SL.steps || 0; for (var i = 0; i < SL_STEPS; i++) { g.fillStyle = i < st ? '#d8432f' : '#5b5248'; g.fillRect(40 + i * 6, 224, 4, 4); }
+  if (D.hits) { g.fillStyle = '#fff'; g.fillText('LOAD', 8, 218); for (var j = 0; j < D.hits; j++) { g.fillStyle = j < (SL.load || 0) ? '#7dff6a' : '#5b5248'; g.fillRect(40 + j * 8, 212, 6, 4); } }
+  if (SL.boost) { g.fillStyle = '#ffe066'; g.fillText('SPEED +' + Math.round(7 * Math.min(10, SL.boost)) + '%', 8, 206); }
   (SL.fx || []).forEach(function (e) { mgText(g, e.s, e.x, e.y, e.c, 9); });
-  if (SL.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'DAVID’S SLING · ' + D.name.toUpperCase(), 160, 86, '#ffe9a8', 13); mgText(g, 'Stop the spinning needle in the GREEN.', 160, 108, '#fff', 8); mgText(g, 'Two green stones fell the giant.', 160, 120, '#fff', 8); mgText(g, D.stones + ' stones' + (D.bounce ? ' · the needle swings both ways' : ''), 160, 132, '#ffe066', 8); mgText(g, 'Press SLING to begin!', 160, 152, '#fff', 9); }
+  if (SL.st === 'ready') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'DAVID’S SLING · ' + D.name.toUpperCase(), 160, 86, '#ffe9a8', 13); mgText(g, 'Stop the spinning needle in the GREEN.', 160, 108, '#fff', 8); mgText(g, 'Goliath has 100 HP and walks 12 steps. Fell him first!', 160, 120, '#fff', 8); mgText(g, D.tip, 160, 132, '#ffe066', 8); mgText(g, 'Press SLING to begin!', 160, 152, '#fff', 9); }
   if (SL.st === 'won') { mgText(g, 'THE GIANT FALLS!', 160, 62, '#ffe066', 16); mgText(g, 'The battle is the LORD’s. (1 Sam 17:47)', 160, 80, '#fff', 8); if (SL.rw) mgText(g, SL.rw, 160, 94, '#fff6b0', 9); mgText(g, 'Press SLING for another giant', 160, 108, '#fff', 8); }
-  if (SL.st === 'lost') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'OUT OF STONES', 160, 96, '#ffb0a0', 16); mgText(g, 'Back to the brook for more. Press SLING.', 160, 118, '#fff', 8); }
+  if (SL.st === 'lost') { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, SL.W, SL.H); mgText(g, 'GOLIATH REACHED YOU', 160, 96, '#ffb0a0', 14); mgText(g, 'Take a breath and try again. Press SLING.', 160, 118, '#fff', 8); }
   return true;
 }
 function slFrame(now) { SL.raf = 0; if (tab !== 'games' || mgOpen !== 'sling' || document.hidden) return; var dt = Math.max(0, Math.min(0.05, (now - SL.last) / 1000)); SL.last = now; slUpdate(dt); if (!slDraw()) return; SL.raf = requestAnimationFrame(slFrame); }
 function slStart() { if (SL.st === 'ready') SL.d = slDiff(); mgBind('sling', function (k) { if (k === 'down') slThrow(); }); slDraw(); if (!SL.raf) { SL.last = performance.now(); SL.raf = requestAnimationFrame(slFrame); } }
-function slSetDiff(d) { if (!SL_DIFF[d]) return; ensureMini().slingDiff = d; persist(); SL.st = 'ready'; SL.d = d; SL.zones = []; SL.greens = 0; SL.stones = null; SL.gy = 104; render(); }
+function slSetDiff(d) { if (!SL_DIFF[d]) return; ensureMini().slingDiff = d; persist(); SL.st = 'ready'; SL.d = d; SL.zones = []; SL.hp = null; SL.steps = 0; SL.load = 0; SL.boost = 0; render(); }
 document.addEventListener('pointerdown', function (e) { var bt = e.target.closest && e.target.closest('.mg-big'); if (bt && tab === 'games' && mgOpen === 'sling') { e.preventDefault(); slThrow(); } });
 document.addEventListener('keydown', function (e) { if (tab === 'games' && mgOpen === 'sling' && (e.code === 'Space' || e.key === 'Enter') && !/INPUT|TEXTAREA|BUTTON/.test((e.target || {}).tagName || '')) { e.preventDefault(); slThrow(); } });
 document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'games' && mgOpen && MGI[mgOpen]) MGI[mgOpen].start(); });
@@ -6340,7 +6377,7 @@ function viewQuestHub() {
     card('#boss', 'crown', 'Raid', esc(boss.name) + ' · ' + b.steps.filter(Boolean).length + '/3 steps', b.status === 'active' ? '' : '', 'raid') +
     card('#brave', 'drop', 'Water Walk', wl + ' hard quests left this month', wl, 'walk') +
     card('#urgent', 'sword', 'Urgent Quest', isMB() ? '👑 ' + esc(mbName()) + (S.idle.mbDown ? ' is on its knees!' : ' blocks the road') : 'Mini-boss at the end of stage ' + S.idle.stage, isMB() ? '!' : '', 'urgent' + (isMB() ? ' hot' : '')) +
-    card('#bench', 'chip', 'Bezalel’s Bench', 'KiCad board ladder · ' + benchRung() + ' / ' + WS.ladder.length + ' built', '', 'bench') +
+    card('#bench', 'chip', 'Obsession', (function () { var o = obTotals(); return 'Deep dives in ' + obTracks().length + ' skills · ' + o.done + ' / ' + o.all + ' rungs'; })(), '', 'bench') +
     '</div></section>';
 }
 /* the world map: six lands along one road */
@@ -6567,7 +6604,7 @@ function viewApp(k) {
 function render() {
   stopArena(); route(); ensureIdle(); ensureMail(); renderHud();
   var qb = function (title, v) { return backBar('#quests', 'Quests', title) + v; };
-  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'bench' ? qb('Bezalel’s Bench', viewBench()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
+  var v = tab === 'camp' ? viewCamp() : tab === 'quests' ? viewQuestHub() : tab === 'journey' ? viewJourney() : tab === 'boss' ? qb('Raid', viewBoss()) : tab === 'backlog' ? qb('Bounties', viewBounties()) : tab === 'brave' ? qb('Water Walk', viewBrave()) : tab === 'urgent' ? qb('Urgent Quest', viewUrgent()) : tab === 'bench' ? qb('Obsession', viewBench()) : tab === 'today' ? qb('Daily Quests', viewToday()) :
     tab === 'relics' ? viewRelics() : tab === 'shop' ? viewShop() : tab === 'stats' ? profTabs() + viewStats() : tab === 'settings' ? profTabs() + viewSettings() : tab === 'games' ? viewGames() : tab === 'store' ? backBar('#camp', 'Camp', 'Joseph’s Storehouse') + viewStore() : tab === 'fame' ? backBar('#camp', 'Camp', 'Hall of Fame') + viewFame() : viewApp(tab);
   var foc = document.activeElement, focId = foc && foc.id && /^(cin-|dta-|stone|valveNote|pn-|pe-)/.test(foc.id) ? foc.id : null, focAt = focId ? foc.selectionStart : 0; // update 55: keep typing after a redraw
   // update 58: half-typed text survives a redraw (a sync from the other device, the timers) instead of vanishing
@@ -6747,6 +6784,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'teach') teachDone();
   else if (act === 'bstep') benchStep(b.getAttribute('data-r'), +b.getAttribute('data-j'));
   else if (act === 'bdone') benchDone(b.getAttribute('data-r'));
+  else if (act === 'obtrack') obPick(b.getAttribute('data-id'));
   else if (act.indexOf('pray-') === 0) prayAct(act, b);
   else if (act === 'flee') { S.urge = { k: b.getAttribute('data-k'), t: Date.now(), a: Math.floor(Math.random() * FLEE_ACTS.length) }; persist(); render(); toast('Go. Ten minutes. You’ve got this.'); }
   else if (act === 'flee-swap') { if (S.urge) { S.urge.a++; persist(); render(); } }

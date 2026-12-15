@@ -1271,3 +1271,12 @@ a.cs { color: inherit; text-decoration: none; }
 .odds td:first-child { text-align: left; }
 .odds th svg { width: 26px; height: 24px; }
 .odds .od-bp td, .odds .od-gem td { color: var(--legend); font-weight: 700; }
+
+/* update 61: Obsession track chips */
+.obchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
+.obchip { display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; background: var(--panel2); color: var(--ink); border: 2px solid var(--line); padding: 6px 8px; cursor: pointer; font: 13px/1.2 var(--font-body); }
+.obchip .cico { grid-row: 1 / 3; width: 26px; height: 26px; }
+.obchip b { font-size: 13px; }
+.obchip small { color: var(--muted); font-size: 11px; }
+.obchip.on { border-color: var(--craft); background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
+.obchip.full b::after { content: ' ✓'; color: var(--good); }
