@@ -21,7 +21,7 @@ window.__T = {
   claimQuest: claimQuest, upWeapon: upWeapon, upArmor: upArmor, buyItem: buyItem, openChest: openChest,
   persist: persist, catchUp: catchUp, ensureIdle: ensureIdle, ensureDay: ensureDay, todayStr: todayStr,
   weaponLv: weaponLv, levelInfo: levelInfo, closeOv: closeOv, render: render, idleKill: idleKill, newStats: newStats,
-  cloudHeld: cloudHeld, dbg: function () { return { remote: !!remote, dirty: dirty, saving: saving, syncState: syncState, held: cloudHeld(), attaching: !!attachArgs, listen: !!unlisten }; }, act: function (name, id) { var b = document.createElement('button'); b.setAttribute('data-act', name); if (id) b.setAttribute('data-id', id); document.body.appendChild(b); b.click(); b.remove(); }
+  cloudHeld: cloudHeld, writer: function () { return WRITER; }, adopt: adoptRemote, flood: floodHit, dbg: function () { return { remote: !!remote, dirty: dirty, saving: saving, syncState: syncState, held: cloudHeld(), attaching: !!attachArgs, listen: !!unlisten }; }, act: function (name, id) { var b = document.createElement('button'); b.setAttribute('data-act', name); if (id) b.setAttribute('data-id', id); document.body.appendChild(b); b.click(); b.remove(); }
 };
 `;
 

@@ -162,3 +162,19 @@
 - Chests now hold ONE prize (Wave's design): `CHEST_DROP` (% per kind: Gold, XP, Silver, parts, Blueprint 0.8%-5%, Diamonds 0.2%-3%), `CHEST_AMT` (bigger single amounts), `chestOdds`/`chestPrize`, `bpDrop` (nearest rarity that still has a Blueprint; parts if none left), drought guard `BP_PITY` = 60 (`S.bpDry`, DELTA in sync.js). Boss chests still add a weapon and armor. "What's inside?" odds table in the Chests window (`chestOddsBox`).
 - The big reveal (`bigReveal`, `revealSound`): parts (after the reel), Blueprints and Diamonds get a full-screen card with rotating light rays, glow and sparks in the rarity colour and a fanfare that grows with rarity; one tap closes it. Blueprints show the scroll with the relic in the bottom-right corner (`bpArt`, also in the Armory blueprint line).
 - Fix: the update 58 loot sounds were silent because the arena's `sfx()` further down had the same name; they are `lootSfx` now. sw.js cache wq-v42.
+
+## Update 60 (the Dec 14 sync flood: 177 million Gold, level 200)
+- Cause: when a cloud copy came back that only THIS page had written since its base, `combine` still ran the 3-way merge.
+  A counter that is equal on both sides but differs from the old base becomes `base + 2 × change` (sync.js treats it as
+  "both devices earned it"), so each save-and-echo round doubled the page's own new Gold, XP, Silver and kills. Wave's save
+  showed every inflated counter as the real value plus the same change copied 560,000 times, and `lvlAwarded` stuck at 5
+  (addXp never ran: the levels came only from the merge).
+- Fix: each page signs writes with `WRITER` (= DEV + a per-page tag, so two tabs on one device are two writers). In `combine`,
+  if every `hist` entry after the base's wid is ours, the cloud has nothing new and the local copy is kept as is.
+  Test: `two_devices.test.js` scenario 14 (old logic gives +2000 G for +1000 earned).
+- One-time repair `repairFlood`/`floodHit` (S.floodFix): XP more than 10 levels past `lvlAwarded` can only come from the flood.
+  Inflated realms (>100k) zeroed, XP = max(real realm sum, start of lvlAwarded), Gold > 1M -> 5000, Silver > 100k -> 50,
+  inflated kill stats zeroed, fake level letters removed, `resetAt` = now so the fixed copy wins on all devices.
+  Backup in localStorage `wave-quest-board-v1-pre60`. Mail `flood60`.
+- `catchUp`: while a downed mini-boss waits for the Urgent Quest, the Knight no longer "fights" it (no HP loss, no
+  "While you were away" popup every time the app opens).

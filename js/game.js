@@ -993,6 +993,8 @@ function clean(o) { var c = Object.assign({}, o); delete c.savedAt; delete c.wid
 function sameSave(a, b) { return WQ_SYNC.same(clean(a), clean(b)); }
 // a name for this device, so the cloud copy says who wrote it, and so only one device's Knight fights at a time
 var DEV = (function () { try { var d = localStorage.getItem(LS + '-dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(LS + '-dev', d); } return d; } catch (e) { return 'dev'; } })();
+// update 60: each open page signs its cloud writes with its own name (two tabs on one iPad are two writers)
+var WRITER = DEV + '.' + Math.random().toString(36).slice(2, 6);
 /* the cloud copy r, merged with this device's copy (local defaults to S) */
 function combine(r, local) {
   local = local || JSON.parse(JSON.stringify(S));
@@ -1006,6 +1008,13 @@ function combine(r, local) {
     if (landed || !pend.sent || (r.rev || 0) >= (pend.rev || 0)) { try { localStorage.removeItem(LSP); } catch (e) {} } // landed, or never will
   }
   if (base && (base.resetAt || 0) !== (r.resetAt || 0)) base = null;
+  /* update 60 (Wave's 177 million Gold and level 200): if every cloud write since our base came from THIS page, the cloud
+     holds nothing this page doesn't already have. Merging it anyway added this page's own new Gold, XP and kills a second
+     time (base + mine + the same again), and each save-and-echo round doubled them. So we keep our own copy as it is. */
+  if (base && base.wid && r.wid && (r.resetAt || 0) === (local.resetAt || 0)) {
+    var h = r.hist || [], at = h.indexOf(base.wid);
+    if (r.wid === base.wid || (at >= 0 && h.slice(at + 1).every(function (w) { return String(w).indexOf(WRITER + ':') === 0; }))) return JSON.parse(JSON.stringify(local));
+  }
   // a brand-new device with no progress simply takes the cloud save
   if (!((local.xp || 0) > 0) && (local.resetAt || 0) <= (r.resetAt || 0)) return JSON.parse(JSON.stringify(r));
   return WQ_SYNC.merge(base, local, r, base ? null : { prefer: remoteWins(r, local) ? 'r' : 'l' });
@@ -1027,12 +1036,42 @@ function repairGold() {
   persist();
   return true;
 }
+/* update 60: one-time repair of the sync flood of Dec 14 (Wave: 177,540,702 G, level 200, 3.9 million Silver).
+   The game only ever gave out level 5 (lvlAwarded): every level past that came from the merge counting the same
+   progress again and again, never from quests. A save whose XP is more than 10 levels past the levels the game handed
+   out can only come from that, so the copied numbers are put back. A backup of the save from before goes to localStorage
+   first, and resetAt makes this fixed copy win on every device (like loading a backup). */
+function floodHit() { return !!S && !S.floodFix && typeof S.lvlAwarded === 'number' && levelInfo(S.xp).level > S.lvlAwarded + 10; }
+function repairFlood() {
+  if (!floodHit()) return false;
+  try { localStorage.setItem(LS + '-pre60', JSON.stringify(S)); } catch (e) {}
+  var was = { g: S.gold, lv: levelInfo(S.xp).level, s: S.idle && S.idle.silver };
+  var R = S.realmXp || {}, k, sum = 0;
+  for (k in R) { if (R[k] > 1e5) R[k] = 0; sum += R[k] || 0; }
+  var floor = 0; for (var l = 1; l < S.lvlAwarded; l++) floor += need(l);
+  S.xp = Math.max(sum, floor); if (levelInfo(S.xp).level > S.lvlAwarded) S.xp = floor;
+  if (S.gold > 1e6) S.gold = 5000;
+  if (S.idle) {
+    if (S.idle.silver > 1e5) S.idle.silver = 50;
+    var kc = S.idle.kc || {}, kills = 0; for (k in kc) { if (kc[k] > 1e5) kc[k] = 0; kills += kc[k]; }
+    if (S.idle.tot) { if (S.idle.tot.kills > 1e5) S.idle.tot.kills = kills; if (S.idle.tot.gold > 1e6) S.idle.tot.gold = 0; }
+  }
+  var L = levelInfo(S.xp).level;
+  S.mail = (S.mail || []).filter(function (m) { var n = /^lv:(\d+)$/.exec(m.id); return !n || +n[1] <= L; });
+  S.floodFix = 1; S.goldFix = 1; S.resetAt = Date.now();
+  log('Sync repair: level ' + was.lv + ' back to ' + L + ', ' + was.g + ' G back to ' + S.gold + ' G (a sync bug had copied them)');
+  sendMail('flood60', 'The great flood is over', 'A sync bug counted the same progress again and again on the night of Dec 14, so you jumped to level ' + was.lv + ' with ' + was.g + ' G and ' + was.s + ' Silver. ' +
+    'It is fixed now. Your level is back to ' + L + ', Gold to ' + S.gold + ' G and Silver to ' + ((S.idle && S.idle.silver) || 0) + '. Quests, chests, gear and everything else are untouched, and a copy of the save from before is kept on this device. ' +
+    '"Better is a little with righteousness than great revenues without right." (Proverbs 16:8)');
+  persist();
+  return true;
+}
 /* put a merged save on screen (only if it differs from what is there) */
 function takeMerged(m, quiet) {
   if (WQ_SYNC.same(m, S)) return false;
   var was = S;
   S = hydrate(m); undoSnap = null; // an Undo from before the sync would also undo the other device's progress
-  repairGold();
+  repairGold(); repairFlood();
   try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
   render();
   if (!quiet) syncNote(was, S);
@@ -1094,7 +1133,7 @@ function flush() {
   var sent = JSON.parse(JSON.stringify(S)), gen = editGen;
   function build(r) {
     var out = r ? combine(r, JSON.parse(JSON.stringify(sent))) : JSON.parse(JSON.stringify(sent));
-    out.savedAt = Date.now(); out.wid = DEV + ':' + out.savedAt;
+    out.savedAt = Date.now(); out.wid = WRITER + ':' + out.savedAt;
     // update 57: every cloud write gets the next number (rev) and remembers the last 30 writers (hist),
     // so an old copy can be spotted and a device can tell whether its last save landed after it was closed
     out.rev = ((r && r.rev) || 0) + 1; out.hist = ((r && r.hist) || []).concat(out.wid).slice(-30);
@@ -3591,7 +3630,8 @@ function catchUp() {
   if (gap < 60) { I.last = now; return; }
   var k = knightInit(), st = newStats(), from = I.stage, fought = 0, camped = 0, campAt = -1, KM = kmax(), b = buffs();
   var perSec = ENEMY_DMG * wDmg() * 1.4 * (1 - Math.min(0.6, b.dmgRed)) / ENEMY_EVERY;
-  if (!k.down) {
+  var waiting = isMB() && I.mbDown; // update 60: the mini-boss is on its knees. Nothing to fight until the Urgent Quest, so the Knight just waits (no hurt, no popup)
+  if (!k.down && !waiting) {
     var left = Math.min(gap, 72 * 3600);
     while (left > 0) {
       var dt = Math.min(300, left); left -= dt;
@@ -6882,6 +6922,7 @@ if ((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled
 settle();
 if (justMigrated) persist();
 repairGold();
+repairFlood();
 claimKnight();
 render();
 welcome();
