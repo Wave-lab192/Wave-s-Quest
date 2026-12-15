@@ -194,3 +194,14 @@
 - `isSabbath(d)` (Sunday, unless `S.sabbathOff`): `buildBoard` makes teeth + scripture + up to 9 Sabbath quests (+ a holiday event quest),
   `need` 4, and `ensureDay` skips chains, forge rungs and due customs that day (they just wait). Banner `.panel.sabbath` in `viewToday`,
   Settings switch `sabtoggle`.
+
+## Update 63 (Weapon Blueprints in the chest table)
+- Wave: "I can buy a weapon right away." Every weapon now needs its Blueprint, Commons too; only the starter `w1` is free (`hasBp`).
+  One-time `wbpMig` in `hydrate`: keeps every owned weapon and gives the Blueprint of any Common already owned or half-forged;
+  the save from before goes to localStorage `wave-quest-board-v1-pre63`.
+- Chests: new one-prize slice `wbp` in `CHEST_DROP` (Wooden 1.5%, Silver 2%, Golden 3%, Level/Chain 3.5%, Boss 10%; Gold and XP gave up
+  the room). Tier by chest (`WB_CHEST` -> `WDROP`). Own drought guard `WBP_PITY` 50 (`S.wbpDry`, DELTA in sync.js). Boss chests no longer
+  add a free weapon (armor stays). `freshWeapon(tier)`: never a duplicate while a new one is left (nearest tier), also used by `giveWeapon`.
+- Sources now: chests, Guardians (35%), World Boss, raids, 4 Raid Sigils. Random idle-kill and elite weapon drops removed.
+- Loot tile + big reveal for weapon Blueprints (`wbpArt`, `WRV`, tier colour), odds box row "Weapon Blueprint" + weapon guard line.
+  Forging (Grip, Guard, Head, Gem for Gold) unchanged. sw.js cache wq-v46.

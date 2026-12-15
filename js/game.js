@@ -978,6 +978,14 @@ function hydrate(obj) {
   ['rev', 'out'].forEach(function (k) { if (!Array.isArray(s.learn[k])) s.learn[k] = []; });
   if (!s.bench || typeof s.bench !== 'object') s.bench = {}; if (!s.bench.st) s.bench.st = {}; if (!s.bench.done) s.bench.done = {};
   if (!s.relicBp) s.relicBp = {};
+  if (!s.wbpMig) { // update 63: Commons need a Blueprint now. Keep every weapon you own, and the blueprint of any you started forging.
+    if (s.weapons && s.weapons.own) {
+      try { if (!localStorage.getItem(LS + '-pre63')) localStorage.setItem(LS + '-pre63', JSON.stringify(obj)); } catch (e) {}
+      if (!s.weapons.bp) s.weapons.bp = {};
+      WEAPONS.forEach(function (w) { if (w.tier === 'common' && (s.weapons.own[w.id] || (s.weapons.parts && s.weapons.parts[w.id]))) s.weapons.bp[w.id] = 1; });
+    }
+    s.wbpMig = 1;
+  }
   if (!s.xpMig) { // update 31: steeper curves, same levels. Top up XP so every level and bar stays where it was.
     var L0 = 1, r0 = s.xp || 0; while (r0 >= needOld(L0) && L0 < LV_CAP) { r0 -= needOld(L0); L0++; }
     var nx = 0; for (var l = 1; l < L0; l++) nx += need(l); s.xp = Math.max(s.xp || 0, nx + Math.round(r0 / needOld(L0) * need(L0)));
@@ -1839,14 +1847,17 @@ function applyParts(relic, n) {
    CHEST_AMT = [min, max] of that prize. Because a chest now gives one thing, that one thing is bigger than before.
    Luck (relics, blessings) makes parts, Blueprints and Diamonds likelier. Blueprint drought guard: after BP_PITY chests
    without one, each further chest adds +0.5% until one drops (S.bpDry counts them). */
+/* update 63: a Weapon Blueprint slice (wbp) joined the table; Gold and XP gave up the room. Bigger chests roll higher weapon
+   tiers (WB_CHEST -> WDROP). Its own drought guard: after WBP_PITY chests without one, +0.5% per chest (S.wbpDry). */
 var CHEST_DROP = {
-  wooden: { gold: 42, xp: 30, silver: 8, parts: 19, bp: 0.8, gem: 0.2 },
-  silver: { gold: 40, xp: 28, silver: 9, parts: 21.5, bp: 1.2, gem: 0.3 },
-  golden: { gold: 36, xp: 26, silver: 10, parts: 25.5, bp: 2, gem: 0.5 },
-  level: { gold: 30, xp: 26, silver: 10, parts: 30.5, bp: 2.5, gem: 1 },
-  chain: { gold: 28, xp: 24, silver: 10, parts: 34.5, bp: 2.5, gem: 1 },
-  boss: { gold: 20, xp: 15, silver: 10, parts: 47, bp: 5, gem: 3 }
+  wooden: { gold: 41.25, xp: 29.25, silver: 8, parts: 19, wbp: 1.5, bp: 0.8, gem: 0.2 },
+  silver: { gold: 39, xp: 27, silver: 9, parts: 21.5, wbp: 2, bp: 1.2, gem: 0.3 },
+  golden: { gold: 34.5, xp: 24.5, silver: 10, parts: 25.5, wbp: 3, bp: 2, gem: 0.5 },
+  level: { gold: 28.25, xp: 24.25, silver: 10, parts: 30.5, wbp: 3.5, bp: 2.5, gem: 1 },
+  chain: { gold: 26.25, xp: 22.25, silver: 10, parts: 34.5, wbp: 3.5, bp: 2.5, gem: 1 },
+  boss: { gold: 15, xp: 10, silver: 10, parts: 47, wbp: 10, bp: 5, gem: 3 }
 };
+var WB_CHEST = { wooden: 'low', silver: 'mid', golden: 'mid', level: 'high', chain: 'high', boss: 'boss' }, WBP_PITY = 50;
 var CHEST_AMT = {
   wooden: { gold: [40, 80], xp: [25, 45], silver: [2, 4], gem: [2, 3] },
   silver: { gold: [60, 120], xp: [35, 60], silver: [3, 5], gem: [2, 3] },
@@ -1855,14 +1866,16 @@ var CHEST_AMT = {
   chain: { gold: [130, 240], xp: [70, 120], silver: [6, 9], gem: [3, 5] },
   boss: { gold: [250, 450], xp: [100, 160], silver: [8, 14], gem: [5, 8] }
 };
-var BP_PITY = 60, DROP_ORDER = ['gold', 'xp', 'silver', 'parts', 'bp', 'gem'];
-var DROP_NAME = { gold: 'Gold', xp: 'XP', silver: 'Refiner’s Silver', parts: 'Relic parts', bp: 'Blueprint', gem: 'Diamonds (Gems)' };
+var BP_PITY = 60, DROP_ORDER = ['gold', 'xp', 'silver', 'parts', 'wbp', 'bp', 'gem'];
+var DROP_NAME = { gold: 'Gold', xp: 'XP', silver: 'Refiner’s Silver', parts: 'Relic parts', wbp: 'Weapon Blueprint', bp: 'Relic Blueprint', gem: 'Diamonds (Gems)' };
 function bpLeft() { return RELICS.some(function (r) { return RGATE[r.rarity] && !isComplete(r.id) && !hasRbp(r.id); }); }
 // the odds right now for one kind of chest (luck and the drought guard included), in %
 function chestOdds(key) {
   var w = Object.assign({}, CHEST_DROP[key] || CHEST_DROP.silver), luck = 1 + buffs().luck, tot = 0;
   w.parts *= luck; w.bp = w.bp * luck + Math.max(0, (S.bpDry || 0) - BP_PITY) * 0.5; w.gem *= luck;
+  w.wbp = w.wbp * luck + Math.max(0, (S.wbpDry || 0) - WBP_PITY) * 0.5;
   if (!bpLeft()) { w.parts += w.bp; w.bp = 0; }
+  if (!wbpLeft()) { w.parts += w.wbp; w.wbp = 0; }
   DROP_ORDER.forEach(function (k) { tot += w[k]; });
   DROP_ORDER.forEach(function (k) { w[k] = w[k] / tot * 100; });
   return w;
@@ -1890,26 +1903,29 @@ function openChest(cid) {
   var i = S.chests.map(function (c) { return c.id; }).indexOf(cid);
   if (i < 0 || spinning || chestBusy) return;
   var chest = S.chests[i]; undoSnap = null; chestBusy = true;
-  var key = chestKey(chest), type = chestPrize(key), res = {}, bp = null;
+  var key = chestKey(chest), type = chestPrize(key), res = {}, bp = null, wbp = null;
+  ensureIdle(); if (!S.weapons.bp) S.weapons.bp = {};
   S.chests.splice(i, 1);
   if (chest.kind === 'daily' && S.days[chest.date]) S.days[chest.date].opened = true; // so a sync can't bring a second chest for that day
   if (type === 'bp') { bp = bpDrop(chest); if (!bp) type = 'parts'; }
+  if (type === 'wbp') { wbp = freshWeapon(rollFrom(WDROP[WB_CHEST[key] || 'low'])); if (wbp) { S.weapons.bp[wbp.id] = 1; log('WEAPON BLUEPRINT FOUND: ' + wbp.name); } else type = 'parts'; }
   S.bpDry = type === 'bp' ? 0 : Math.max(0, S.bpDry || 0) + 1;
+  S.wbpDry = type === 'wbp' ? 0 : Math.max(0, S.wbpDry || 0) + 1;
   if (type === 'parts') {
     var relic = rollRelic(rollRarity(chest));
     var base = key === 'boss' ? 60 + Math.floor(Math.random() * 31) : 18 + Math.floor(Math.random() * 17);
     res = applyParts(relic, Math.max(1, Math.round(base * (BUNDLE[key] || 1) * (1 + (chest.bonus || 0) + buffs().parts))));
   }
-  res.chest = chest; res.type = type; res.bp = bp;
+  res.chest = chest; res.type = type; res.bp = bp; res.wbp = wbp;
   res.bonus = chestBonus(key, type);
-  if (key === 'boss') { var wmsg = giveWeapon(rollWeapon('boss')) + '. ' + giveArmor(rollArmor(2)); res.gear = wmsg; log('Boss chest gear: ' + wmsg); }
-  var bn = res.bonus, what = res.relic ? '+' + res.n + ' parts of ' + res.relic.name : bp ? 'the Blueprint of ' + bp.name : bn.g ? '+' + bn.g + ' G' : bn.s ? '+' + bn.s + ' silver' : bn.x ? '+' + bn.x + ' XP' : '+' + bn.gem + ' Diamonds';
+  if (key === 'boss') { var wmsg = giveArmor(rollArmor(2)); res.gear = wmsg; log('Boss chest gear: ' + wmsg); } // update 63: the weapon is now part of the one-prize roll
+  var bn = res.bonus, what = res.relic ? '+' + res.n + ' parts of ' + res.relic.name : bp ? 'the Blueprint of ' + bp.name : wbp ? 'the weapon Blueprint of ' + wbp.name : bn.g ? '+' + bn.g + ' G' : bn.s ? '+' + bn.s + ' silver' : bn.x ? '+' + bn.x + ' XP' : '+' + bn.gem + ' Diamonds';
   log('Opened a ' + chestLabel(chest).toLowerCase() + ': ' + what);
   persist(); render(); chestIntro(res);
 }
 /* the chest shakes, bursts open, then the relic reel spins (if it held parts) or the loot pops straight out */
 function chestIntro(res) {
-  var after = function () { spinning = false; if (res.relic) showSpin(res); else { showLoot(res); if (res.bp || res.type === 'gem') bigReveal(res); } };
+  var after = function () { spinning = false; if (res.relic) showSpin(res); else { showLoot(res); if (res.bp || res.wbp || res.type === 'gem') bigReveal(res); } };
   if (reduced()) { after(); return; }
   var ov = $('#ov'); ov.hidden = false; spinning = true;
   ov.innerHTML = '<div class="ov-card chest-ov"><div class="chest-stage"><i class="rays"></i>' + chestSvg(res.chest, false, 'chest-spr shake') + '</div><div class="rar">LOOT INCOMING…</div><h2>' + esc(chestLabel(res.chest)) + '</h2><p class="sub chest-from">' + esc(chestFrom(res.chest)) + '</p></div>';
@@ -1927,11 +1943,13 @@ function lootTiles(res) {
   if (b.x) tile('xp', icon('scroll'), '+' + b.x, 'XP');
   if (b.gem) tile('gem legend', icon('gem'), '+' + b.gem, 'Diamonds!');
   if (res.bp) tile('bp r-' + res.bp.rarity, bpArt(res.bp), 'Blueprint', esc(res.bp.name));
+  if (res.wbp) tile('bp wbp wt-' + res.wbp.tier, wbpArt(res.wbp), 'Weapon Blueprint', esc(res.wbp.name));
   return '<div class="loot' + (t.length === 1 ? ' one' : '') + '">' + t.join('') + '</div>';
 }
 function lootNotes(res) {
   var notes = '';
   if (res.bp) notes += '<div class="note good bpnote">BLUEPRINT FOUND: ' + esc(res.bp.name) + '! FINALLY!</div>';
+  if (res.wbp) notes += '<div class="note good bpnote">WEAPON BLUEPRINT: ' + esc(res.wbp.name) + ' (' + WTIER[res.wbp.tier].label + ')! FINALLY!</div>';
   if (res.bonus && res.bonus.gem) notes += '<div class="note good bpnote">LEGENDARY! +' + res.bonus.gem + ' Diamonds (Gems)</div>';
   if (res.wasNew) notes += '<div class="note good">New relic discovered!</div>';
   if (res.completed) notes += '<div class="note good">' + (RGATE[res.relic.rarity] ? 'All parts found! Break its chains in the Armory to own it.' : 'Relic complete! You can equip it now.') + '</div>';
@@ -2146,18 +2164,25 @@ function bpArt(r, cls) {
   var scroll = gemOn() && GEM.bp ? gemSvg('bp', GEM.bp, 'bp-scroll') : icon('scroll', 'bp-scroll');
   return '<span class="bpart' + (cls ? ' ' + cls : '') + '">' + scroll + (r ? '<span class="bp-badge r-' + r.rarity + '">' + relicIcon(r, 'ico') + '</span>' : '') + '</span>';
 }
+// update 63: a weapon Blueprint is the same scroll with the weapon in its corner, in the weapon tier's colour
+function wbpArt(w, cls) {
+  var scroll = gemOn() && GEM.bp ? gemSvg('bp', GEM.bp, 'bp-scroll') : icon('scroll', 'bp-scroll');
+  return '<span class="bpart' + (cls ? ' ' + cls : '') + '">' + scroll + '<span class="bp-badge wbp" style="--rr:' + WTIER[w.tier].col + '"><img alt="" src="' + weaponSprite(w.id).toDataURL() + '"></span></span>';
+}
+var WRV = { common: 'common', uncommon: 'rare', rare: 'rare', epic: 'epic', legend: 'legend', mythic: 'mystical' };
 function bigReveal(res) {
-  var r = res.bp || res.relic, rar = res.bp || res.relic ? r.rarity : 'gem', old = document.getElementById('reveal');
+  var r = res.bp || res.relic, rar = res.wbp ? WRV[res.wbp.tier] : res.bp || res.relic ? r.rarity : 'gem', old = document.getElementById('reveal');
   if (old) old.remove();
   var kind, art, title, line;
-  if (res.bp) { kind = 'BLUEPRINT FOUND!'; art = bpArt(res.bp, 'rv-bp'); title = res.bp.name; line = 'FINALLY! Now fill its parts and break its chains in the Armory.'; }
+  if (res.wbp) { kind = 'WEAPON BLUEPRINT!'; art = wbpArt(res.wbp, 'rv-bp'); title = res.wbp.name; line = 'FINALLY! Forge its Grip, Guard, Head and Gem in the Armory.'; }
+  else if (res.bp) { kind = 'BLUEPRINT FOUND!'; art = bpArt(res.bp, 'rv-bp'); title = res.bp.name; line = 'FINALLY! Now fill its parts and break its chains in the Armory.'; }
   else if (res.relic) { kind = res.wasNew ? 'NEW RELIC DISCOVERED!' : res.completed ? 'ALL PARTS FOUND!' : 'RELIC PARTS'; art = relicIcon(res.relic, 'rv-ico'); title = res.relic.name; line = '+' + res.n + ' parts · ' + res.after + ' / ' + res.need; }
   else { kind = 'DIAMONDS!'; art = icon('gem', 'rv-ico'); title = '+' + res.bonus.gem + ' Diamonds'; line = 'Spend them on skill upgrades. The rarest prize a chest can hold.'; }
-  var label = rar === 'gem' ? 'LEGENDARY' : (RAR[rar] ? RAR[rar].label : rar).toUpperCase(), sparks = '';
+  var label = res.wbp ? WTIER[res.wbp.tier].label.toUpperCase() : rar === 'gem' ? 'LEGENDARY' : (RAR[rar] ? RAR[rar].label : rar).toUpperCase(), sparks = '';
   for (var k = 0; k < 14; k++) sparks += '<b style="--a:' + Math.round(k * 360 / 14 + Math.random() * 12) + 'deg;--d:' + (0.9 + Math.random() * 0.9).toFixed(2) + 's;--w:' + (k % 3) + '"></b>';
   var el = document.createElement('div');
   el.id = 'reveal'; el.className = 'reveal rv-' + rar; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', kind + ' ' + label + ' ' + title); el.tabIndex = 0;
-  el.style.setProperty('--rv', 'var(' + (RV_COL[rar] || '--legend') + ')');
+  el.style.setProperty('--rv', res.wbp ? WTIER[res.wbp.tier].col : 'var(' + (RV_COL[rar] || '--legend') + ')');
   el.innerHTML = '<i class="rv-rays"></i><i class="rv-glow"></i><i class="rv-sparks">' + sparks + '</i><div class="rv-body"><div class="rv-kind">' + kind + '</div><div class="rv-art">' + art + '</div>' +
     '<div class="rv-rar">' + label + '</div><h2>' + esc(title) + '</h2><p>' + esc(line) + '</p>' + (res.relic ? '<div class="pbar" style="--rr:var(--rv)"><i style="width:' + Math.round(res.after / res.need * 100) + '%"></i></div>' : '') + '<small>Tap anywhere to continue</small></div>';
   var shut = function (e) { if (e && e.type === 'keydown' && !/Escape|Enter| /.test(e.key)) return; el.classList.add('out'); setTimeout(function () { el.remove(); }, 180); document.removeEventListener('keydown', shut); };
@@ -3492,7 +3517,18 @@ var WSHOP = { common: { price: 600, lv: 1 }, uncommon: { price: 2400, lv: 6 }, r
 var BP_DUP = { common: [60, 10], uncommon: [150, 20], rare: [400, 35], epic: [900, 60], legend: [2000, 100], mythic: [4000, 150] };
 var WPRICE = {};
 WEAPONS.forEach(function (w) { if (w.id !== 'w1' && w.id !== 'w13') WPRICE[w.id] = 1; });
-function hasBp(id) { return !!(S.weapons.bp && S.weapons.bp[id]) || WBY[id].tier === 'common' || !!weaponLv(id); }
+// update 63 (Wave: "I can buy a weapon right away"): every weapon needs its Blueprint now, Commons too. Only the starter sling is free.
+function hasBp(id) { return !!(S.weapons.bp && S.weapons.bp[id]) || id === 'w1' || !!weaponLv(id); }
+var WB_TIERS = ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'];
+function wbpPool(tier) { return WEAPONS.filter(function (w) { return (!tier || w.tier === tier) && w.id !== 'w13' && w.id !== 'w38' && !hasBp(w.id); }); }
+function wbpLeft() { return wbpPool().length > 0; }
+// a weapon Blueprint you don't know yet: the rolled tier, or the nearest tier that still has one (null if you know them all)
+function freshWeapon(tier) {
+  var i = WB_TIERS.indexOf(tier), tries = [tier];
+  for (var d = 1; d < WB_TIERS.length; d++) { if (WB_TIERS[i - d]) tries.push(WB_TIERS[i - d]); if (WB_TIERS[i + d]) tries.push(WB_TIERS[i + d]); }
+  for (var k = 0; k < tries.length; k++) { var pool = wbpPool(tries[k]); if (pool.length) return rand(pool); }
+  return null;
+}
 function wShopLock(id) {
   var w = WBY[id], sh = WSHOP[w.tier], L = levelInfo(S.xp).level, ord = ['common', 'uncommon', 'rare', 'epic', 'legend', 'mythic'], prev = ord[ord.indexOf(w.tier) - 1];
   if (!hasBp(id)) return 'Blueprint not found yet';
@@ -3544,8 +3580,10 @@ function rollWeapon(src) { var tier = rollFrom(WDROP[src]); return rand(WEAPONS.
 function giveWeapon(id) {
   var w = WBY[id];
   if (!S.weapons.bp) S.weapons.bp = {};
+  if (hasBp(id) && id !== 'w38') { var fw = freshWeapon(w.tier); if (fw) w = fw; } // update 63: never a duplicate while a new one is left
+  id = w.id;
   if (hasBp(id)) { var dp = BP_DUP[w.tier]; S.gold += dp[0]; addXp(dp[1], w.el); return w.name + ' blueprint (duplicate): +' + dp[0] + ' G, +' + dp[1] + ' XP'; }
-  S.weapons.bp[id] = 1; return 'Blueprint found: ' + w.name + ' (' + WTIER[w.tier].label + ')';
+  S.weapons.bp[id] = 1; log('WEAPON BLUEPRINT FOUND: ' + w.name); return 'Blueprint found: ' + w.name + ' (' + WTIER[w.tier].label + ')';
 }
 function idleKill(st) {
   var I = S.idle, s = I.stage, el = I.elite, bf = buffs(), dm = (1 + 0.2 * skillLv('K')) * wLoot() * 2.5, lm = el === 'golden' ? 3 : 1;
@@ -3557,8 +3595,7 @@ function idleKill(st) {
   else if (r < 0.034 * dm * (1 + bf.partDrop)) { var rr = rollRelic('rare'); applyParts(rr, 1); st.parts += 1; }
   if (Math.random() < 0.036 * dm * (1 + bf.silverDrop)) { I.silver++; st.silver++; }
   if (Math.random() < 0.0075 * wLoot()) st.armor.push(giveArmor(rollArmor(0)));
-  var prog = (wOffset() + s) / 2700;
-  if (Math.random() < 0.002 * wLoot()) st.weapons.push(giveWeapon(rollWeapon(prog < 0.08 ? 'low' : prog < 0.3 ? 'mid' : 'high')));
+  // update 63: weapon Blueprints come only from chests and bosses now (no more random drops from plain foes or elites)
   if (el) {
     st.elites++; I.tot.elites = (I.tot.elites || 0) + 1;
     if (Math.random() < 0.0005 * lm) { var ebp = dropRelicBp(Math.random() < 0.85 ? 'common' : 'rare'); if (ebp) { st.bps = (st.bps || []).concat(ebp.name); if (ARENA) toast('📜 An elite dropped a Blueprint: ' + ebp.name + '!'); } }
@@ -3566,7 +3603,6 @@ function idleKill(st) {
     if (Math.random() < 0.35 * lm) st.armor.push(aogFrag(3 + Math.floor(Math.random() * 4)));
     if (Math.random() < 0.06 * lm) st.armor.push(giveArmor(rollArmor(1)));
     I.silver += 2; st.silver += 2;
-    if (Math.random() < 0.0075 * lm) st.weapons.push(giveWeapon(rollWeapon('high')));
     log('Defeated an elite: ' + ELITES[el].label + ' ' + ENEMY_TYPES[I.etype]);
   }
   if (I.guard) {
@@ -3803,7 +3839,7 @@ function viewWeapons() {
       var lock = wShopLock(w.id), pn = (S.weapons.parts || {})[w.id] || 0, pp = WSHOP[w.tier].price / 4;
       if (hasBp(w.id)) acts += '<div class="wparts" aria-label="' + pn + ' of 4 parts forged">' + WPARTS.map(function (nm, i) { return '<span class="' + (i < pn ? 'on' : '') + '">' + nm + '</span>'; }).join('') + '</div>';
       if (!hasBp(w.id) && (S.sigils || 0) >= 4) acts += '<button class="btn ghost small" data-act="sigil" data-k="w" data-id="' + w.id + '">Use 4 Raid Sigils</button>';
-      acts += lock ? '<span class="sub" style="color:var(--muted);font-size:12px">🔒 ' + lock + (hasBp(w.id) ? ' · ' + WSHOP[w.tier].price + ' G in 4 parts' : ' · drops from Guardians, chests and battle') + '</span>'
+      acts += lock ? '<span class="sub" style="color:var(--muted);font-size:12px">🔒 ' + lock + (hasBp(w.id) ? ' · ' + WSHOP[w.tier].price + ' G in 4 parts' : ' · Blueprint drops from chests, Guardians, World Bosses and raids') + '</span>'
         : '<button class="btn small" data-act="wbuy" data-id="' + w.id + '"' + (S.gold < pp ? ' disabled' : '') + '>Forge ' + WPARTS[pn] + ' (' + (pn + 1) + '/4) · ' + pp + ' G</button>';
     }
     else acts += '<span class="sub" style="color:var(--muted);font-size:12px">Drops from idle battle, elites and boss chests</span>';
@@ -4219,9 +4255,10 @@ function chestOddsBox() {
   var kinds = ['wooden', 'silver', 'golden', 'level', 'chain', 'boss'], f = function (v) { return v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v.toFixed(2) + '%'; };
   var head = '<tr><th></th>' + kinds.map(function (k) { return '<th>' + chestSvg(k, false, 'chest-spr') + '</th>'; }).join('') + '</tr>';
   var rows = DROP_ORDER.map(function (d) { return '<tr class="od-' + d + '"><td>' + DROP_NAME[d] + '</td>' + kinds.map(function (k) { return '<td>' + f(chestOdds(k)[d]) + '</td>'; }).join('') + '</tr>'; }).join('');
-  var dry = S.bpDry || 0;
-  return '<details class="odds"><summary>What’s inside? Odds of each prize</summary><p class="sub">Every chest holds ONE prize. Boss chests also hold a weapon and armor.</p><div class="odds-wrap"><table>' + head + rows + '</table></div>' +
-    '<p class="sub">Blueprint guard: ' + (dry > BP_PITY ? 'it has been ' + dry + ' chests, so Blueprints are getting likelier with every chest.' : dry + ' / ' + BP_PITY + ' chests without a Blueprint. After ' + BP_PITY + ', every chest makes one likelier until it drops.') + '</p></details>';
+  var dry = S.bpDry || 0, wd = S.wbpDry || 0;
+  return '<details class="odds"><summary>What’s inside? Odds of each prize</summary><p class="sub">Every chest holds ONE prize. Boss chests also hold a piece of armor. Bigger chests hold rarer weapon Blueprints.</p><div class="odds-wrap"><table>' + head + rows + '</table></div>' +
+    '<p class="sub">Blueprint guard: ' + (dry > BP_PITY ? 'it has been ' + dry + ' chests, so Blueprints are getting likelier with every chest.' : dry + ' / ' + BP_PITY + ' chests without a Blueprint. After ' + BP_PITY + ', every chest makes one likelier until it drops.') + '</p>' +
+    '<p class="sub">Weapon guard: ' + (wd > WBP_PITY ? 'it has been ' + wd + ' chests, so a weapon Blueprint gets likelier with every chest.' : wd + ' / ' + WBP_PITY + ' chests without a weapon Blueprint.') + '</p></details>';
 }
 function trayBody(k) {
   if (k === 'chest') {
