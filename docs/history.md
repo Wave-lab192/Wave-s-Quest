@@ -188,3 +188,9 @@
   Hard (Normal needle, no yellow, `hits` 3 greens load one stone, 25). `slStep`, `slGy`.
 - Obsession (was Bezalel's Bench, still #bench): `WS.tracks` in study_data.js (11 tracks, KiCad = the old ladder with the same ids),
   `obTracks`/`obTrack`/`obRung`/`obRw`/`obFind`/`obTotals`/`obPick`, `S.bench.tr` = open track. Rung ids are unique across tracks.
+
+## Update 62 (Sabbath Sunday)
+- `SABBATH` quests (`sb1`..`sb30`, flag `sab`, several pencil sketches) only ever appear on Sundays; normal `pick` and rerolls keep them apart.
+- `isSabbath(d)` (Sunday, unless `S.sabbathOff`): `buildBoard` makes teeth + scripture + up to 9 Sabbath quests (+ a holiday event quest),
+  `need` 4, and `ensureDay` skips chains, forge rungs and due customs that day (they just wait). Banner `.panel.sabbath` in `viewToday`,
+  Settings switch `sabtoggle`.

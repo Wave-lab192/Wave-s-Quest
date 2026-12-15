@@ -525,6 +525,44 @@ var POOL58 = [
 ].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '' }; });
 POOL = POOL.concat(POOL58);
 
+/* update 62: Sabbath Sunday (Wave's pick). "Remember the Sabbath day, to keep it holy" (Exodus 20:8). Every Sunday the board turns
+   into a calm Sabbath board: rest, worship and time with God, no hustle (chains, forge rungs and deadlines wait until Monday).
+   4 quests clear the day. Wave loves pencil drawing, so some quests are sketches. These quests (sab) only ever appear on Sundays. */
+var SABBATH = [
+  ['sb1', 'F', 'e', 'Be still for 5 minutes: no phone, no music, just "Be still, and know that I am God" (Psalm 46:10).', 5, 'Rest is not lost time. It is trust.'],
+  ['sb2', 'F', 'm', 'Pencil sketch: draw one scene from today’s Bible reading. Stick figures are welcome.', 20, 'Drawing a passage makes you slow down and really see it.'],
+  ['sb3', 'F', 'm', 'Pencil sketch: draw something God made that you can see right now (a leaf, a cloud, your dog).', 15, '"The heavens declare the glory of God" (Psalm 19:1).'],
+  ['sb4', 'F', 'e', 'Write three things God did for you this week.', 5, 'Remembering is worship. Israel built stones to remember.'],
+  ['sb5', 'F', 'm', 'Go to church or watch a full service, and write one line you want to keep.', 60],
+  ['sb6', 'F', 'e', 'Sing or play one worship song from start to finish, just for God.', 5],
+  ['sb7', 'F', 'm', 'Read one Psalm slowly, out loud, then pray it back in your own words.', 10],
+  ['sb8', 'F', 'g', 'Pencil sketch: draw how you picture God’s care for you this week, as a comic strip of 3 boxes.', 15, 'Silly is fine. Honest is better.'],
+  ['sb9', 'F', 'e', 'Pray for each person in your family by name.', 5],
+  ['sb10', 'F', 'm', 'Take a slow walk with no phone and thank God for everything you notice.', 20, 'Jesus often went out to quiet places to pray (Luke 5:16).'],
+  ['sb11', 'K', 'e', 'Send a message of encouragement to someone from church or Bible study.', 3],
+  ['sb12', 'K', 'm', 'Share a meal with family or friends and put the phones away.', 30, 'The Sabbath is for people (Mark 2:27).'],
+  ['sb13', 'F', 'e', 'Confess one thing to God honestly, then read 1 John 1:9 and let it go.', 5],
+  ['sb14', 'F', 'm', 'Pencil sketch: copy a verse in your best hand-lettering and decorate it.', 20, 'Keep it on your desk for the week.'],
+  ['sb15', 'F', 'e', 'Read the 4 Gospels’ story for one minute each: open each one at random and read one paragraph.', 5],
+  ['sb16', 'F', 'g', 'Pencil sketch: draw your pets (or any animals you love) entering Noah’s Ark two by two.', 15, 'Even Noah’s Ark needed good boys.'],
+  ['sb17', 'F', 'm', 'Write a short letter to God about this week: the good, the hard, the questions.', 15],
+  ['sb18', 'B', 'e', 'Take a real nap or lie down for 20 minutes without guilt.', 20, 'God rested on the seventh day. You are allowed to.'],
+  ['sb19', 'F', 'e', 'Look at the sky for 3 minutes and read Isaiah 40:26.', 3],
+  ['sb20', 'F', 'm', 'Pencil sketch: draw a map of your week, then circle where you saw God at work.', 15],
+  ['sb21', 'K', 'm', 'Visit or call someone who is old, sick or alone.', 20, '"I was sick and you visited me" (Matthew 25:36).'],
+  ['sb22', 'F', 'e', 'Memorize one verse for the coming week and say it 3 times.', 5],
+  ['sb23', 'F', 'm', 'Listen to a sermon or a Bible teaching and write 3 takeaways.', 30],
+  ['sb24', 'F', 'g', 'Pencil sketch: draw yourself as one Bible character for a day. Who did you pick, and why?', 10],
+  ['sb25', 'F', 'e', 'Thank God out loud for one thing about your body that works.', 2],
+  ['sb26', 'K', 'e', 'Feed or care for a stray or your pets slowly, as a small act of kindness.', 10, 'A righteous man cares for the needs of his animal (Proverbs 12:10).'],
+  ['sb27', 'F', 'm', 'Plan the coming week with God: write the week’s top 3 and pray over each.', 10],
+  ['sb28', 'F', 'e', 'Turn off all games and social apps until evening.', 1, 'A screen fast is a small way to keep the day holy.'],
+  ['sb29', 'F', 'm', 'Pencil sketch: draw the Tabernacle or the Temple from a description in Exodus or 1 Kings.', 25, 'Bezalel would approve.'],
+  ['sb30', 'F', 'e', 'Read Matthew 11:28-30 and write what rest Jesus is offering you.', 5]
+].map(function (a) { return { id: a[0], realm: a[1], tier: a[2], text: a[3], mins: a[4], why: a[5] || '', sab: true }; });
+POOL = POOL.concat(SABBATH);
+function isSabbath(d) { return S.sabbathOff !== true && weekdayOf(d) === 0; }
+
 /* update 58: holiday events. Every year, on these dates, one event quest joins your daily board, and the Quests page shows the event.
    They come back every year by themselves (Easter moves, so it is worked out from the date). */
 function easterOf(y) { // the Western Easter date (anonymous Gregorian algorithm)
@@ -1461,7 +1499,7 @@ function buildBoard(d) {
   var rng = seeded('board-' + d), wd = weekdayOf(d), used = {}, board = [], taken = {}, recent = {};
   for (var ri = 1; ri <= 5; ri++) { var od = S.days[addDays(d, -ri)]; if (od) (od.board || []).forEach(function (id) { recent[id] = 1; }); }
   function pick(tier) {
-    var all = allQuests().filter(function (q) { return q.tier === tier && !q.retired && !q.ev && !taken[q.id] && (!q.days || q.days.indexOf(wd) >= 0); });
+    var all = allQuests().filter(function (q) { return q.tier === tier && !q.retired && !q.ev && !q.sab && !taken[q.id] && (!q.days || q.days.indexOf(wd) >= 0); });
     var cool = all.filter(function (q) { return !recent[q.id]; });
     var pool = shuffle(cool.length ? cool : all, rng);
     var fresh = pool.filter(function (q) { return !used[q.realm]; });
@@ -1474,6 +1512,13 @@ function buildBoard(d) {
     var q = shuffle(cool.length ? cool : all, rng)[0]; if (!q) return null; taken[q.id] = 1; return q.id;
   }
   board.push('teeth');
+  if (isSabbath(d)) { // update 62: the Sabbath board
+    board.push('scripture');
+    var sp = shuffle(allQuests().filter(function (q) { return q.sab && !recent[q.id]; }), rng), seen = {};
+    sp.forEach(function (q) { if (board.length < 11 && (!seen[q.tier] || seen[q.tier] < 4)) { seen[q.tier] = (seen[q.tier] || 0) + 1; board.push(q.id); } });
+    var sev = eventPick(d); if (sev) board.push(sev);
+    return board;
+  }
   if (lukeOn(d)) { board.push('luke'); used.F = 1; } else { var f = pick('m'); if (f) board.push(f); }
   if (wd >= 1 && wd <= 5) board.push('gate');
   board.push('workout'); used.B = 1;
@@ -1489,7 +1534,7 @@ function buildBoard(d) {
 }
 function ensureDay(d) {
   var day = S.days[d];
-  if (!day) day = S.days[d] = { board: buildBoard(d), done: [], rerolls: 0, cleared: false, need: 5 };
+  if (!day) day = S.days[d] = { board: buildBoard(d), done: [], rerolls: 0, cleared: false, need: isSabbath(d) ? 4 : 5 };
   if (!day.micro) day.micro = {};
   if (!day.skipped) day.skipped = [];
   if (d === todayStr() && !day.missed && !day.filled15 && day.board.length < BOARD_N) { buildBoard(d).forEach(function (id) { if (day.board.length < BOARD_N && day.board.indexOf(id) < 0 && day.done.indexOf(id) < 0) day.board.push(id); }); day.filled15 = 1; }
@@ -1500,9 +1545,10 @@ function ensureDay(d) {
   if (d === todayStr() && !day.missed) {
     if (day.board.indexOf('workout') < 0 && day.done.indexOf('workout') < 0) day.board.splice(Math.min(2, day.board.length), 0, 'workout');
     if (day.board.indexOf('scripture') < 0 && day.done.indexOf('scripture') < 0) day.board.splice(Math.min(3, day.board.length), 0, 'scripture');
-    if (chainUnlocked(d) && day.board.indexOf('chain') < 0 && day.done.indexOf('chain') < 0) day.board.push('chain');
-    if (forgeUnlocked(d) && day.board.indexOf('forge') < 0 && day.done.indexOf('forge') < 0) day.board.push('forge');
-    dueCustoms(d).forEach(function (c) { if (day.board.indexOf(c.id) < 0 && day.done.indexOf(c.id) < 0) day.board.push(c.id); });
+    if (isSabbath(d)) {} // update 62: on the Sabbath, chains, forge rungs and deadlines wait until Monday
+    else if (chainUnlocked(d) && day.board.indexOf('chain') < 0 && day.done.indexOf('chain') < 0) day.board.push('chain');
+    if (!isSabbath(d) && forgeUnlocked(d) && day.board.indexOf('forge') < 0 && day.done.indexOf('forge') < 0) day.board.push('forge');
+    if (!isSabbath(d)) dueCustoms(d).forEach(function (c) { if (day.board.indexOf(c.id) < 0 && day.done.indexOf(c.id) < 0) day.board.push(c.id); });
     if (S.knight && S.knight.down && day.board.indexOf('revive') < 0) day.board.unshift('revive');
     if (S.idle && S.idle.wbReady && day.board.indexOf('wboss') < 0 && day.done.indexOf('wboss') < 0) day.board.unshift('wboss');
   }
@@ -1713,7 +1759,7 @@ function rerollQuest(i) {
   var t = todayStr(), day = ensureDay(t), id = day.board[i];
   if (!id || SPECIAL[id] || id === 'chain' || day.done.indexOf(id) >= 0) return;
   var q = questById(id, t);
-  var wdNow = weekdayOf(t), pool = allQuests().filter(function (x) { return x.tier === q.tier && !x.retired && (q.ev ? x.ev === q.ev : !x.ev) && day.board.indexOf(x.id) < 0 && x.id !== id && (!x.days || x.days.indexOf(wdNow) >= 0); });
+  var wdNow = weekdayOf(t), pool = allQuests().filter(function (x) { return x.tier === q.tier && !x.retired && (q.ev ? x.ev === q.ev : !x.ev) && !!x.sab === !!q.sab && day.board.indexOf(x.id) < 0 && x.id !== id && (!x.days || x.days.indexOf(wdNow) >= 0); });
   if (!pool.length) { toast('No other quest of that type left today.'); return; }
   var free = 1 + buffs().rerolls, cost = day.rerolls >= free ? REROLL_COST : 0;
   if (cost > S.gold) { toast('Not enough Gold. A reroll costs ' + cost + ' G.'); return; }
@@ -5143,7 +5189,8 @@ function viewToday() {
   } else if (fg.unlockOn > t || day.done.indexOf('forge') >= 0) {
     forgePanel = '<section class="panel forge"><div class="sec-head"><h2>Prototype Forge</h2><span class="sub">Rung ' + (fg.rung + 1) + ' of 6 unlocks tomorrow</span></div><p class="fp">' + esc(fg.proj) + '</p><div class="meter" aria-hidden="true">' + rungs + '</div></section>';
   }
-  return debrief +
+  var sabP = isSabbath(t) ? '<section class="panel sabbath"><div class="sec-head"><h2>🕊️ Sabbath</h2><span class="sub">A day of rest · 4 quests clear it</span></div><p class="sub">“Remember the Sabbath day, to keep it holy” (Exodus 20:8). Today’s board is rest, worship and time with God. Chains, forge rungs and deadlines wait until Monday. “Come to me, all who labor and are heavy laden, and I will give you rest” (Matthew 11:28).</p></section>' : '';
+  return debrief + sabP +
     '<section class="panel"><div class="sec-head"><h2>Today’s quests</h2><span class="sub">' + dn + ' / ' + n + ' cleared · ' + need + ' clears the day</span></div><div class="meter" aria-hidden="true">' + segs + '</div><p class="sub" style="color:var(--muted);font-size:13px;margin-top:8px">' + esc(ready) + '</p>' + ghostLine + mvdHtml(day, t) + '</section>' +
     '<div class="quests">' + day.board.map(function (id, i) { return questCard(questById(id, t), i, day); }).join('') + '</div>' + chLocked + forgePanel + (S.armor && S.armor.trial ? safePanel(trialPanel) : '') +
     '<section class="panel"><details class="rules"><summary>Rules of the board</summary><ul>' +
@@ -5431,6 +5478,7 @@ function viewSettings() {
     '<p class="sub" style="color:var(--muted);font-size:13px">' + (bgmKey() === 'original' ? 'Original: calm theme while idling, battle theme on the Raid tab, at stage 10 and against elites.' : 'Worship-style track: plays everywhere, soft verse then a fuller chorus.') + ' Tap anywhere once to let the browser start it.</p></div></section>' +
     (HD ? '<section class="panel"><div class="sec-head"><h2>Art style</h2><span class="sub">' + (hdOn() ? 'HD pixel art' : 'Classic pixel art') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="artstyle">Switch to ' + (hdOn() ? 'classic' : 'HD') + ' art</button></div></section>' : '') +
     (GEM ? '<section class="panel"><div class="sec-head"><h2>Portrait</h2><span class="sub">Your face in the top bar</span></div><div class="row faces" style="margin-top:10px">' + FACES.map(function (f) { var on = (S.face || 'rune') === f[0]; return '<button class="btn small' + (on ? '' : ' ghost') + '" data-act="face" data-k="' + f[0] + '" aria-pressed="' + on + '">' + (f[0] === 'helmet' ? icon('shield') : gemSvg('face:' + f[0], GEM.face[f[0]], 'ico face')) + f[1] + '</button>'; }).join('') + '</div></section>' : '') +
+    '<section class="panel"><div class="sec-head"><h2>Sabbath Sunday</h2><span class="sub">' + (S.sabbathOff ? 'Off' : 'On: every Sunday is a calm board of rest and time with God') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="sabtoggle">' + (S.sabbathOff ? 'Turn Sabbath Sunday on' : 'Turn Sabbath Sunday off') + '</button></div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Mini-bosses</h2><span class="sub">' + (S.mbOff ? 'Off' : 'On: one blocks the end of every stage until you do its Urgent Quest') + '</span></div><div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="mbtoggle">' + (S.mbOff ? 'Turn mini-bosses on' : 'Turn mini-bosses off') + '</button></div></section>' +
 
     restorePanel() + safePanel(cloudPanel) + savePanel() +
@@ -6918,6 +6966,7 @@ document.addEventListener('click', function (e) {
   else if (act === 'bkload') bkLoad();
   else if (act === 'restorebest') { var bk = bestCandidate(); if (bk) { S = hydrate(JSON.parse(JSON.stringify(bk))); S.savedAt = Date.now(); S.resetAt = Math.max(S.resetAt || 0, Date.now()); persist(); settle(); render(); toast('Backup restored: level ' + levelInfo(S.xp).level + '. Your other devices will pick it up.'); } }
   else if (act === 'sound') { S.sound = !S.sound; persist(); render(); }
+  else if (act === 'sabtoggle') { S.sabbathOff = !S.sabbathOff; persist(); render(); toast(S.sabbathOff ? 'Sabbath Sunday is off. Sundays get the normal board from next Sunday.' : 'Sabbath Sunday is on. Rest well!'); }
   else if (act === 'mbtoggle') { S.mbOff = !S.mbOff; if (S.mbOff && isMB()) { S.idle.mbAt = null; S.idle.mbDown = false; S.idle.stage++; S.idle.kills = 0; spawnEnemy(); } persist(); render(); toast(S.mbOff ? 'Mini-bosses are off.' : 'Mini-bosses are back on.'); }
   else if (act === 'face') { S.face = b.getAttribute('data-k'); persist(); render(); }
   else if (act === 'artstyle') { S.classicArt = !S.classicArt; persist(); location.reload(); }

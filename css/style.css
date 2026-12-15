@@ -1280,3 +1280,6 @@ a.cs { color: inherit; text-decoration: none; }
 .obchip small { color: var(--muted); font-size: 11px; }
 .obchip.on { border-color: var(--craft); background: var(--panel); box-shadow: 3px 3px 0 var(--shadow); }
 .obchip.full b::after { content: ' ✓'; color: var(--good); }
+
+/* update 62: Sabbath banner */
+.panel.sabbath { border-color: #c9a227; background: linear-gradient(180deg, rgba(255,236,170,.35), var(--panel)); }
