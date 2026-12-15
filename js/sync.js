@@ -18,7 +18,7 @@ var WQ_SYNC = (function () {
     'idle.silver', 'idle.gf', 'idle.tot.*', 'idle.kc.*', 'weapons.parts.*', 'armor.parts.*', 'armor.frag.*', 'buys.*', 'mvd.*',
     'store.saved', 'walk.total', 'urgent.n', 'book.*.q', 'book.*.c', 'book.*.saved', 'book.*.p', 'book.*.mvd', 'book.*.r.*',
     'learn.tx.*', 'learn.beaten', 'learn.n.*', // update 55: Study topic XP, reviews beaten, answer counts
-    'bpDry']; // update 59: chests opened since the last Blueprint (a reset to 0 on one device also merges right)
+    'bpDry', 'wbpDry']; // update 59/63: chests opened since the last relic / weapon Blueprint (a reset to 0 on one device also merges right)
   // levels: both devices' upgrades count, but never past the cap
   var CAPPED = { 'weapons.own.*': 10, 'armor.own.*': 10, 'skills.*': 5 };
   // lists where each item is a thing that was added (quests done, log lines): keep additions from both sides

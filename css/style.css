@@ -1270,7 +1270,7 @@ a.cs { color: inherit; text-decoration: none; }
 .odds th, .odds td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .odds td:first-child { text-align: left; }
 .odds th svg { width: 26px; height: 24px; }
-.odds .od-bp td, .odds .od-gem td { color: var(--legend); font-weight: 700; }
+.odds .od-bp td, .odds .od-wbp td, .odds .od-gem td { color: var(--legend); font-weight: 700; }
 
 /* update 61: Obsession track chips */
 .obchips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
@@ -1283,3 +1283,7 @@ a.cs { color: inherit; text-decoration: none; }
 
 /* update 62: Sabbath banner */
 .panel.sabbath { border-color: #c9a227; background: linear-gradient(180deg, rgba(255,236,170,.35), var(--panel)); }
+/* update 63: weapon Blueprints (scroll with the weapon in its corner, in the weapon tier colour) */
+.bp-badge.wbp img { height: 92%; width: auto; image-rendering: pixelated; }
+.loot-t.bp.wbp.wt-common { border-color: #c9d1dc; } .loot-t.bp.wbp.wt-uncommon { border-color: #7fe07a; } .loot-t.bp.wbp.wt-rare { border-color: #5aa8ff; }
+.loot-t.bp.wbp.wt-epic { border-color: #c77dff; } .loot-t.bp.wbp.wt-legend { border-color: #ffc23d; } .loot-t.bp.wbp.wt-mythic { border-color: #ff5a6e; }
