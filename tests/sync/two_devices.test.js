@@ -327,6 +327,35 @@ const SCENARIOS = [
         ['No "synced from your other device" spam while the Knight fights', spam.length === 0, spam.length + ' notices: ' + spam.slice(0, 3).join(' | ')]
       ];
     }
+  },
+  {
+    name: 'This device\'s own save comes back from the cloud while its base copy is old (update 60: the Dec 14 Gold flood)',
+    async run(w) {
+      const cloud = new Cloud();
+      const pc = await w.make(cloud, 'PC').open();
+      await freezeIdle(pc); await pc.settle(1500);
+      const res = await pc.run(() => {
+        const T = window.__T, me = T.writer(), copy = (o) => JSON.parse(JSON.stringify(o)), LSY = 'wave-quest-board-v1-synced';
+        const out = {};
+        // 1) only this page wrote since the base: the echo must not add our own +1000 G / +500 XP a second time
+        let S = T.S(), base = copy(S); base.wid = me + ':1'; base.rev = 50; localStorage.setItem(LSY, JSON.stringify(base));
+        const g0 = S.gold, x0 = S.xp; S.gold += 1000; S.xp += 500; S.idle.silver += 7; T.persist();
+        let r = copy(T.S()); r.wid = me + ':2'; r.rev = 51; r.hist = [base.wid, r.wid];
+        T.adopt(r); S = T.S(); out.own = [S.gold - g0, S.xp - x0];
+        // 2) another device wrote in between: its +300 G still adds to ours
+        base = copy(S); base.wid = me + ':3'; base.rev = 52; localStorage.setItem(LSY, JSON.stringify(base));
+        const g1 = S.gold; S.gold += 1000; T.persist();
+        r = copy(base); r.gold += 300; r.wid = 'otherdev.ab:4'; r.rev = 53; r.hist = [base.wid, r.wid];
+        T.adopt(r); out.other = T.S().gold - g1;
+        out.flood = T.flood();
+        return out;
+      });
+      return [
+        ['Own echo: Gold and XP counted once', res.own[0] === 1000 && res.own[1] === 500, `+${res.own[0]} G, +${res.own[1]} XP (expected +1000 G, +500 XP; the old merge gave +2000 G)`],
+        ['Another device\'s Gold still adds up', res.other === 1300, `+${res.other} G (expected +1300)`],
+        ['No flood repair needed', res.flood === false, '']
+      ];
+    }
   }
 ];
 
