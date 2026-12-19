@@ -844,6 +844,8 @@ body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .cw-ring { position: relative; flex: none; width: 76px; height: 76px; color: var(--ink); text-decoration: none; display: grid; place-items: center; }
 .cw-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cw-ring span { position: relative; font: 10px var(--font-display); } .cw-ring b { font-size: 16px; font-weight: 400; }
+.cw-ring span { text-align: center; line-height: 1.2; } .cw-ring small { display: block; font: 600 8px/1.1 system-ui, sans-serif; color: var(--muted); margin-top: 1px; white-space: nowrap; }
+.ring.gold .rg-fg { stroke: #f2c14e; } .ring.gold .rg-bg { stroke: rgba(242,193,78,.22); } .cw-ring.gold small { color: #f2c14e; }
 .rg-bg { fill: none; stroke: var(--panel2); stroke-width: 8; } .rg-fg { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: butt; }
 .cw-next { flex: 1; min-width: 0; }
 .wkstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
@@ -1287,3 +1289,27 @@ a.cs { color: inherit; text-decoration: none; }
 .bp-badge.wbp img { height: 92%; width: auto; image-rendering: pixelated; }
 .loot-t.bp.wbp.wt-common { border-color: #c9d1dc; } .loot-t.bp.wbp.wt-uncommon { border-color: #7fe07a; } .loot-t.bp.wbp.wt-rare { border-color: #5aa8ff; }
 .loot-t.bp.wbp.wt-epic { border-color: #c77dff; } .loot-t.bp.wbp.wt-legend { border-color: #ffc23d; } .loot-t.bp.wbp.wt-mythic { border-color: #ff5a6e; }
+
+/* update 65: Focus Battle */
+.focus-ov { position: fixed; inset: 0; z-index: 19; background: color-mix(in srgb, #000 70%, transparent); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.fo-card { width: min(100%, 520px); background: var(--panel); border: 3px solid var(--line); box-shadow: 4px 4px 0 var(--shadow); padding: 12px; display: grid; gap: 10px; text-align: center; }
+.fo-card .arena-cv { width: 100%; height: auto; image-rendering: pixelated; background: #0b0e18; }
+.fo-h { font: 12px var(--font-display); color: var(--accent); margin: 0; }
+.fo-q { margin: 0; font-size: 14px; line-height: 1.35; }
+.fo-k { margin: 0; color: var(--muted); font-size: 13px; }
+.fo-mid { display: grid; gap: 10px; }
+.fo-pre { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.fo-pre .btn { min-width: 72px; display: grid; justify-items: center; }
+.fo-pre .btn small { font-size: 9px; opacity: .8; font-weight: 400; }
+.fo-time { font: 30px var(--font-display); letter-spacing: 2px; color: var(--ink); }
+.fo-time.fin { color: #f2c14e; animation: foPulse 1s ease-in-out infinite alternate; }
+@keyframes foPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .fo-time.fin { animation: none; } }
+.fo-bar { height: 8px; }
+.fo-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.fo-claim { animation: foPulse .8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .fo-claim { animation: none; } }
+.pinrow { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.chip.pinned { background: color-mix(in srgb, #f2c14e 22%, transparent); border-color: #f2c14e; color: var(--ink); }
+.fo-h .ico, .fo-h svg { width: 14px; height: 14px; vertical-align: -2px; }
+.pinline { margin-top: 8px; font-size: 13px; padding: 6px 8px; border: 2px solid #f2c14e; background: color-mix(in srgb, #f2c14e 14%, transparent); }

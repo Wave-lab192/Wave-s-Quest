@@ -225,3 +225,17 @@
 - Tests: `tests/sync/one_device.test.js` (one iPad: network hangs past the 15 s wait, frozen in the background, killed and reopened,
   two tabs, random mix). Harness: `Cloud(lag, { echo, cache })` (a page hears its own writes; Firebase offline cache answers reads and
   new listeners with old copies), `stall`/`unstall`, `freeze`/`thaw` (CDP page lifecycle). sw.js cache wq-v47.
+
+## Update 65 (daily drive: Gemini's review, Wave-approved)
+- Camp ring (`campWidgets('today')`): counts toward the clear (`day.need`: 5, 4 on the Sabbath, 3 on Elijah's Rest) instead of the whole
+  board. Once cleared it turns gold (`.ring.gold`) and counts toward the next daily chest (6 Silver, 7 Golden, then "+N bonus").
+- Focus Battle: "▶ Start" on Daily Quest cards (5+ min, no steps) opens `#focus` (`focOpen`/`focDraw`/`focStart`/`focFinish`/`focClose`).
+  5 / 15 / 25 min or the quest's own time; the Knight fights in a small arena (`focArena` takes over `ARENA`: real idle hits when the fight
+  runs here, quiet practice swings `ev.quiet` when it doesn't). Real-clock end time kept only on this device (localStorage
+  `wave-quest-board-v1-focus`, not the save). Time up or "Done early" lights a Claim button. No extra reward; minutes go to
+  `S.stats.focusMin` (DELTA via stats.*), shown in Status > Record.
+- Tracked Relic (Wave picked "pin only", no Gold-for-Scrap): `S.relicPin`, `pinned`/`canPin`, button on the relic card, line in the
+  Armory. Drop chances unchanged; only which relic: `PIN_PARTS` 0.3 of that rarity's part drops (`rollRelic`) and `PIN_BP` 0.5 of its relic
+  Blueprints (`dropRelicBp`). Simulation (World 1, one stage a day, daily golden chest): first Common ~6 months median (was ~26).
+- Text: Rules of the board rewritten where wrong (missed days, idle stages/mini-boss, Knight HP, one-prize chests, Goofy quests); Raid page
+  boss chest text; stage-gate comment (~level 72, GATE_STEP); Manna Bounty cards show XP. sw.js cache wq-v48.

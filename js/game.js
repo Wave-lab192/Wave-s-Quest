@@ -978,6 +978,8 @@ function hydrate(obj) {
   ['rev', 'out'].forEach(function (k) { if (!Array.isArray(s.learn[k])) s.learn[k] = []; });
   if (!s.bench || typeof s.bench !== 'object') s.bench = {}; if (!s.bench.st) s.bench.st = {}; if (!s.bench.done) s.bench.done = {};
   if (!s.relicBp) s.relicBp = {};
+  if (s.relicPin === undefined) s.relicPin = null; // update 65: Tracked Relic
+  if (s.stats && !s.stats.focusMin) s.stats.focusMin = 0; // update 65: Focus Battle minutes
   if (!s.wbpMig) { // update 63: Commons need a Blueprint now. Keep every weapon you own, and the blueprint of any you started forging.
     if (s.weapons && s.weapons.own) {
       try { if (!localStorage.getItem(LS + '-pre63')) localStorage.setItem(LS + '-pre63', JSON.stringify(obj)); } catch (e) {}
@@ -1393,7 +1395,7 @@ function dropRelicBp(rar) {
   if (!S.relicBp) S.relicBp = {};
   var pool = RELICS.filter(function (r) { return r.rarity === rar && RGATE[r.rarity] && !isComplete(r.id) && !hasRbp(r.id); });
   if (!pool.length) return null;
-  var r = rand(pool); S.relicBp[r.id] = 1; log('BLUEPRINT FOUND: ' + r.name); return r;
+  var pin = pinned(), r = pin && pool.indexOf(pin) >= 0 && Math.random() < PIN_BP ? pin : rand(pool); S.relicBp[r.id] = 1; log('BLUEPRINT FOUND: ' + r.name); return r;
 }
 function buyRelic(id) {
   var r = RBY[id], g = r && RGATE[r.rarity]; if (!g || isComplete(id)) return;
@@ -1903,7 +1905,15 @@ function rollRarity(chest) {
   for (var i = 0; i < order.length; i++) { acc += w[order[i]]; if (r < acc) return order[i]; }
   return 'common';
 }
+/* update 65: Tracked Relic. Pin one relic in the Armory (S.relicPin). Drop chances never change; only WHICH relic gets a drop of the
+   pinned relic's rarity: PIN_PARTS of those part drops go to it (while it still needs parts), and PIN_BP of that rarity's relic
+   Blueprints are its Blueprint (while you don't have it). Tuned so a first Common takes about 6 months instead of about 2 years. */
+var PIN_PARTS = 0.3, PIN_BP = 0.5;
+function pinned() { var r = S.relicPin && RBY[S.relicPin]; return r && RGATE[r.rarity] && !isComplete(r.id) ? r : null; }
+function canPin(r) { return !!(r && RGATE[r.rarity] && r.rarity !== 'unob' && !isComplete(r.id) && ((S.parts[r.id] || 0) > 0 || hasRbp(r.id))); }
 function rollRelic(rar) {
+  var pin = pinned();
+  if (pin && pin.rarity === rar && (S.parts[pin.id] || 0) < RAR[rar].need && Math.random() < PIN_PARTS) return pin;
   var pool = RELICS.filter(function (r) { return r.rarity === rar; });
   var started = pool.filter(function (r) { return (S.parts[r.id] || 0) > 0 && !isComplete(r.id); });
   if (started.length && Math.random() < 0.35) return rand(started);
@@ -2810,7 +2820,7 @@ function createArena(cv, o) {
         if (rm) { bT = ev.killed ? 0 : ev.hpAfter; return; }
         swingA = 0;
         if (wSling) { sfx('launch'); at(0.42, function () { var kc = knightC(), bc = bossC(); proj(kc.x + 14, kc.y - 16, bc.x - 6, bc.y, 0.18, stoneAt, function () {}); }); }
-        at(wSling ? 0.6 : 0.2, function () { flashB = 0.12; recoil = 3; var c = bossC(); burst(c.x - 10, c.y, '#ffffff', 4, 50); sfxSwing(WBY[S.weapons.eq].type); float('-' + ev.dmg + (ev.crit ? ' CRIT' : ''), c.x, FOOT - 50, ev.crit ? '#ffd23d' : '#c9d4ee', false); if (ev.weak) float('WEAK!', c.x + 8, FOOT - 64, '#7dff7a', false); bT = ev.killed ? 0 : ev.hpAfter; });
+        at(wSling ? 0.6 : 0.2, function () { flashB = 0.12; recoil = 3; var c = bossC(); burst(c.x - 10, c.y, '#ffffff', 4, 50); sfxSwing(WBY[S.weapons.eq].type); if (!ev.quiet) float('-' + ev.dmg + (ev.crit ? ' CRIT' : ''), c.x, FOOT - 50, ev.crit ? '#ffd23d' : '#c9d4ee', false); if (ev.weak) float('WEAK!', c.x + 8, FOOT - 64, '#7dff7a', false); bT = ev.killed ? 0 : ev.hpAfter; });
       } else {
         idleMute = performance.now() + 1600;
         if (rm) { bT = ev.killed ? 0 : ev.hpAfter; return; }
@@ -2827,8 +2837,9 @@ function arenaOpts(bHp, kHp) {
   return { bossId: b.bid, level: levelInfo(S.xp).level, kHp: kHp == null ? knightHpFrac(b) : kHp, bHp: bHp == null ? idleTarget().hp : bHp, relics: equippedColors(), getTarget: idleTarget, won: b.status === 'won', escaped: b.status === 'escaped', hud: b.status === 'won' ? 'BOSS DOWN' : 'RAID ' + Math.min(3, b.steps.filter(Boolean).length + 1) + '/3' };
 }
 function drawAvatar() { var c = $('#hudAv'); if (!c) return; var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 24, 24); g.drawImage(knightSprite(levelInfo(S.xp).level), 0, 0); }
-function stopArena() { if (ARENA) { ARENA.destroy(); ARENA = null; } }
+function stopArena() { if (focArena) return; if (ARENA) { ARENA.destroy(); ARENA = null; } }
 function initArena() {
+  if (focArena) return; // update 65: the Focus Battle arena owns the fight while it is open
   var cv = $('#arenaCv'); if (!cv) return;
   var a = pendingAtk; pendingAtk = null;
   ARENA = createArena(cv, a ? arenaOpts(a.hpBefore, a.kBefore) : arenaOpts());
@@ -2836,6 +2847,7 @@ function initArena() {
 }
 function battleOv(atk) {
   var el = $('#arena-ov'); if (!el) return;
+  if (focArena) { if (atk) focArena.play(atk); return; }
   var hc = $('#arenaCv');
   if (atk && hc) { var rc = hc.getBoundingClientRect(); if (rc.top >= 0 && rc.bottom <= window.innerHeight) { stopArena(); ARENA = createArena(hc, arenaOpts(atk.hpBefore, atk.kBefore)); ARENA.play(atk); return; } }
   if (ovArena) { ovArena.destroy(); ovArena = null; } clearTimeout(ovTimer);
@@ -2845,6 +2857,65 @@ function battleOv(atk) {
   el.innerHTML = '<div class="arena-card"><canvas id="ovCv" class="arena-cv" width="320" height="128" aria-hidden="true"></canvas><div class="arena-names"><span>Knight</span><span>' + esc(idleTarget().name) + '</span></div></div>';
   ovArena = createArena($('#ovCv'), arenaOpts(atk.hpBefore, atk.kBefore)); ovArena.play(atk);
   ovTimer = setTimeout(function () { if (ovArena) { ovArena.destroy(); ovArena = null; } el.hidden = true; el.innerHTML = ''; }, reduced() ? 1500 : 2900);
+}
+/* update 65: Focus Battle. A small Start button on a Daily Quest opens a focus timer (5 / 15 / 25 min or the quest's own length).
+   Your Knight fights in a little arena while it runs (the real idle fight when it runs on this device, practice swings when not).
+   When time is up, or on "Done early", the quest's Claim button lights up right there. It pays nothing extra: the reward is the
+   quest itself. Focus minutes are counted in S.stats.focusMin (Status > Record). The timer is a real-clock end time kept only on this
+   device (localStorage key FOC_KEY, never in the save), so an iPad going to sleep or a reload doesn't lose it. */
+var FOC_KEY = 'wave-quest-board-v1-focus', FOC = null, focTick = null, focArena = null, focPractice = 0;
+function focLoad() { try { var f = JSON.parse(localStorage.getItem(FOC_KEY) || 'null'); FOC = f && f.id && f.d === todayStr() ? f : null; } catch (e) { FOC = null; } }
+function focSave() { try { if (FOC) localStorage.setItem(FOC_KEY, JSON.stringify(FOC)); else localStorage.removeItem(FOC_KEY); } catch (e) {} }
+function focLeft() { return FOC && FOC.end ? Math.max(0, Math.ceil((FOC.end - Date.now()) / 1000)) : 0; }
+function focOpen(id) {
+  var t = todayStr(), day = ensureDay(t); if (day.done.indexOf(id) >= 0) return;
+  if (!FOC || FOC.id !== id) { FOC = { id: id, d: t, end: 0, mins: 0, fin: false }; focSave(); }
+  focDraw();
+}
+function focStart(mins) { if (!FOC) return; FOC.mins = mins; FOC.end = Date.now() + mins * 60000; FOC.fin = false; focSave(); tick(0.5); focDraw(); }
+function focCount(sec) { if (sec > 30) { S.stats.focusMin = (S.stats.focusMin || 0) + Math.round(sec / 60); persist(); } }
+function focFinish(early) {
+  if (!FOC || FOC.fin || !FOC.end) return;
+  var used = FOC.mins * 60 - focLeft(); FOC.fin = true; FOC.early = !!early; FOC.end = Date.now(); focSave(); focCount(used);
+  if (!early && S.sound) { var a = audio(); if (a) { tone(784, 784, 0.18, 'square', 0.05); tone(1047, 1047, 0.18, 'square', 0.05, 0.2); tone(1568, 1568, 0.4, 'triangle', 0.06, 0.4); } }
+  focDraw();
+}
+function focClose() { FOC = null; focSave(); clearInterval(focTick); focTick = null; if (focArena) { focArena.destroy(); focArena = null; } var el = document.getElementById('focus'); if (el) el.remove(); if (ARENA === null) initArena(); }
+function focDraw() {
+  if (!FOC) return focClose();
+  var day = ensureDay(todayStr()); if (day.done.indexOf(FOC.id) >= 0) return focClose();
+  var q = questById(FOC.id, todayStr()); if (!q) return focClose();
+  var el = document.getElementById('focus');
+  if (!el) { el = document.createElement('div'); el.id = 'focus'; el.className = 'focus-ov'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Focus Battle'); document.body.appendChild(el); }
+  var P = payout(q), run = FOC.end && !FOC.fin, mid = '';
+  if (!FOC.end) {
+    var opts = [5, 15, 25]; if (q.mins >= 5 && opts.indexOf(q.mins) < 0) opts.push(q.mins); opts.sort(function (a, b) { return a - b; });
+    mid = '<p class="fo-k">How long will you focus?</p><div class="fo-pre">' + opts.map(function (m) { return '<button class="btn' + (m === q.mins ? '' : ' ghost') + '" data-act="foc-go" data-m="' + m + '">' + m + ' min' + (m === q.mins ? '<small>quest time</small>' : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="fo-acts"><button class="btn ghost small" data-act="foc-x">Not now</button></div>';
+  } else if (run) {
+    var L = focLeft(), pct = Math.round((1 - L / (FOC.mins * 60)) * 100);
+    mid = '<div class="fo-time" id="focTime" aria-live="off">' + fmtMS(L) + '</div><div class="pbar fo-bar"><i id="focBar" style="width:' + pct + '%"></i></div>' +
+      '<div class="fo-acts"><button class="btn small" data-act="foc-done">Done early</button><button class="btn ghost small" data-act="foc-x">Stop</button></div>';
+  } else {
+    mid = '<div class="fo-time fin">' + (FOC.early ? 'DONE!' : 'TIME!') + '</div><p class="fo-k">' + (FOC.early ? 'Finished early. Well fought!' : FOC.mins + ' minutes of focus. Well fought!') + ' Claim your quest:</p>' +
+      '<div class="fo-acts"><button class="btn goldbtn fo-claim" data-act="claim" data-id="' + esc(q.id) + '">' + goldSvg() + 'Claim +' + P.gold + ' G · +' + P.xp + ' XP</button><button class="btn ghost small" data-act="foc-x">Not yet</button></div>';
+  }
+  var keep = focArena && el.querySelector('#focusCv');
+  if (!keep) el.innerHTML = '<div class="fo-card"><p class="fo-h">' + icon('sword') + ' Focus Battle</p><p class="fo-q">' + esc(q.text) + '</p><canvas id="focusCv" class="arena-cv" width="320" height="128" aria-hidden="true"></canvas><div class="fo-mid"></div></div>';
+  el.querySelector('.fo-mid').innerHTML = mid;
+  if (!focArena) { stopArena(); focArena = ARENA = createArena(el.querySelector('#focusCv'), arenaOpts()); }
+  clearInterval(focTick); focTick = null;
+  if (run) focTick = setInterval(focStep, 1000);
+}
+// the real idle fight drives the arena when it runs on this device; otherwise the Knight trains with quiet practice swings
+function focReal() { var I = S.idle || {}, k = knightInit(); return !document.hidden && knightHere() && isLive() && !k.down && !k.camp && !(isMB() && I.mbDown); }
+function focStep() {
+  if (!FOC || !FOC.end || FOC.fin) { clearInterval(focTick); focTick = null; return; }
+  if (ensureDay(todayStr()).done.indexOf(FOC.id) >= 0) { focClose(); return; } // claimed on the other device
+  var L = focLeft(), te = document.getElementById('focTime'), be = document.getElementById('focBar');
+  if (te) te.textContent = fmtMS(L); if (be) be.style.width = Math.round((1 - L / (FOC.mins * 60)) * 100) + '%';
+  if (L <= 0) { focFinish(false); return; }
+  if (focArena && !focReal() && ++focPractice % 3 === 0 && focArena.idleHit) focArena.idleHit({ kind: 'swing', quiet: true, dmg: 0, killed: false, hpAfter: idleTarget().hp });
 }
 function bestCandidate() {
   var c = [readBest(), bestRemote].filter(function (b) { return b && b.v === 1 && (b.resetAt || 0) >= (S.resetAt || 0) && (b.xp || 0) > (S.xp || 0); });
@@ -3294,7 +3365,7 @@ function wHp() { return Math.pow(1.8, worldN() - 1); }
 function wLoot() { return (1 + 0.6 * (worldN() - 1)) * (1 + 0.25 * jubN()); }
 function wDmg() { return 1 + 0.25 * (worldN() - 1); }
 /* update 30: stage level-gates. The idle fight never stops, but the next stage only opens at its level:
-   1 level for every 14 stages, counted across all worlds (World 6's last stage needs about level 193). */
+   1 level for every GATE_STEP stages, counted across all worlds (World 6's last stage needs about level 72). */
 var GATE_STEP = 38; // update 31: re-tuned for the steeper level curve, still about 4 years for all six worlds
 function globalStage(n, st) { var g = 0; for (var i = 1; i < n; i++) g += wLen(i); return g + st; }
 function stageLv(n, st) { return 1 + Math.floor(globalStage(n, st) / GATE_STEP); }
@@ -5064,7 +5135,7 @@ function viewBounties() {
   var cards = set.map(function (q) {
     var done = bs.done.indexOf(q.id) >= 0;
     return '<div class="q r-' + R[q.realm].cls + (done ? ' done' : '') + '" style="--rc:var(--' + R[q.realm].cls + ')"><div class="q-top"><span class="chip realm">' + classIcon(q.realm) + R[q.realm].klass + ' · ' + R[q.realm].name + '</span><span class="chip t-e">Bounty</span><span class="mins">' + q.mins + ' min</span></div>' +
-      '<p class="q-text">' + esc(q.text) + '</p><div class="q-foot"><span class="xp">+25 G · +2 silver · +10% speed 1h</span><div class="acts">' + (done ? '<span class="stamp">DONE</span>' : '<button class="btn goldbtn" data-act="bounty" data-id="' + q.id + '">' + goldSvg() + 'Claim</button>') + '</div></div></div>';
+      '<p class="q-text">' + esc(q.text) + '</p><div class="q-foot"><span class="xp">+' + Math.round(12 * mult()) + ' XP · +25 G · +2 silver · +10% speed 1h</span><div class="acts">' + (done ? '<span class="stamp">DONE</span>' : '<button class="btn goldbtn" data-act="bounty" data-id="' + q.id + '">' + goldSvg() + 'Claim</button>') + '</div></div></div>';
   }).join('');
   var realmOpts = Object.keys(R).map(function (k) { return '<option value="' + k + '">' + R[k].klass + ' · ' + R[k].name + '</option>'; }).join('');
   var mine = S.custom.filter(function (c) { return !c.done; });
@@ -5266,6 +5337,7 @@ function questCard(q, i, day) {
     (done ? '<span class="stamp">' + (skipped ? 'SKIPPED' : 'CLEARED') + '</span>' : '<div class="acts">' +
       (canSkip ? '<button class="btn ghost small" data-act="skip" data-id="' + esc(q.id) + '">Skip token (' + S.skips + ')</button>' : '') +
       (rerollable ? '<button class="btn ghost small" data-act="reroll" data-i="' + i + '"' + (day.rerolls >= free && S.gold < REROLL_COST ? ' disabled' : '') + '>' + rl + '</button>' : '') +
+      (q.mins >= 5 && !micro ? '<button class="btn ghost small fo-start" data-act="foc" data-id="' + esc(q.id) + '" aria-label="Start a focus timer for this quest">▶ Start</button>' : '') +
       '<button class="btn goldbtn" data-act="claim" data-id="' + esc(q.id) + '" aria-label="One shot: claim for ' + gold + ' gold and ' + xp + ' XP">' + goldSvg() + '+' + gold + ' G</button></div>') +
     '</div></article>';
 }
@@ -5310,20 +5382,20 @@ function viewToday() {
     '<li>Clear 5 quests to clear the day. Your streak goes up, you earn 25 G and a chest drops. More quests make the chest better.</li>' +
     '<li>Every quest pays XP and Gold. The gold button shows your payout. Gold is separate from XP: you spend Gold, never XP.</li>' +
     '<li>Streak bonus: +5% XP per day, up to ×2.0 at 20 days. A longer streak also improves chest odds.</li>' +
-    '<li>Miss a day and you lose that day’s chest, your streak resets, and the weekly boss counter-attacks (heals a phase, or drains 15 G if it has none to heal).</li>' +
+    '<li>Miss a day and you lose that day’s chest. Then a shield saves your streak if you have one; if not, your worn armor takes a dent instead (streak kept, quests of its class polish it away); with neither, the streak resets. If a weekly raid boss is active it also counter-attacks (heals a phase or drains Gold) and hits your Knight.</li>' +
     '<li>A shield keeps the streak alive but not the chest. You earn one every 7-day streak (max 2) or buy one in the shop.</li>' +
     '<li>One free reroll a day. After that each reroll costs ' + REROLL_COST + ' G.</li>' +
     '<li>Quests with steps (big builds and chains) pay out as you tick each step. The Body anchor is one little exercise every day.</li>' +
     '<li>Every quest you claim sends your Knight against the weekly boss. Each realm has its own attack. Claims during Golden Hour (4 to 7 PM), the quest that clears the day, and a Sword of the Spirit scripture day are critical hits.</li>' +
-    '<li>Goofy music quests are 5 minutes and pay bonus Gold.</li>' +
+    '<li>Goofy quests are short, silly ones that pay bonus Gold.</li>' +
     '<li>Realms are classes: Paladin (Faith), Brawler (Body), Tech (Mind), Engineer (Craft), Medic (Kindness), Merchant (Treasury). Some missions only spawn on weekends.</li>' +
     '<li>Chains: clear day 1 to unlock day 2 tomorrow, and day 3 drops a guaranteed Rare or better chest.</li>' +
-    '<li>Chests hold Gold, Refiner’s Silver, XP and often relic parts; rarely Gems, and very rarely a relic Blueprint. Bigger chests roll better. Equip up to 3 finished relics for passive perks.</li>' +
+    '<li>Every chest holds ONE prize: Gold, XP, Refiner’s Silver or relic parts, rarely a weapon or relic Blueprint, and very rarely Diamonds (Gems). Bigger chests roll better. Equip up to 3 finished relics for passive perks.</li>' +
     '<li>Prototype Forge: one rung a day turns an idea into a v0.2 someone has seen. Research is capped at 20 minutes, ugly versions earn +25 G, and finishing drops a Rare-or-better chest.</li>' +
     '<li>After a missed day you get a debrief: tap what broke and a 2-minute comeback quest appears.</li>' +
     '<li>Ghost rival: beat your best week of clears for +20 G.</li>' +
-    '<li>Idle battle: your Knight fights 10 stages a week by himself (up to 8 hours while you are away). Idle earns Gold and loot, never XP. Every quest you claim wipes out the current enemy, and the raid boss at stage 10 still needs real-life Strikes.</li>' +
-    '<li>Enemies hit back: your Knight loses a little HP every minute he fights, about 8 hours from full to zero. Every quest heals 15% (Medic quests 30%), and a missed day costs 25%. At 0 HP he falls and stops fighting until you finish the Revival quest.</li>' +
+    '<li>Idle battle: your Knight fights by himself, 50 enemies a stage (up to 8 hours of fighting while you are away). Idle earns Gold and loot, never XP. Every quest you claim wipes out the current enemy. A mini-boss guards the end of every stage and only your Urgent Quest beats it, and each new stage also needs a high enough level. The weekly raid boss is separate and needs real-life Strikes.</li>' +
+    '<li>Enemies hit back: your Knight loses a little HP every minute he fights. Every quest heals 15% (Medic quests 30%). Only a missed day during an active raid can knock him down to 0 HP; then he stops fighting until you finish the Revival quest.</li>' +
     '<li>Your weapon’s class is your battle stance (Paladin: +50% vs elites · Brawler: −25% damage taken · Tech: crits · Engineer: +20% speed · Medic: regen · Merchant: +30% Gold). Wear 3 armor pieces of that class for FULL stance (doubled). Every enemy is weak to one class (+50%, shown in the Bestiary).</li>' +
     '<li>Elites hit twice as hard: ☠️ Poison (Medic counters), 🔥 Fire (Engineer), ⚡ Electric (Tech), 👑 Prideful (only a Paladin hits it fully), 🗝️ Thief (Merchant), 💪 Buffed (5× HP, Brawler hits it double), ✨ Golden (harmless, triple loot). The strip under the battle shows where they wait in this stage.</li>' +
     '<li>Make Camp: your Knight never dies in battle. At 25% HP he camps and rests back to 50% (about 2 hours); quests and potions heal him faster. Only a fully missed day can knock him out.</li>' +
@@ -5355,7 +5427,7 @@ function viewBoss() {
     '<p class="sub" style="color:var(--muted);margin-top:6px">' + esc(boss.lore) + '</p>' +
     '<div class="chips" style="margin-top:10px"><span class="sub" style="color:var(--muted);font-size:13px;align-self:center">Weak to:</span>' + boss.weak.map(realmChip).join('') + '</div>' +
     (b.alt ? '<p class="sub" style="font-size:13px;margin-top:10px">✨ <b>New Horizon week:</b> this boss can only be beaten by trying new skills.</p>' : '') + '<div class="steps" style="margin-top:12px">' + steps + '</div>' +
-    '<p style="color:var(--muted);font-size:13px;margin-top:12px">Each phase pays 20 XP and 15 G. Every quest you claim on the Today tab also chips the boss, and hits its weak realms for 50% more damage. Defeat it for 150 XP, 100 G and a boss chest of 25 to 40 parts, weighted to Epic and better.</p>' +
+    '<p style="color:var(--muted);font-size:13px;margin-top:12px">Each phase pays 20 XP and 15 G. Every quest you claim on the Today tab also chips the boss, and hits its weak realms for 50% more damage. Defeat it for 150 XP, 100 G, 2 Gems and a boss chest. Like every chest it holds one prize; when that prize is relic parts it is a big pile (60 to 90 or more), Rare or better.</p>' +
     '<p style="color:var(--muted);font-size:13px;margin-top:6px">' + esc(early) + '</p>' +
     '<p style="color:var(--bad);font-size:13px;margin-top:6px;font-weight:600">Counter-attack: on any day you do not clear 5 quests, it ' + esc(counterText(boss)) + '.</p>' +
     '<p style="font-size:13px;margin-top:10px"><b>Exclusive drop:</b> ' + esc(tr.name) + ' (' + esc(tr.fx.map(effText).join(', ')) + '). ' + (owned ? 'Already in your Relics tab.' : 'Only dropped by this boss.') + '</p>' +
@@ -5408,6 +5480,8 @@ function relicCard(r) {
       '<button class="btn ghost small" data-act="craft" data-id="' + r.id + '" data-n="max"' + (can ? '' : ' disabled') + '>Max</button></div>' +
       '<div class="pnum">Uses 1 ' + RAR[sk].label + ' Scrap per part (you have ' + sc + ')</div>';
   }
+  if (!done && canPin(r)) h += S.relicPin === r.id ? '<div class="pinrow"><span class="chip pinned">📌 Tracked</span><button class="btn ghost small" data-act="relicpin" data-id="">Untrack</button></div>' :
+    '<div class="pinrow"><button class="btn ghost small" data-act="relicpin" data-id="' + r.id + '">📌 Track this relic</button></div>';
   if (done) h += eqd ? '<span class="stamp s">EQUIPPED</span>' : '<button class="btn small" data-act="equipnew" data-id="' + r.id + '">Equip</button>';
   return h + '</div>';
 }
@@ -5520,7 +5594,7 @@ function viewRelicsCore() {
     return bagSection('r', RAR[k].label, 'var(' + RAR[k].v + ')', done + ' / ' + list.length + ' complete · ' + note, ids, rtile, function (id) { return relicCard(RBY[id]); }, lock, 'rgroup' + (locked ? ' chained' : ''));
   }).join('');
   return '<section class="panel"><div class="sec-head"><h2>Armory</h2><span class="sub">' + got + ' complete · ' + startedN + ' started · ' + RELICS.length + ' total</span></div>' +
-    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. When every part is found, break the relic’s chains with Gold to own it. Each tier also needs a level and every relic of the tier below.</p><div class="scraps">' + scraps + '</div></section>' + groups;
+    '<p style="color:var(--muted);font-size:13px;margin-top:8px">Duplicate parts beyond a relic’s limit turn into Scrap of the same rarity. Spend Scrap to craft missing parts of relics you have already found. 📌 Track one relic you have found: more of its rarity’s parts and Blueprints go to it (the drop chances stay the same). When every part is found, break the relic’s chains with Gold to own it. Each tier also needs a level and every relic of the tier below.</p>' + (pinned() ? '<p class="pinline">📌 Tracking <b>' + esc(pinned().name) + '</b> · ' + Math.min(S.parts[pinned().id] || 0, RAR[pinned().rarity].need).toLocaleString() + ' / ' + RAR[pinned().rarity].need.toLocaleString() + ' parts · Blueprint ' + (hasRbp(pinned().id) ? 'found ✓' : 'not yet') + '</p>' : '') + '<div class="scraps">' + scraps + '</div></section>' + groups;
 }
 function viewShop() {
   var t = todayStr();
@@ -5568,7 +5642,7 @@ function viewStats() {
     '<section class="panel"><div class="sec-head"><h2>Record</h2></div><div class="kv" style="margin-top:12px">' +
     '<div><b>' + S.stats.quests + '</b><span>Quests claimed</span></div><div><b>' + S.stats.cleared + '</b><span>Days cleared</span></div><div><b>' + S.bestStreak + '</b><span>Best streak</span></div>' +
     '<div><b>' + S.stats.bosses + '</b><span>Bosses defeated</span></div><div><b>' + S.stats.lostChests + '</b><span>Chests lost</span></div><div><b>' + complete + '/' + RELICS.length + '</b><span>Relics complete</span></div>' +
-    '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div></div></section>' +
+    '<div><b>' + (S.chain ? S.chain.done : 0) + '</b><span>Chains finished</span></div><div><b>' + (S.stats.focusMin || 0).toLocaleString() + '</b><span>Focus minutes</span></div></div></section>' +
     '<a class="panel fame-link" href="#fame">' + icon('crown') + '<span><b>Hall of Fame</b><small>Pillars, Proof Wall, records, the Book of Wave and boss trophies now live in the Hall of Fame in your camp.</small></span><i>›</i></a>' +
     '<section class="panel"><div class="sec-head"><h2>Last 28 days</h2><span class="sub">Green cleared · striped missed</span></div><div class="cal" style="margin-top:12px">' + cells + '</div></section>' +
     '<section class="panel"><div class="sec-head"><h2>Recent events</h2></div><ul class="log" style="margin-top:10px">' + logHtml + '</ul></section>';
@@ -5579,7 +5653,7 @@ function resetRelics() {
   try { localStorage.setItem(LS + '-prerelicreset', JSON.stringify(S)); } catch (e) {}
   undoSnap = JSON.stringify(S);
   RELICS.forEach(function (r) { if (RGATE[r.rarity]) { delete S.parts[r.id]; var i = S.equip.indexOf(r.id); if (i >= 0) S.equip[i] = null; } });
-  S.relicOwn = {}; S.relicBp = {}; S.scrap = {}; relicResetArm = false;
+  S.relicOwn = {}; S.relicBp = {}; S.scrap = {}; S.relicPin = null; relicResetArm = false;
   log('Started relics over: every relic, part, blueprint and Scrap back to zero'); persist(); render();
   showText('RELICS RESET', 'Every relic, part, blueprint and Scrap is back to zero. Your level, Gold, weapons, armor and trophies are untouched. A backup was saved on this device.');
 }
@@ -6496,13 +6570,21 @@ function campSpotDot(k) {
 }
 function campWidgets(part) {
   var t = todayStr(), day = ensureDay(t), n = day.board.length, dn = day.done.length, v = verseFor(t);
-  var R0 = 26, C0 = 2 * Math.PI * R0, f = n ? dn / n : 0;
-  var ring = '<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + R0 + '" class="rg-bg"/><circle cx="32" cy="32" r="' + R0 + '" class="rg-fg" stroke-dasharray="' + (C0 * f).toFixed(1) + ' ' + C0.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
+  /* update 65: the ring counts toward what clears the day (5, 4 on the Sabbath, 3 on Elijah's Rest), not the whole board.
+     Once the day is cleared it turns gold and counts toward the next chest: 6 for Silver, 7 for Golden, then extra quests. */
+  var need = day.need || 5, gold = day.cleared || dn >= need, top = Math.min(n, 7), goal = need, rsub = 'to clear';
+  if (gold) {
+    if (day.mvd) { goal = 0; rsub = 'rested ✓'; }
+    else if (dn < top) { goal = dn >= Math.min(n - 1, 6) ? top : Math.min(n - 1, 6); rsub = goal === top ? 'for Golden' : 'for Silver'; }
+    else { goal = 0; rsub = dn > top ? '+' + (dn - top) + ' bonus' : 'Golden ✓'; }
+  }
+  var R0 = 26, C0 = 2 * Math.PI * R0, f = goal ? Math.min(1, dn / goal) : gold ? 1 : 0;
+  var ring = '<svg class="ring' + (gold ? ' gold' : '') + '" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="' + R0 + '" class="rg-bg"/><circle cx="32" cy="32" r="' + R0 + '" class="rg-fg" stroke-dasharray="' + (C0 * f).toFixed(1) + ' ' + C0.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
   var days = ''; for (var i = 6; i >= 0; i--) { var d = addDays(t, -i), dd = S.days[d], c = dd && dd.cleared ? 'ok' : dd && dd.done.length ? 'part' : i ? 'miss' : 'now'; days += '<span class="wk ' + c + (i ? '' : ' today') + '" title="' + esc(shortDate(d)) + '"><small>' + 'SMTWTFS'[parse(d).getDay()] + '</small><b>' + (dd && dd.cleared ? '✓' : dd ? dd.done.length : '·') + '</b></span>'; }
   var st = S.store || {}, save = st.goal && st.target ? '<a class="panel cw-save" href="#store"><div class="cw-h">' + icon('coin') + '<b>Storehouse</b><span>' + esc(st.goal) + '</span></div><div class="bar"><i style="width:' + storePct() + '%"></i></div><p class="cw-s">' + baht(st.saved) + ' of ' + baht(st.target) + ' · ' + storePct() + '%</p></a>' : '';
   var wk = mondayOf(t), raidDays = 7 - Math.round((parse(t) - parse(wk)) / 86400000), now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
   var md = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
-  if (part === 'today') return '<section class="panel cw-today"><a class="cw-ring" href="#today">' + ring + '<span><b>' + dn + '</b>/' + n + '</span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>';
+  if (part === 'today') return '<section class="panel cw-today"><a class="cw-ring' + (gold ? ' gold' : '') + '" href="#today" aria-label="' + dn + (goal ? ' of ' + goal : '') + ' quests, ' + esc(rsub) + '">' + ring + '<span><b>' + dn + '</b>' + (goal ? '/' + goal : '') + '<small>' + esc(rsub) + '</small></span></a><div class="cw-next"><p class="cw-k">Today</p>' + safePanel(goalBar) + '<div class="wkstrip" aria-label="Last 7 days">' + days + '</div></div></section>';
   return '<div class="camp-w">' +
     '<section class="panel cw-verse"><p class="cw-k">Memory verse · ' + esc(v[0]) + '</p><p class="vtxt" id="vtxt"' + (verseShown ? '' : ' hidden') + '>' + esc(v[1]) + '</p><button class="btn ghost small" data-act="verse" aria-expanded="' + verseShown + '" aria-controls="vtxt">' + (verseShown ? 'Hide verse' : 'Reveal verse') + '</button></section>' +
     save +
@@ -6893,8 +6975,14 @@ document.addEventListener('click', function (e) {
   // remember where the tap was, and what you had, so any reward can burst out of this button
   var jRect = b.getBoundingClientRect(), jG = S.gold, jX = S.xp, jL = levelInfo(S.xp).level;
   setTimeout(function () { var dg = S.gold - jG, dx = S.xp - jX, up = levelInfo(S.xp).level > jL; if (dg > 0 || dx > 0) { juice(jRect, dg, dx, up); goldCountUp(jG, S.gold); } }, 0);
+  if (act === 'relicpin') { var pid = b.getAttribute('data-id'); if (pid && !canPin(RBY[pid])) return; S.relicPin = pid || null; persist(); render(); if (pid) toast('📌 Tracking ' + RBY[pid].name + '. More ' + RAR[RBY[pid].rarity].label + ' parts and Blueprints will go to it.'); return; }
+  if (act === 'foc') { focOpen(b.getAttribute('data-id')); return; }
+  if (act === 'foc-go') { focStart(+b.getAttribute('data-m')); return; }
+  if (act === 'foc-done') { focFinish(true); return; }
+  if (act === 'foc-x') { if (FOC && FOC.end && !FOC.fin) focCount(FOC.mins * 60 - focLeft()); focClose(); return; }
   if (act === 'claim' || act === 'mstep') {
     var id = b.getAttribute('data-id'), si = act === 'mstep' ? +b.getAttribute('data-s') : null;
+    if (act === 'claim' && FOC && FOC.id === id) { if (FOC.end && !FOC.fin) focCount(FOC.mins * 60 - focLeft()); focClose(); }
     var r = claimQuest(id, si);
     if (!r) return;
     render(); battleOv(r.atk);
@@ -7128,6 +7216,7 @@ if (justMigrated) persist();
 if (!((window.claude && window.claude.use) || (window.WQ_CLOUD && WQ_CLOUD.enabled()))) runRepairs();
 claimKnight();
 render();
+focLoad(); if (FOC) focDraw(); // update 65: a Focus Battle that was running before a reload carries on
 welcome();
 try { if ($('#ov').hidden) newChapterCheck(); } catch (e) {}
 connect();
